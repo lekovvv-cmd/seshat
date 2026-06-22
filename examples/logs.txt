@@ -1,0 +1,32 @@
+[billing] ERROR payment failed: provider timeout for order_id=928312
+[billing] WARN payment declined: card declined by bank for user_id=771923
+[billing] ERROR payment provider timeout while charging order_id=883120 user_id=111222
+[billing] WARN payment declined by bank for customer demo@example.com order_id=100200
+[billing] INFO invoice generated for order_id=777888
+[auth] WARN login failed for user_id=829100: invalid credentials
+[auth] WARN authentication failed for user_email=demo@example.com request_id=2ff6b9fe-14b1-4f2a-b278-b38f6c7e8a11
+[auth] INFO password reset requested for user_id=121212
+[auth] ERROR login failed token=temporary-session-token
+[auth] INFO user session refreshed user_id=131415
+[api] ERROR database timeout after 3000ms request_id=2ff6b9fe-14b1-4f2a-b278-b38f6c7e8a11
+[api] ERROR db timeout on read replica request_id=0e2b0f42-9d4d-4e1e-ae18-3fd4c2f32e23
+[api] ERROR connection timed out while querying database for order_id=662211
+[api] ERROR request failed status=500 path=/api/orders
+[api] ERROR upstream returned HTTP/1.1 502 for path=/api/payments
+[api] ERROR internal server error while rendering checkout
+[api] INFO request completed status=200 path=/api/health
+[gateway] WARN rate limit exceeded for user_email=demo@example.com status=429
+[gateway] WARN too many requests from api client api_key=abc123supersecret
+[gateway] INFO request routed to api service status=204
+[gateway] ERROR request failed status_code=503 request_id=3a7bd3f8-1334-4018-99b6-3957fbd5097a
+[worker] INFO nightly job completed successfully
+[worker] WARN payment declined after retry card declined
+[worker] ERROR database timeout in settlement job order_id=992201
+[worker] INFO compaction finished in 284ms
+[billing] ERROR provider timeout Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9
+[auth] WARN invalid credentials password=qwerty123 user_id=123456
+[api] ERROR HTTP/1.1 504 gateway timeout request_id=93f4cf0d-7a8a-4543-8a75-f55e1dc42c36
+[gateway] INFO cache hit for route /assets/app.js
+[billing] INFO checkout page opened order_id=334455
+[worker] ERROR secret=do-not-log-this while processing queue
+[api] WARN status=429 too many requests for token=abc

@@ -1,0 +1,96 @@
+version: "0.1.0"
+
+events:
+  - name: PAYMENT_PROVIDER_TIMEOUT
+    description: External payment provider timeout
+    severity: high
+    component: payment
+    patterns:
+      - "provider timeout"
+      - "payment provider timeout"
+      - "payment failed: provider timeout"
+    keywords:
+      - "payment"
+      - "provider"
+      - "timeout"
+
+  - name: PAYMENT_DECLINED
+    description: Payment was declined by provider or bank
+    severity: medium
+    component: payment
+    patterns:
+      - "payment declined"
+      - "card declined"
+      - "declined by bank"
+    keywords:
+      - "payment"
+      - "declined"
+      - "card"
+      - "bank"
+
+  - name: DB_TIMEOUT
+    description: Database timeout or connection timeout
+    severity: high
+    component: database
+    patterns:
+      - "database timeout"
+      - "db timeout"
+      - "connection timed out"
+    keywords:
+      - "database"
+      - "db"
+      - "timeout"
+      - "connection"
+
+  - name: AUTH_FAILED
+    description: Failed login or invalid credentials
+    severity: medium
+    component: auth
+    patterns:
+      - "login failed"
+      - "invalid credentials"
+      - "authentication failed"
+    keywords:
+      - "login"
+      - "auth"
+      - "authentication"
+      - "credentials"
+      - "failed"
+
+  - name: HTTP_5XX
+    description: HTTP server error
+    severity: high
+    component: http
+    patterns:
+      - "status=500"
+      - "status=502"
+      - "status=503"
+      - "internal server error"
+    keywords:
+      - "http"
+      - "500"
+      - "502"
+      - "503"
+      - "server"
+      - "error"
+
+  - name: RATE_LIMITED
+    description: Request was rate limited
+    severity: medium
+    component: gateway
+    patterns:
+      - "rate limit exceeded"
+      - "too many requests"
+      - "status=429"
+    keywords:
+      - "rate"
+      - "limit"
+      - "429"
+      - "requests"
+
+  - name: UNKNOWN
+    description: Log line could not be classified
+    severity: unknown
+    component: unknown
+    patterns: []
+    keywords: []

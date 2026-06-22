@@ -1,0 +1,107 @@
+import {
+  ClassificationResult,
+  EventFilters,
+  EventSchema,
+  HealthResponse,
+  SchemaUpdateResponse,
+  Stats
+} from "../types";
+
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8080";
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    ...init,
+    headers: {
+      "Content-Type": "application/json",
+      ...(init?.headers ?? {})
+    }
+  });
+
+  const contentType = response.headers.get("content-type") ?? "";
+  const payload = contentType.includes("application/json") ? await response.json() : await response.text();
+
+  if (!response.ok) {
+    const message =
+      typeof payload === "object" && payload && "message" in payload
+        ? String((payload as { message: unknown }).message)
+        : `Request failed with HTTP ${response.status}`;
+    throw new Error(message);
+  }
+
+  return payload as T;
+}
+
+function queryString(filters: EventFilters): string {
+  const params = new URLSearchParams();
+  if (filters.eventType) params.set("eventType", filters.eventType);
+  if (filters.service) params.set("service", filters.service);
+  if (filters.severity) params.set("severity", filters.severity);
+  if (filters.limit) params.set("limit", String(filters.limit));
+  const serialized = params.toString();
+  return serialized ? `?${serialized}` : "";
+}
+
+export function getHealth(): Promise<HealthResponse> {
+  return request<HealthResponse>("/health");
+}
+
+export function getStats(): Promise<Stats> {
+  return request<Stats>("/api/stats");
+}
+
+export async function getEvents(filters: EventFilters = {}): Promise<ClassificationResult[]> {
+  const response = await request<{ events: ClassificationResult[] }>(`/api/events${queryString(filters)}`);
+  return response.events;
+}
+
+export function getSchema(): Promise<EventSchema> {
+  return request<EventSchema>("/api/schema");
+}
+
+export async function getRawSchema(): Promise<string> {
+  const response = await fetch(`${API_BASE_URL}/api/schema/raw`);
+  if (!response.ok) {
+    throw new Error(`Request failed with HTTP ${response.status}`);
+  }
+  return response.text();
+}
+
+export function updateSchema(yaml: string): Promise<SchemaUpdateResponse> {
+  return request<SchemaUpdateResponse>("/api/schema", {
+    method: "PUT",
+    body: JSON.stringify({ yaml })
+  });
+}
+
+export async function classifyLog(logLine: string, service?: string): Promise<ClassificationResult> {
+  const response = await request<{ result: ClassificationResult }>("/api/classify", {
+    method: "POST",
+    body: JSON.stringify({ logLine, service })
+  });
+  return response.result;
+}
+
+export async function ingestLogs(lines: string[], service?: string): Promise<ClassificationResult[]> {
+  const response = await request<{ processed: number; results: ClassificationResult[] }>("/api/ingest", {
+    method: "POST",
+    body: JSON.stringify({ service, lines })
+  });
+  return response.results;
+}
+
+export function loadDemo(): Promise<{ processed: number; stats: Stats; results: ClassificationResult[] }> {
+  return request("/api/demo/load", { method: "POST", body: JSON.stringify({}) });
+}
+
+export function resetDemo(): Promise<{ ok: true; message: string; stats: Stats }> {
+  return request("/api/demo/reset", { method: "POST", body: JSON.stringify({}) });
+}
+
+export async function getMetrics(): Promise<string> {
+  const response = await fetch(`${API_BASE_URL}/metrics`);
+  if (!response.ok) {
+    throw new Error(`Request failed with HTTP ${response.status}`);
+  }
+  return response.text();
+}

@@ -1,0 +1,22 @@
+FROM node:20-alpine AS deps
+WORKDIR /app
+COPY package.json ./
+COPY backend/package.json backend/package.json
+COPY frontend/package.json frontend/package.json
+RUN npm install
+
+FROM deps AS build
+WORKDIR /app
+ARG VITE_API_BASE_URL=http://localhost:8080
+ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
+COPY . .
+RUN npm run build --workspace frontend
+
+FROM node:20-alpine AS runtime
+WORKDIR /app
+ENV NODE_ENV=production
+COPY --from=deps /app/node_modules ./node_modules
+COPY --from=build /app/frontend/dist ./frontend/dist
+COPY --from=build /app/frontend/package.json ./frontend/package.json
+EXPOSE 5173
+CMD ["npm", "run", "preview", "--workspace", "frontend", "--", "--host", "0.0.0.0", "--port", "5173"]
