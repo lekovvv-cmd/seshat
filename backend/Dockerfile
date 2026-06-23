@@ -1,9 +1,10 @@
 FROM node:20-alpine AS deps
 WORKDIR /app
 COPY package.json ./
+COPY package-lock.json ./
 COPY backend/package.json backend/package.json
 COPY frontend/package.json frontend/package.json
-RUN npm install
+RUN npm ci
 
 FROM deps AS build
 WORKDIR /app

@@ -8,11 +8,13 @@ export function demoRoutes(schemaState: SchemaState, store: EventStore): Router 
 
   router.post("/api/demo/load", (_req, res, next) => {
     try {
-      const results = classifyDemoLogs(schemaState.schema, store);
+      const ingestResult = classifyDemoLogs(schemaState.schema, store);
       res.json({
-        processed: results.length,
+        processed: ingestResult.processed,
+        skipped: ingestResult.skipped,
         stats: store.getStats(),
-        results
+        results: ingestResult.results,
+        summary: ingestResult.summary
       });
     } catch (error) {
       next(error);

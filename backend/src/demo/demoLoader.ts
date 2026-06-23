@@ -2,8 +2,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { EventSchema } from "../schema/eventSchema";
 import { resolveProjectRoot } from "../schema/loadSchema";
-import { classifyLog, ClassificationResult } from "../classifier/classifier";
 import { EventStore } from "../store/eventStore";
+import { ingestLines, IngestLinesResult } from "../ingestion/ingestLines";
 
 export function defaultDemoLogsPath(): string {
   return path.join(resolveProjectRoot(), "examples", "logs.txt");
@@ -17,14 +17,10 @@ export function loadDemoLogLines(filePath = defaultDemoLogsPath()): string[] {
     .filter(Boolean);
 }
 
-export function classifyDemoLogs(schema: EventSchema, store: EventStore): ClassificationResult[] {
-  const results: ClassificationResult[] = [];
-
-  for (const line of loadDemoLogLines()) {
-    const output = classifyLog({ logLine: line }, schema);
-    store.recordEvent(output.result, output.redactionCounts);
-    results.push(output.result);
-  }
-
-  return results;
+export function classifyDemoLogs(schema: EventSchema, store: EventStore): IngestLinesResult {
+  return ingestLines({
+    lines: loadDemoLogLines(),
+    schema,
+    store
+  });
 }

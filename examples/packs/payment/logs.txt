@@ -1,0 +1,43 @@
+[billing] INFO payment started for order_id=812300 user_id=451200 payment_id=pay_100001
+[billing] INFO checkout payment started user_email=customer1@example.com order_id=812301 payment_id=pay_100002
+[billing] INFO started payment authorization payment_id=pay_100003 request_id=11111111-2222-4333-8444-555555555555
+[billing] INFO payment succeeded order_id=812302 payment_id=pay_100004
+[billing] INFO payment success for user_id=451201 payment_id=pay_100005
+[billing] INFO charge captured order_id=812303 payment_id=pay_100006
+[billing] INFO authorization approved payment_id=pay_100007 request_id=22222222-3333-4444-8555-666666666666
+[billing] WARN payment declined: card declined by bank for user_id=451202 order_id=812304
+[billing] WARN card declined payment_id=pay_100008 user_email=declined@example.com
+[billing] WARN authorization declined by bank order_id=812305 payment_id=pay_100009
+[billing] WARN payment declined for customer_id=991100 card declined
+[billing] ERROR payment failed: provider timeout for order_id=812306 payment_id=pay_100010
+[billing] ERROR payment provider timeout request_id=33333333-4444-4555-8666-777777777777
+[billing] ERROR provider timed out while authorizing payment_id=pay_100011
+[billing] ERROR provider timeout Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9
+[billing] ERROR provider returned error code=E502 payment_id=pay_100012
+[billing] ERROR payment provider error for order_id=812307 request_id=44444444-5555-4666-8777-888888888888
+[billing] ERROR processor error while capturing charge payment_id=pay_100013
+[billing] ERROR provider error api_key=sk_live_abcdef123456 payment_id=pay_100014
+[refund] INFO refund created refund_id=ref_200001 payment_id=pay_100015 order_id=812308
+[refund] INFO created refund for user_id=451203 refund_id=ref_200002
+[refund] INFO refund issued for order_id=812309 refund_id=ref_200003
+[fraud] WARN fraud check failed payment_id=pay_100016 user_id=451204
+[fraud] WARN risk score rejected order_id=812310 customer_id=991101
+[fraud] ERROR fraud decision rejected payment_id=pay_100017 request_id=55555555-6666-4777-8888-999999999999
+[billing] INFO cart updated for order_id=812311
+[billing] INFO checkout page opened customer_id=991102
+[billing] INFO payment form rendered request_id=66666666-7777-4888-8999-aaaaaaaaaaaa
+[billing] INFO invoice email queued user_email=invoice@example.com
+[worker] INFO settlement batch completed payment_id=pay_100018
+[worker] INFO reconciliation job finished successfully
+[gateway] INFO request routed status=204 path=/checkout
+[gateway] WARN retrying payment request payment_id=pay_100019
+[billing] WARN payment declined card declined password=do-not-log-this
+[billing] ERROR payment provider timeout secret=provider-secret payment_id=pay_100020
+[billing] INFO payment started order_id=812312 token=temp-token-123
+[billing] INFO charge captured order_id=812313 payment_id=pay_100021
+[billing] ERROR provider returned error payment_id=pay_100022 request_id=77777777-8888-4999-8aaa-bbbbbbbbbbbb
+[fraud] WARN fraud check failed for user_email=fraud@example.com payment_id=pay_100023
+[refund] INFO refund created refund_id=ref_200004 Bearer abcdef123456
+[billing] INFO customer note saved order_id=812314
+[billing] WARN authorization declined payment_id=pay_100024
+[billing] ERROR processor error request_id=88888888-9999-4aaa-8bbb-cccccccccccc

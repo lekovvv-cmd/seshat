@@ -9,9 +9,20 @@ type SchemaEditorProps = {
   error: string | null;
   onChange: (value: string) => void;
   onApply: () => void;
+  onDownload: () => void;
+  onImportFile: (file: File) => void;
 };
 
-export function SchemaEditor({ value, schema, status, error, onChange, onApply }: SchemaEditorProps) {
+export function SchemaEditor({
+  value,
+  schema,
+  status,
+  error,
+  onChange,
+  onApply,
+  onDownload,
+  onImportFile
+}: SchemaEditorProps) {
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_520px]">
       <section className="rounded-md border border-[#d9d9d9] bg-white p-4">
@@ -20,9 +31,27 @@ export function SchemaEditor({ value, schema, status, error, onChange, onApply }
             <div className="text-sm font-semibold text-[#1f2328]">Runtime YAML schema</div>
             <div className="text-sm text-[#6b7280]">UNKNOWN is mandatory. Seshat returns UNKNOWN instead of guessing.</div>
           </div>
-          <Button variant="primary" onClick={onApply}>
-            Validate & Apply Schema
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <label className="inline-flex min-h-9 cursor-pointer items-center justify-center rounded-md border border-[#d9d9d9] bg-white px-3 py-1.5 text-sm font-medium text-[#1f2328] transition hover:border-[#e6522c] hover:text-[#c43d1f]">
+              Import YAML
+              <input
+                accept=".yaml,.yml,text/yaml,application/x-yaml"
+                className="sr-only"
+                type="file"
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  if (file) {
+                    onImportFile(file);
+                  }
+                  event.target.value = "";
+                }}
+              />
+            </label>
+            <Button onClick={onDownload}>Download schema</Button>
+            <Button variant="primary" onClick={onApply}>
+              Validate & Apply Schema
+            </Button>
+          </div>
         </div>
         <textarea
           className="min-h-[560px] w-full rounded-md border border-[#d9d9d9] bg-white p-3 font-mono text-xs leading-5 outline-none focus:border-[#e6522c]"

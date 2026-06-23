@@ -76,7 +76,7 @@ export function redactLog(input: string): RedactionResult {
 
   sanitized = replaceWithCount(
     sanitized,
-    /\b(user_id|order_id|request_id)=([^\s&]+)/gi,
+    /\b(user_id|order_id|request_id|payment_id|refund_id|customer_id)=([^\s&]+)/gi,
     (_match, key) => `${key}=[REDACTED_ID]`,
     (_match, groups) => {
       const value = groups[1] ?? "";

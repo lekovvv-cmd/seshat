@@ -36,6 +36,27 @@ export function SchemaPage() {
     }
   }
 
+  function downloadSchema() {
+    const blob = new Blob([rawSchema], { type: "text/yaml;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "seshat-events.yaml";
+    anchor.click();
+    URL.revokeObjectURL(url);
+  }
+
+  async function importSchema(file: File) {
+    setStatus(null);
+    setError(null);
+    try {
+      setRawSchema(await file.text());
+      setStatus(`Imported ${file.name}. Review and apply the schema to update runtime state.`);
+    } catch (nextError) {
+      setError(nextError instanceof Error ? nextError.message : "Could not import schema file");
+    }
+  }
+
   useEffect(() => {
     void refreshSchema();
   }, []);
@@ -53,6 +74,8 @@ export function SchemaPage() {
         error={error}
         onChange={setRawSchema}
         onApply={applySchema}
+        onDownload={downloadSchema}
+        onImportFile={importSchema}
       />
     </div>
   );

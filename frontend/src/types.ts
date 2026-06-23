@@ -56,6 +56,21 @@ export type EventFilters = {
   limit?: number;
 };
 
+export type IngestSummary = {
+  unknownCount: number;
+  unknownRatio: number;
+  byEventType: Record<string, number>;
+  byService: Record<string, number>;
+  bySeverity: Record<string, number>;
+};
+
+export type IngestResponse = {
+  processed: number;
+  skipped: number;
+  results: ClassificationResult[];
+  summary: IngestSummary;
+};
+
 export type HealthResponse = {
   status: "ok";
   service: "seshat";

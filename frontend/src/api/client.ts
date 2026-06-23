@@ -3,6 +3,7 @@ import {
   EventFilters,
   EventSchema,
   HealthResponse,
+  IngestResponse,
   SchemaUpdateResponse,
   Stats
 } from "../types";
@@ -82,12 +83,11 @@ export async function classifyLog(logLine: string, service?: string): Promise<Cl
   return response.result;
 }
 
-export async function ingestLogs(lines: string[], service?: string): Promise<ClassificationResult[]> {
-  const response = await request<{ processed: number; results: ClassificationResult[] }>("/api/ingest", {
+export function ingestLogs(lines: string[], service?: string): Promise<IngestResponse> {
+  return request<IngestResponse>("/api/ingest", {
     method: "POST",
     body: JSON.stringify({ service, lines })
   });
-  return response.results;
 }
 
 export function loadDemo(): Promise<{ processed: number; stats: Stats; results: ClassificationResult[] }> {

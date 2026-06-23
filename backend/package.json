@@ -1,12 +1,16 @@
 {
   "name": "seshat-backend",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "commonjs",
   "main": "dist/index.js",
+  "bin": {
+    "seshat": "dist/cli/index.js"
+  },
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "build": "tsc -p tsconfig.json",
+    "cli": "tsx src/cli/index.ts",
     "start": "node dist/index.js",
     "test": "vitest run"
   },

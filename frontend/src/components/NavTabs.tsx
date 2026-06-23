@@ -1,4 +1,4 @@
-export type TabKey = "overview" | "classifier" | "schema" | "events" | "metrics" | "about";
+export type TabKey = "overview" | "classifier" | "ingest" | "schema" | "events" | "metrics" | "about";
 
 type NavTabsProps = {
   activeTab: TabKey;
@@ -8,6 +8,7 @@ type NavTabsProps = {
 const tabs: { key: TabKey; label: string }[] = [
   { key: "overview", label: "Overview" },
   { key: "classifier", label: "Classifier" },
+  { key: "ingest", label: "Ingest" },
   { key: "schema", label: "Schema" },
   { key: "events", label: "Events" },
   { key: "metrics", label: "Metrics" },

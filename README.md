@@ -20,7 +20,7 @@ raw logs -> redaction -> deterministic semantic events -> Prometheus-compatible 
 
 ## What this MVP proves
 
-The v0.1 MVP proves one narrow thing:
+The v0.2 MVP proves one narrow thing:
 
 ```txt
 Seshat can turn chaotic raw logs into strict semantic events and Prometheus-compatible metrics.
@@ -34,6 +34,7 @@ It is local, small, deterministic, and demoable.
 - Validates the schema with Zod.
 - Redacts emails, bearer tokens, UUIDs, long IDs, and sensitive key-value fields.
 - Classifies log lines with deterministic pattern, status-code, and keyword rules.
+- Supports HTTP ingest, UI batch ingest, CLI file ingest, CLI stdin ingest, and schema validation.
 - Stores recent classified events in memory.
 - Exposes stats and recent events through a JSON API.
 - Exposes Prometheus-compatible metrics through `/metrics`.
@@ -93,6 +94,8 @@ Use `Load demo logs` in the Overview page to populate semantic events and metric
 
 ## Run with Docker Compose
 
+Start Docker Desktop first.
+
 ```bash
 npm run docker:up
 ```
@@ -118,6 +121,8 @@ Install dependencies:
 ```bash
 npm install
 ```
+
+Seshat uses npm workspaces as the primary package workflow. Do not use pnpm as the project package manager.
 
 Run backend and frontend together:
 
@@ -173,10 +178,114 @@ Read events:
 curl "http://localhost:8080/api/events?service=billing&limit=10"
 ```
 
+Batch ingest:
+
+```bash
+curl -X POST http://localhost:8080/api/ingest \
+  -H "Content-Type: application/json" \
+  -d '{"lines":["[billing] ERROR payment failed: provider timeout for order_id=928312","[auth] WARN login failed for user_id=8291: invalid credentials"]}'
+```
+
 Read metrics:
 
 ```bash
 curl http://localhost:8080/metrics
+```
+
+## Ingestion modes
+
+Seshat v0.2 supports HTTP ingest, UI batch ingest, CLI file ingest, CLI stdin ingest, and schema validation.
+
+Available modes:
+
+- HTTP batch ingest through `POST /api/ingest`.
+- UI batch ingest through the `Ingest` page.
+- CLI file ingest through `npm run cli -- file <path>`.
+- CLI stdin ingest through `npm run cli -- stdin`.
+- Demo loading through `POST /api/demo/load` or the Overview page.
+
+During ingestion every non-empty line follows the same pipeline:
+
+```txt
+line -> redaction -> service extraction -> normalization -> classification -> event store -> metrics snapshot
+```
+
+Batch ingest accepts up to 1000 lines. Empty lines are skipped.
+
+## CLI usage
+
+Run the backend CLI through npm:
+
+```bash
+npm run cli -- serve
+npm run cli -- file examples/logs.txt
+npm run cli -- file examples/logs.txt --service billing
+npm run cli -- schema validate examples/events.yaml
+```
+
+Windows PowerShell stdin:
+
+```powershell
+Get-Content examples\logs.txt | npm run cli -- stdin --service billing
+```
+
+Unix stdin:
+
+```bash
+cat examples/logs.txt | npm run cli -- stdin --service billing
+```
+
+Use an alternate schema:
+
+```bash
+npm run cli -- file examples/packs/payment/logs.txt --schema examples/packs/payment/events.yaml
+```
+
+## Batch UI ingest
+
+Open `http://localhost:5173`, then go to `Ingest`.
+
+The page supports:
+
+- multi-line paste;
+- optional service override;
+- sample logs;
+- processed/skipped summary;
+- unknown count and ratio;
+- top event type panels;
+- recent ingested events table.
+
+Logs are redacted before storage. Unique IDs are not used as Prometheus labels.
+
+## Schema import/export
+
+The `Schema` page supports:
+
+- `Download schema` to export the current runtime YAML as `seshat-events.yaml`;
+- `Import YAML` to load `.yaml` or `.yml` content into the editor;
+- `Validate & Apply Schema` to validate and apply the runtime schema.
+
+Imported schemas are not applied automatically. The user must explicitly validate and apply them.
+
+## Payment example pack
+
+The payment pack lives in:
+
+```txt
+examples/packs/payment/
+```
+
+It includes:
+
+- `events.yaml`
+- `logs.txt`
+- `README.md`
+
+Validate and ingest it:
+
+```bash
+npm run cli -- schema validate examples/packs/payment/events.yaml
+npm run cli -- file examples/packs/payment/logs.txt --schema examples/packs/payment/events.yaml
 ```
 
 ## Event schema
@@ -311,10 +420,11 @@ IDs, emails, tokens, raw log text, paths with IDs, and other unbounded values mu
 2. Open `http://localhost:5173`.
 3. Click `Load demo logs`.
 4. Review Overview stats and recent events.
-5. Open Classifier and classify a single log line.
-6. Open Schema and inspect or edit the YAML schema.
-7. Open Metrics and refresh the raw `/metrics` viewer.
-8. Open Prometheus at `http://localhost:9090` and query `seshat_log_events_total`.
+5. Open Ingest and ingest multiple custom log lines.
+6. Open Classifier and classify a single log line.
+7. Open Schema and import/export YAML.
+8. Open Metrics and refresh the raw `/metrics` viewer.
+9. Open Prometheus at `http://localhost:9090` and query `seshat_log_events_total`.
 
 ## Project structure
 
@@ -322,12 +432,18 @@ IDs, emails, tokens, raw log text, paths with IDs, and other unbounded values mu
 examples/
   events.yaml
   logs.txt
+  packs/payment/
 prometheus/
   prometheus.yml
+docs/
+  ingestion.md
+  schema.md
 backend/
   src/
     classifier/
+    cli/
     demo/
+    ingestion/
     metrics/
     redaction/
     routes/
@@ -344,7 +460,7 @@ frontend/
 ## Roadmap
 
 - More schema examples and regression fixtures.
-- File and stream ingestion modes.
+- Continuous file tailing.
 - Grafana dashboard examples.
 - Stronger schema authoring tooling.
 - Collector integrations after the deterministic MVP is proven.

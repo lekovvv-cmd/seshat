@@ -1,0 +1,112 @@
+version: "0.1.0"
+
+events:
+  - name: PAYMENT_STARTED
+    description: Payment processing started
+    severity: low
+    component: payment
+    patterns:
+      - "payment started"
+      - "checkout payment started"
+      - "started payment authorization"
+    keywords:
+      - "payment"
+      - "started"
+      - "checkout"
+
+  - name: PAYMENT_SUCCESS
+    description: Payment completed successfully
+    severity: low
+    component: payment
+    patterns:
+      - "payment succeeded"
+      - "payment success"
+      - "charge captured"
+      - "authorization approved"
+    keywords:
+      - "payment"
+      - "success"
+      - "succeeded"
+      - "captured"
+      - "approved"
+
+  - name: PAYMENT_DECLINED
+    description: Payment was declined by provider or bank
+    severity: medium
+    component: payment
+    patterns:
+      - "payment declined"
+      - "card declined"
+      - "declined by bank"
+      - "authorization declined"
+    keywords:
+      - "payment"
+      - "declined"
+      - "card"
+      - "bank"
+      - "authorization"
+
+  - name: PAYMENT_PROVIDER_TIMEOUT
+    description: External payment provider timeout
+    severity: high
+    component: payment
+    patterns:
+      - "provider timeout"
+      - "payment provider timeout"
+      - "payment failed: provider timeout"
+      - "provider timed out"
+    keywords:
+      - "payment"
+      - "provider"
+      - "timeout"
+      - "timed"
+      - "out"
+
+  - name: PAYMENT_PROVIDER_ERROR
+    description: External payment provider returned an error
+    severity: high
+    component: payment
+    patterns:
+      - "provider error"
+      - "payment provider error"
+      - "provider returned error"
+      - "processor error"
+    keywords:
+      - "payment"
+      - "provider"
+      - "error"
+      - "processor"
+
+  - name: REFUND_CREATED
+    description: Refund was created
+    severity: low
+    component: refund
+    patterns:
+      - "refund created"
+      - "created refund"
+      - "refund issued"
+    keywords:
+      - "refund"
+      - "created"
+      - "issued"
+
+  - name: FRAUD_CHECK_FAILED
+    description: Fraud check failed before payment completion
+    severity: high
+    component: fraud
+    patterns:
+      - "fraud check failed"
+      - "risk score rejected"
+      - "fraud decision rejected"
+    keywords:
+      - "fraud"
+      - "risk"
+      - "failed"
+      - "rejected"
+
+  - name: UNKNOWN
+    description: Log line could not be classified
+    severity: unknown
+    component: unknown
+    patterns: []
+    keywords: []

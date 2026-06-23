@@ -4,6 +4,7 @@ import { TabKey } from "./components/NavTabs";
 import { AboutPage } from "./pages/AboutPage";
 import { ClassifierPage } from "./pages/ClassifierPage";
 import { EventsPage } from "./pages/EventsPage";
+import { IngestPage } from "./pages/IngestPage";
 import { MetricsPage } from "./pages/MetricsPage";
 import { OverviewPage } from "./pages/OverviewPage";
 import { SchemaPage } from "./pages/SchemaPage";
@@ -14,6 +15,8 @@ function renderPage(tab: TabKey) {
       return <OverviewPage />;
     case "classifier":
       return <ClassifierPage />;
+    case "ingest":
+      return <IngestPage />;
     case "schema":
       return <SchemaPage />;
     case "events":
