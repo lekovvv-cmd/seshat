@@ -1,0 +1,40 @@
+[gateway] ERROR request failed status=500 path=/api/orders/928312 request_id=547f00f4-7f23-4ea4-bdb9-9f5dd82d9482 client_ip=203.0.113.10
+[gateway] ERROR upstream returned status=502 path=/api/payments/771923 request_id=0db442b5-6ef2-4c48-9e6f-aa4d0a8c38f1
+[gateway] ERROR service unavailable status=503 upstream checkout-api request_id=5edfd4d8-8175-4915-9133-02dcfdf5f14c
+[gateway] ERROR gateway timeout status=504 upstream billing request_id=05b7602e-56fe-4e26-ad42-d14b14329411
+[gateway] ERROR upstream timeout after 3000ms path=/api/users/123456/orders
+[gateway] ERROR upstream timed out service=inventory request_id=0b8aa7a4-53bf-4e17-b78c-c982d3f9cf90
+[gateway] ERROR upstream unavailable service=catalog source_ip=198.51.100.20
+[gateway] WARN bad request status=400 path=/api/search request_id=4e365937-fd90-49d6-bba1-ae80e7a74ed4
+[gateway] WARN unauthorized status=401 path=/api/account token=invalid-token
+[gateway] WARN forbidden status=403 path=/api/admin user_id=900001
+[gateway] WARN not found status=404 path=/api/orders/908172
+[gateway] WARN request body too large status=413 path=/api/import request_id=177d1cdb-6c38-4488-b61c-84930e4d9472
+[gateway] WARN payload too large upload rejected client_ip=192.0.2.44
+[gateway] WARN rate limit exceeded status=429 client_ip=203.0.113.22 user_id=900002
+[gateway] WARN too many requests status=429 path=/api/login request_id=a55a571a-3c8b-424a-b755-8165a66d27d6
+[gateway] WARN auth failed path=/api/private Bearer eyJhbGciOiJIUzI1NiJ9.gateway
+[gateway] WARN authentication failed invalid credentials user_id=900003 request_id=2d13049e-0992-4c21-b414-3057f4301cdb
+[gateway] INFO access log status=200 path=/api/health client_ip=10.0.0.10
+[gateway] INFO access log status=204 path=/api/session/778899
+[gateway] INFO route cache refreshed successfully
+[gateway] INFO TLS certificate check completed
+[gateway] DEBUG config reload no changes detected
+[gateway] ERROR internal server error status=500 path=/api/refunds/991122 request_id=8c42db9c-4490-4b9a-aee0-15e3379e295f
+[gateway] ERROR HTTP/1.1 500 upstream panic remote_ip=198.51.100.77
+[gateway] ERROR HTTP/1.1 502 upstream reset request_id=d3cdf3d1-f340-4655-94ce-fb47e1110442
+[gateway] ERROR status=503 upstream unavailable path=/api/catalog/887766
+[gateway] ERROR status=504 upstream timeout path=/api/orders/998877
+[gateway] WARN status=400 malformed query path=/api/items?order_id=112233
+[gateway] WARN status=401 auth failed token=expired-gateway-token
+[gateway] WARN status=403 forbidden user_id=900004 secret=acl-demo
+[gateway] WARN status=404 not found path=/api/users/554433
+[gateway] WARN request body too large path=/api/upload/665544
+[gateway] WARN rate limit exceeded for ip=203.0.113.99 status=429
+[gateway] INFO access log status=200 path=/api/products/100200 request_id=44312861-2d7f-4e33-89e7-16b6a936d2d6
+[gateway] INFO websocket heartbeat ok connection_id=789012
+[gateway] INFO response compressed with gzip bytes=48291
+[gateway] INFO upstream pool warmed for checkout
+[gateway] WARN authentication failed path=/api/token user_id=900005 password=bad-password
+[gateway] ERROR upstream unavailable service=shipping status=503
+[gateway] ERROR upstream timeout service=payments status=504

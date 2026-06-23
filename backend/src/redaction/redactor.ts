@@ -3,6 +3,7 @@ export type RedactionCounts = {
   token: number;
   uuid: number;
   id: number;
+  ip: number;
   secret: number;
 };
 
@@ -16,6 +17,7 @@ const emptyCounts = (): RedactionCounts => ({
   token: 0,
   uuid: 0,
   id: 0,
+  ip: 0,
   secret: 0
 });
 
@@ -89,6 +91,24 @@ export function redactLog(input: string): RedactionResult {
 
   sanitized = replaceWithCount(
     sanitized,
+    /\b(client_ip|source_ip|remote_ip|ip)=((?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d))\b/gi,
+    (_match, key) => `${key}=[REDACTED_IP]`,
+    () => {
+      counts.ip += 1;
+    }
+  );
+
+  sanitized = replaceWithCount(
+    sanitized,
+    /\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b/g,
+    "[REDACTED_IP]",
+    () => {
+      counts.ip += 1;
+    }
+  );
+
+  sanitized = replaceWithCount(
+    sanitized,
     /\b[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\b/gi,
     "[REDACTED_UUID]",
     () => {
@@ -114,6 +134,7 @@ export function mergeRedactionCounts(left: RedactionCounts, right: RedactionCoun
     token: left.token + right.token,
     uuid: left.uuid + right.uuid,
     id: left.id + right.id,
+    ip: left.ip + right.ip,
     secret: left.secret + right.secret
   };
 }

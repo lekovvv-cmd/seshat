@@ -46,4 +46,14 @@ describe("redactor", () => {
     expect(result.sanitized).not.toContain("session-token");
     expect(result.sanitized).not.toContain("demo@example.com");
   });
+
+  it("redacts IP addresses", () => {
+    const result = redactLog("gateway request client_ip=203.0.113.42 upstream 10.10.0.12");
+
+    expect(result.sanitized).toContain("client_ip=[REDACTED_IP]");
+    expect(result.sanitized).toContain("[REDACTED_IP]");
+    expect(result.sanitized).not.toContain("203.0.113.42");
+    expect(result.sanitized).not.toContain("10.10.0.12");
+    expect(result.counts.ip).toBe(2);
+  });
 });

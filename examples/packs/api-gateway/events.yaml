@@ -1,0 +1,115 @@
+version: "0.1.0"
+
+events:
+  - name: UPSTREAM_TIMEOUT
+    description: Upstream service timed out
+    severity: high
+    component: gateway
+    patterns:
+      - "upstream timeout"
+      - "upstream timed out"
+      - "gateway timeout"
+      - "status=504"
+    keywords:
+      - "upstream"
+      - "timeout"
+      - "gateway"
+
+  - name: UPSTREAM_UNAVAILABLE
+    description: Upstream service unavailable
+    severity: high
+    component: gateway
+    patterns:
+      - "upstream unavailable"
+      - "service unavailable"
+      - "status=503"
+    keywords:
+      - "upstream"
+      - "unavailable"
+      - "service"
+
+  - name: REQUEST_BODY_TOO_LARGE
+    description: Request body exceeded gateway limit
+    severity: medium
+    component: gateway
+    patterns:
+      - "request body too large"
+      - "payload too large"
+      - "status=413"
+    keywords:
+      - "request"
+      - "body"
+      - "payload"
+      - "large"
+
+  - name: AUTH_FAILED
+    description: Authentication failed at the gateway
+    severity: medium
+    component: auth
+    patterns:
+      - "auth failed"
+      - "authentication failed"
+      - "invalid credentials"
+    keywords:
+      - "auth"
+      - "authentication"
+      - "credentials"
+      - "failed"
+
+  - name: RATE_LIMITED
+    description: Request was rate limited
+    severity: medium
+    component: gateway
+    patterns:
+      - "rate limit exceeded"
+      - "too many requests"
+      - "status=429"
+    keywords:
+      - "rate"
+      - "limit"
+      - "429"
+      - "requests"
+
+  - name: HTTP_5XX
+    description: HTTP server error
+    severity: high
+    component: http
+    patterns:
+      - "status=500"
+      - "status=502"
+      - "internal server error"
+    keywords:
+      - "http"
+      - "500"
+      - "502"
+      - "503"
+      - "504"
+      - "server"
+      - "error"
+
+  - name: HTTP_4XX
+    description: HTTP client error
+    severity: medium
+    component: http
+    patterns:
+      - "status=400"
+      - "status=401"
+      - "status=403"
+      - "status=404"
+      - "bad request"
+      - "not found"
+    keywords:
+      - "http"
+      - "400"
+      - "401"
+      - "403"
+      - "404"
+      - "client"
+      - "error"
+
+  - name: UNKNOWN
+    description: Log line could not be classified
+    severity: unknown
+    component: unknown
+    patterns: []
+    keywords: []

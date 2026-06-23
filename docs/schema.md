@@ -76,6 +76,8 @@ Validation rejects:
 ```bash
 npm run cli -- schema validate examples/events.yaml
 npm run cli -- schema validate examples/packs/payment/events.yaml
+npm run cli -- schema validate examples/packs/auth/events.yaml
+npm run cli -- schema validate examples/packs/api-gateway/events.yaml
 ```
 
 Valid output:

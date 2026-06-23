@@ -14,7 +14,7 @@ const emptyStats: Stats = {
   byEventType: {},
   byService: {},
   bySeverity: {},
-  redactions: { email: 0, token: 0, uuid: 0, id: 0, secret: 0 },
+  redactions: { email: 0, token: 0, uuid: 0, id: 0, ip: 0, secret: 0 },
   topEventType: null,
   lastIngestedAt: null
 };

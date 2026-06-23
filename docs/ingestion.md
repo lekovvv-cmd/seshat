@@ -1,6 +1,6 @@
 # Ingestion
 
-Seshat v0.2 supports real local ingestion in addition to demo loading.
+Seshat v0.3 keeps the v0.2 local ingestion workflows and adds Grafana visibility for the resulting Prometheus metrics.
 
 ## Ingestion Modes
 
@@ -76,6 +76,32 @@ curl -X POST http://localhost:8080/api/demo/load
 
 The demo loader reads `examples/logs.txt`, classifies the lines, records events, and updates metrics.
 
+### Domain Demo Packs
+
+v0.3 includes three local packs:
+
+```txt
+examples/packs/payment/
+examples/packs/auth/
+examples/packs/api-gateway/
+```
+
+Validate and ingest them with the same CLI flow:
+
+```bash
+npm run cli -- schema validate examples/packs/auth/events.yaml
+npm run cli -- file examples/packs/auth/logs.txt --schema examples/packs/auth/events.yaml
+```
+
+After ingestion, the events are visible in:
+
+- Seshat Console;
+- `/api/events`;
+- `/api/stats`;
+- `/metrics`;
+- Prometheus;
+- the provisioned Grafana `Seshat Overview` dashboard.
+
 ## What Happens During Ingestion
 
 ```txt
@@ -90,4 +116,6 @@ line
 
 ## Limits
 
-v0.2 does not continuously tail files. File tailing is intentionally left for a later release because the current goal is deterministic batch ingestion through local files, stdin, HTTP, and UI.
+v0.3 does not continuously tail files. File tailing is intentionally left for a later release because the current goal is deterministic batch ingestion through local files, stdin, HTTP, and UI.
+
+Grafana is a visualization layer over Prometheus metrics. It does not change ingestion or classification behavior.

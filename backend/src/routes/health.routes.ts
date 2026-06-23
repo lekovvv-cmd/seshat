@@ -7,7 +7,7 @@ export function healthRoutes(): Router {
     res.json({
       status: "ok",
       service: "seshat",
-      version: "0.2.0"
+      version: "0.3.0"
     });
   });
 

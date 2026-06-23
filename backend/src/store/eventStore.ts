@@ -40,6 +40,7 @@ const emptyRedactions = (): RedactionCounts => ({
   token: 0,
   uuid: 0,
   id: 0,
+  ip: 0,
   secret: 0
 });
 
@@ -72,6 +73,7 @@ export class EventStore {
     this.redactions.token += redactionCounts.token;
     this.redactions.uuid += redactionCounts.uuid;
     this.redactions.id += redactionCounts.id;
+    this.redactions.ip += redactionCounts.ip;
     this.redactions.secret += redactionCounts.secret;
 
     const metricKey = [result.eventType, result.severity, result.component, result.service].join("\u0000");

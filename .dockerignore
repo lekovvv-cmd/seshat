@@ -13,3 +13,5 @@ coverage
 npm-debug.log*
 Dockerfile
 docker-compose.override.yml
+REPORT*.md
+SESHAT_V0_*_PROMPT.md

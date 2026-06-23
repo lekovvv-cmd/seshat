@@ -1,0 +1,38 @@
+[auth] INFO login success for user_id=100001 email=ava@example.com request_id=4f0b7bc3-4bb1-49b4-b2f6-44239ff37a01
+[auth] INFO authenticated successfully user_id=100002 email=ben@example.com
+[auth] WARN login failed for user_id=100003: invalid credentials request_id=8f4a9d8c-b710-42ea-93f5-e456be778811
+[auth] WARN authentication failed email=camila@example.com user_id=100004
+[auth] WARN invalid credentials for user_id=100005 request_id=1553f123-4a5d-46cd-b566-223ac3d5544e
+[auth] ERROR account locked for user_id=100006 after failed attempts
+[auth] WARN user account locked email=drew@example.com request_id=1d68233c-9075-4f61-ad29-731329fb6171
+[auth] INFO password reset requested for user_id=100007 email=erin@example.com
+[auth] INFO reset password requested email=frank@example.com request_id=2b155b1c-f0b9-4261-8664-f2f0bb242880
+[auth] INFO password recovery requested user_id=100008 token=reset-temp-token
+[auth] WARN mfa failed for user_id=100009 request_id=3e4c22ca-93ec-48f7-b504-e49b70659042
+[auth] WARN multi factor authentication failed email=gita@example.com
+[auth] WARN otp validation failed user_id=100010 secret=otp-seed-demo
+[auth] WARN token expired for user_id=100011 Bearer eyJhbGciOiJIUzI1NiJ9.demo
+[auth] WARN jwt expired request_id=68e68a98-a353-4f06-a40f-2a1f93a49e84
+[auth] WARN session token expired token=session-abc-123
+[gateway] WARN rate limit exceeded for email=han@example.com status=429 request_id=71f0be4e-89a3-4b88-a876-2892d95f0a18
+[gateway] WARN too many requests for user_id=100012 status=429
+[auth] INFO login succeeded for user_id=100013 email=iris@example.com
+[auth] INFO login success user_id=100014 request_id=fdba8d08-4b52-4079-9a8c-e5d8471d26ef
+[auth] WARN login failed for user_id=100015 invalid credentials password=bad-password
+[auth] ERROR account locked user_id=100016 email=jo@example.com
+[auth] INFO password reset requested user_id=100017
+[auth] WARN mfa failed user_id=100018 token=otp-retry-token
+[auth] WARN token expired user_id=100019 request_id=33d4f532-22d3-4a0f-9ebd-850f7fae368d
+[auth] INFO auth cache warmed successfully
+[auth] INFO background session cleanup completed
+[auth] INFO login page rendered template version=202606
+[auth] INFO rotated signing key marker key_id=202606230001
+[auth] DEBUG health probe ok component=auth
+[auth] WARN authentication failed for email=kai@example.com user_id=100020
+[auth] WARN invalid credentials user_id=100021 request_id=30b46c69-0de8-4623-9890-65fb4171f718
+[auth] ERROR locked after failed attempts user_id=100022
+[auth] WARN otp validation failed email=lee@example.com
+[gateway] WARN rate limit exceeded status=429 user_id=100023
+[auth] WARN session token expired Bearer stale-session-token
+[auth] INFO login success user_id=100024 email=mika@example.com
+[auth] INFO scheduled audit export completed

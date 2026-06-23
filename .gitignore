@@ -13,3 +13,5 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 Dockerfile.local
+REPORT*.md
+SESHAT_V0_*_PROMPT.md

@@ -20,6 +20,7 @@ export type RedactionCounts = {
   token: number;
   uuid: number;
   id: number;
+  ip: number;
   secret: number;
 };
 

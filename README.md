@@ -2,6 +2,8 @@
 
 Seshat is an open-source semantic log processor that turns raw application logs into deterministic Prometheus-compatible metrics.
 
+Seshat v0.3 adds a Grafana demo dashboard, dashboard provisioning, alert examples, and additional domain demo packs.
+
 ## What is Seshat?
 
 Seshat is a semantic layer between raw application logs and metrics. It accepts log lines, redacts sensitive values, classifies each line into a strict event type from a YAML schema, stores recent semantic events in memory, and exposes aggregate metrics through `/metrics`.
@@ -20,7 +22,7 @@ raw logs -> redaction -> deterministic semantic events -> Prometheus-compatible 
 
 ## What this MVP proves
 
-The v0.2 MVP proves one narrow thing:
+The v0.3 MVP proves one narrow thing:
 
 ```txt
 Seshat can turn chaotic raw logs into strict semantic events and Prometheus-compatible metrics.
@@ -38,6 +40,10 @@ It is local, small, deterministic, and demoable.
 - Stores recent classified events in memory.
 - Exposes stats and recent events through a JSON API.
 - Exposes Prometheus-compatible metrics through `/metrics`.
+- Provisions Prometheus as a Grafana datasource.
+- Provisions a ready-to-use `Seshat Overview` Grafana dashboard.
+- Provides payment, auth, and API gateway demo packs.
+- Documents example alert queries.
 - Provides a React-based Seshat Console for demos.
 
 ## What this MVP does not do
@@ -67,6 +73,8 @@ Semantic events
 /metrics
       |
 Prometheus
+      |
+Grafana dashboard
 ```
 
 Runtime services:
@@ -74,6 +82,7 @@ Runtime services:
 - Backend: `http://localhost:8080`
 - Frontend: `http://localhost:5173`
 - Prometheus: `http://localhost:9090`
+- Grafana: `http://localhost:3000`
 
 ## Quick start
 
@@ -81,6 +90,21 @@ Runtime services:
 npm install
 npm run build
 npm run test
+npm run docker:up
+```
+
+Then open:
+
+```txt
+Seshat Console: http://localhost:5173
+Backend:        http://localhost:8080
+Prometheus:     http://localhost:9090
+Grafana:        http://localhost:3000
+```
+
+For local development without Docker:
+
+```bash
 npm run dev
 ```
 
@@ -106,7 +130,16 @@ Open:
 Frontend:   http://localhost:5173
 Backend:    http://localhost:8080
 Prometheus: http://localhost:9090
+Grafana:    http://localhost:3000
 ```
+
+Grafana local demo credentials:
+
+```txt
+admin / admin
+```
+
+These credentials are for local demo use only.
 
 Stop:
 
@@ -194,7 +227,7 @@ curl http://localhost:8080/metrics
 
 ## Ingestion modes
 
-Seshat v0.2 supports HTTP ingest, UI batch ingest, CLI file ingest, CLI stdin ingest, and schema validation.
+Seshat v0.2 supports HTTP ingest, UI batch ingest, CLI file ingest, CLI stdin ingest, and schema validation. Seshat v0.3 keeps those workflows and adds Grafana provisioning for the resulting metrics.
 
 Available modes:
 
@@ -267,25 +300,41 @@ The `Schema` page supports:
 
 Imported schemas are not applied automatically. The user must explicitly validate and apply them.
 
-## Payment example pack
+## Demo packs
 
-The payment pack lives in:
+Demo packs live in:
 
 ```txt
 examples/packs/payment/
+examples/packs/auth/
+examples/packs/api-gateway/
 ```
 
-It includes:
+Each pack includes:
 
 - `events.yaml`
 - `logs.txt`
 - `README.md`
 
-Validate and ingest it:
+Validate and ingest the payment pack:
 
 ```bash
 npm run cli -- schema validate examples/packs/payment/events.yaml
 npm run cli -- file examples/packs/payment/logs.txt --schema examples/packs/payment/events.yaml
+```
+
+Validate and ingest the auth pack:
+
+```bash
+npm run cli -- schema validate examples/packs/auth/events.yaml
+npm run cli -- file examples/packs/auth/logs.txt --schema examples/packs/auth/events.yaml
+```
+
+Validate and ingest the API gateway pack:
+
+```bash
+npm run cli -- schema validate examples/packs/api-gateway/events.yaml
+npm run cli -- file examples/packs/api-gateway/logs.txt --schema examples/packs/api-gateway/events.yaml
 ```
 
 ## Event schema
@@ -340,6 +389,7 @@ Seshat redacts sensitive values before classification, storage, API responses, U
 Redacted field types:
 
 - emails
+- IP addresses
 - Bearer tokens
 - UUIDs
 - long numeric IDs with six or more digits
@@ -355,6 +405,7 @@ Examples:
 
 ```txt
 demo@example.com        -> [REDACTED_EMAIL]
+203.0.113.42            -> [REDACTED_IP]
 Bearer abcdef123456     -> Bearer [REDACTED_TOKEN]
 order_id=928312         -> order_id=[REDACTED_ID]
 password=qwerty         -> password=[REDACTED_SECRET]
@@ -387,6 +438,32 @@ scrape_configs:
       - targets: ["backend:8080"]
 ```
 
+## Grafana dashboard
+
+Docker Compose starts Grafana at:
+
+```txt
+http://localhost:3000
+```
+
+Login with local demo credentials:
+
+```txt
+admin / admin
+```
+
+Open the provisioned `Seshat Overview` dashboard. It uses the provisioned Prometheus datasource and includes panels for processed logs, event types, services, severities, unknown ratio, redactions, classifier confidence buckets, payment provider timeouts, auth failures, DB timeouts, and top noisy services.
+
+Provisioning files live in:
+
+```txt
+grafana/provisioning/datasources/prometheus.yml
+grafana/provisioning/dashboards/dashboards.yml
+grafana/dashboards/seshat-overview.json
+```
+
+See `docs/grafana.md` for dashboard maintenance notes and `docs/alerts.md` for example alert queries.
+
 ## Label cardinality warning
 
 Do not use high-cardinality labels in Prometheus metrics.
@@ -408,6 +485,7 @@ user_id
 order_id
 request_id
 email
+ip
 token
 raw log text
 ```
@@ -425,6 +503,7 @@ IDs, emails, tokens, raw log text, paths with IDs, and other unbounded values mu
 7. Open Schema and import/export YAML.
 8. Open Metrics and refresh the raw `/metrics` viewer.
 9. Open Prometheus at `http://localhost:9090` and query `seshat_log_events_total`.
+10. Open Grafana at `http://localhost:3000`, login with `admin/admin`, and open `Seshat Overview`.
 
 ## Project structure
 
@@ -433,11 +512,18 @@ examples/
   events.yaml
   logs.txt
   packs/payment/
+  packs/auth/
+  packs/api-gateway/
 prometheus/
   prometheus.yml
+grafana/
+  provisioning/
+  dashboards/
 docs/
   ingestion.md
   schema.md
+  grafana.md
+  alerts.md
 backend/
   src/
     classifier/
@@ -461,10 +547,10 @@ frontend/
 
 - More schema examples and regression fixtures.
 - Continuous file tailing.
-- Grafana dashboard examples.
 - Stronger schema authoring tooling.
 - Collector integrations after the deterministic MVP is proven.
-- Kubernetes and Helm later, outside v0.1.
+- Loki and OpenTelemetry integrations later.
+- Kubernetes and Helm later.
 
 ## Concept note
 

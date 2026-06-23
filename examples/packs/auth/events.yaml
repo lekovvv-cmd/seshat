@@ -1,0 +1,105 @@
+version: "0.1.0"
+
+events:
+  - name: AUTH_LOGIN_SUCCESS
+    description: User login completed successfully
+    severity: low
+    component: auth
+    patterns:
+      - "login success"
+      - "login succeeded"
+      - "authenticated successfully"
+    keywords:
+      - "login"
+      - "success"
+      - "authenticated"
+
+  - name: AUTH_FAILED
+    description: Failed login or invalid credentials
+    severity: medium
+    component: auth
+    patterns:
+      - "login failed"
+      - "invalid credentials"
+      - "authentication failed"
+    keywords:
+      - "login"
+      - "auth"
+      - "credentials"
+      - "failed"
+
+  - name: AUTH_ACCOUNT_LOCKED
+    description: Account was locked after repeated failures
+    severity: high
+    component: auth
+    patterns:
+      - "account locked"
+      - "locked after failed attempts"
+      - "user account locked"
+    keywords:
+      - "account"
+      - "locked"
+      - "failed"
+
+  - name: AUTH_PASSWORD_RESET_REQUESTED
+    description: Password reset was requested
+    severity: low
+    component: auth
+    patterns:
+      - "password reset requested"
+      - "reset password requested"
+      - "password recovery requested"
+    keywords:
+      - "password"
+      - "reset"
+      - "requested"
+      - "recovery"
+
+  - name: AUTH_MFA_FAILED
+    description: Multi-factor authentication failed
+    severity: medium
+    component: auth
+    patterns:
+      - "mfa failed"
+      - "multi factor authentication failed"
+      - "otp validation failed"
+    keywords:
+      - "mfa"
+      - "otp"
+      - "failed"
+      - "factor"
+
+  - name: AUTH_TOKEN_EXPIRED
+    description: Authentication token expired
+    severity: medium
+    component: auth
+    patterns:
+      - "token expired"
+      - "jwt expired"
+      - "session token expired"
+    keywords:
+      - "token"
+      - "jwt"
+      - "expired"
+      - "session"
+
+  - name: RATE_LIMITED
+    description: Request was rate limited
+    severity: medium
+    component: gateway
+    patterns:
+      - "rate limit exceeded"
+      - "too many requests"
+      - "status=429"
+    keywords:
+      - "rate"
+      - "limit"
+      - "429"
+      - "requests"
+
+  - name: UNKNOWN
+    description: Log line could not be classified
+    severity: unknown
+    component: unknown
+    patterns: []
+    keywords: []
