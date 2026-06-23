@@ -19,6 +19,11 @@ events:
       - "database"
       - "db"
       - "timeout"
+    examples:
+      positive:
+        - "[api] ERROR database timeout while loading order_id=928312"
+      negative:
+        - "[api] INFO database connection healthy"
 
   - name: UNKNOWN
     description: Log line could not be classified
@@ -36,6 +41,9 @@ events:
 - `component`: low-cardinality component name.
 - `patterns`: deterministic substring patterns.
 - `keywords`: deterministic keyword scoring inputs.
+- `examples`: optional positive and negative examples for coverage checks.
+
+The `examples` block is backwards-compatible. Existing valid schemas without examples still validate.
 
 ## UNKNOWN Requirement
 
@@ -91,6 +99,28 @@ UNKNOWN: present
 
 Invalid schemas return non-zero exit status.
 
+## CLI Lint
+
+```bash
+npm run cli -- schema lint examples/events.yaml
+```
+
+Lint reports `error`, `warning`, and `info` issues.
+
+Errors fail the command. Warnings and info do not.
+
+Lint checks include missing `UNKNOWN`, duplicate event names, invalid severity, invalid event name format, empty non-`UNKNOWN` rules, duplicate exact patterns, broad patterns, generic keywords, missing examples, and weak one-signal rules.
+
+## CLI Coverage
+
+```bash
+npm run cli -- schema coverage examples/events.yaml
+```
+
+Coverage uses the real deterministic classifier.
+
+Positive examples must classify as their event. Negative examples must not classify as their event. `UNKNOWN` can have positive examples that classify as `UNKNOWN`; negative examples for `UNKNOWN` are optional.
+
 ## UI Import And Export
 
 Open the `Schema` page in Seshat Console.
@@ -102,3 +132,12 @@ Use:
 - `Validate & Apply Schema` to update the runtime schema.
 
 Importing a file does not apply it automatically. The user must validate and apply it explicitly.
+
+Use `Schema Quality` to review lint issues, example coverage, and current runtime `UNKNOWN` ratio after applying a schema.
+
+## Related Docs
+
+- `docs/diagnostics.md`
+- `docs/schema-quality.md`
+- `docs/regression-testing.md`
+- `docs/unknown-analysis.md`

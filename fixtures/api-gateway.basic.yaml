@@ -1,0 +1,27 @@
+name: api-gateway-basic
+schema: examples/packs/api-gateway/events.yaml
+cases:
+  - input: "[gateway] ERROR upstream timeout while proxying request_id=93f4cf0d-7a8a-4543-8a75-f55e1dc42c36"
+    service: gateway
+    expectedEventType: UPSTREAM_TIMEOUT
+  - input: "[gateway] ERROR upstream unavailable status=503 request_id=93f4cf0d-7a8a-4543-8a75-f55e1dc42c36"
+    service: gateway
+    expectedEventType: UPSTREAM_UNAVAILABLE
+  - input: "[gateway] WARN request body too large status=413 request_id=93f4cf0d-7a8a-4543-8a75-f55e1dc42c36"
+    service: gateway
+    expectedEventType: REQUEST_BODY_TOO_LARGE
+  - input: "[gateway] WARN auth failed invalid credentials request_id=93f4cf0d-7a8a-4543-8a75-f55e1dc42c36"
+    service: gateway
+    expectedEventType: AUTH_FAILED
+  - input: "[gateway] WARN rate limit exceeded status=429 request_id=93f4cf0d-7a8a-4543-8a75-f55e1dc42c36"
+    service: gateway
+    expectedEventType: RATE_LIMITED
+  - input: "[gateway] ERROR request failed status=500 path=/api/orders"
+    service: gateway
+    expectedEventType: HTTP_5XX
+  - input: "[gateway] WARN request failed status=404 path=/api/orders"
+    service: gateway
+    expectedEventType: HTTP_4XX
+  - input: "[gateway] INFO cache hit for route /assets/app.js"
+    service: gateway
+    expectedEventType: UNKNOWN

@@ -25,7 +25,7 @@ export function classifyRoutes(schemaState: SchemaState, store: EventStore): Rou
 
     const output = classifyLog(body.data, schemaState.schema);
     store.recordEvent(output.result, output.redactionCounts);
-    res.json({ result: output.result });
+    res.json({ result: output.result, diagnostic: output.result.diagnostic });
   });
 
   return router;

@@ -2,7 +2,7 @@
 
 Seshat is an open-source semantic log processor that turns raw application logs into deterministic Prometheus-compatible metrics.
 
-Seshat v0.3 adds a Grafana demo dashboard, dashboard provisioning, alert examples, and additional domain demo packs.
+Seshat v0.4 adds deterministic why-matched diagnostics, schema linting, schema coverage, regression fixtures, UNKNOWN analysis, and a Schema Quality UI.
 
 ## What is Seshat?
 
@@ -22,7 +22,7 @@ raw logs -> redaction -> deterministic semantic events -> Prometheus-compatible 
 
 ## What this MVP proves
 
-The v0.3 MVP proves one narrow thing:
+The v0.4 MVP proves one narrow thing:
 
 ```txt
 Seshat can turn chaotic raw logs into strict semantic events and Prometheus-compatible metrics.
@@ -36,13 +36,15 @@ It is local, small, deterministic, and demoable.
 - Validates the schema with Zod.
 - Redacts emails, bearer tokens, UUIDs, long IDs, and sensitive key-value fields.
 - Classifies log lines with deterministic pattern, status-code, and keyword rules.
-- Supports HTTP ingest, UI batch ingest, CLI file ingest, CLI stdin ingest, and schema validation.
+- Explains why a log matched an event or fell back to `UNKNOWN`.
+- Supports HTTP ingest, UI batch ingest, CLI file ingest, CLI stdin ingest, schema validation, schema linting, schema coverage, regression fixtures, and UNKNOWN analysis.
 - Stores recent classified events in memory.
 - Exposes stats and recent events through a JSON API.
 - Exposes Prometheus-compatible metrics through `/metrics`.
 - Provisions Prometheus as a Grafana datasource.
 - Provisions a ready-to-use `Seshat Overview` Grafana dashboard.
 - Provides payment, auth, and API gateway demo packs.
+- Provides deterministic schema quality checks and example coverage.
 - Documents example alert queries.
 - Provides a React-based Seshat Console for demos.
 
@@ -193,6 +195,8 @@ curl -X POST http://localhost:8080/api/classify \
   -d '{"service":"billing","logLine":"ERROR payment failed: provider timeout for order_id=928312"}'
 ```
 
+The classification response includes a deterministic `diagnostic` object with strategy, confidence, matched schema signals, candidate scores, redaction counts, and `UNKNOWN` reasons when applicable.
+
 Load demo logs:
 
 ```bash
@@ -225,9 +229,15 @@ Read metrics:
 curl http://localhost:8080/metrics
 ```
 
+Read schema quality:
+
+```bash
+curl http://localhost:8080/api/schema/quality
+```
+
 ## Ingestion modes
 
-Seshat v0.2 supports HTTP ingest, UI batch ingest, CLI file ingest, CLI stdin ingest, and schema validation. Seshat v0.3 keeps those workflows and adds Grafana provisioning for the resulting metrics.
+Seshat v0.4 supports HTTP ingest, UI batch ingest, CLI file ingest, CLI stdin ingest, schema validation, schema quality tooling, and Grafana visibility for resulting metrics.
 
 Available modes:
 
@@ -254,6 +264,10 @@ npm run cli -- serve
 npm run cli -- file examples/logs.txt
 npm run cli -- file examples/logs.txt --service billing
 npm run cli -- schema validate examples/events.yaml
+npm run cli -- schema lint examples/events.yaml
+npm run cli -- schema coverage examples/events.yaml
+npm run cli -- test fixtures/payment.basic.yaml fixtures/auth.basic.yaml fixtures/api-gateway.basic.yaml
+npm run cli -- unknowns examples/logs.txt --schema examples/events.yaml
 ```
 
 Windows PowerShell stdin:
@@ -286,7 +300,8 @@ The page supports:
 - processed/skipped summary;
 - unknown count and ratio;
 - top event type panels;
-- recent ingested events table.
+- recent ingested events table;
+- expandable diagnostics for matched and `UNKNOWN` events.
 
 Logs are redacted before storage. Unique IDs are not used as Prometheus labels.
 
@@ -299,6 +314,8 @@ The `Schema` page supports:
 - `Validate & Apply Schema` to validate and apply the runtime schema.
 
 Imported schemas are not applied automatically. The user must explicitly validate and apply them.
+
+Importing and applying a schema pack changes runtime classification behavior for new logs. Use `Schema Quality` after applying a pack to inspect lint issues, example coverage, and `UNKNOWN` pressure.
 
 ## Demo packs
 
@@ -320,6 +337,9 @@ Validate and ingest the payment pack:
 
 ```bash
 npm run cli -- schema validate examples/packs/payment/events.yaml
+npm run cli -- schema lint examples/packs/payment/events.yaml
+npm run cli -- schema coverage examples/packs/payment/events.yaml
+npm run cli -- test fixtures/payment.basic.yaml
 npm run cli -- file examples/packs/payment/logs.txt --schema examples/packs/payment/events.yaml
 ```
 
@@ -327,6 +347,9 @@ Validate and ingest the auth pack:
 
 ```bash
 npm run cli -- schema validate examples/packs/auth/events.yaml
+npm run cli -- schema lint examples/packs/auth/events.yaml
+npm run cli -- schema coverage examples/packs/auth/events.yaml
+npm run cli -- test fixtures/auth.basic.yaml
 npm run cli -- file examples/packs/auth/logs.txt --schema examples/packs/auth/events.yaml
 ```
 
@@ -334,6 +357,9 @@ Validate and ingest the API gateway pack:
 
 ```bash
 npm run cli -- schema validate examples/packs/api-gateway/events.yaml
+npm run cli -- schema lint examples/packs/api-gateway/events.yaml
+npm run cli -- schema coverage examples/packs/api-gateway/events.yaml
+npm run cli -- test fixtures/api-gateway.basic.yaml
 npm run cli -- file examples/packs/api-gateway/logs.txt --schema examples/packs/api-gateway/events.yaml
 ```
 
@@ -350,6 +376,7 @@ Required schema rules:
 - Severity must be one of `low`, `medium`, `high`, `critical`, or `unknown`.
 - Every non-`UNKNOWN` event must have at least one pattern or keyword.
 - `UNKNOWN` must use severity `unknown` and component `unknown`.
+- Optional `examples.positive` and `examples.negative` support schema coverage checks.
 
 Example event:
 
@@ -365,7 +392,37 @@ Example event:
     - "database"
     - "db"
     - "timeout"
+  examples:
+    positive:
+      - "[api] ERROR database timeout while loading order_id=928312"
+    negative:
+      - "[api] INFO database connection healthy"
 ```
+
+## Schema quality
+
+Run deterministic quality checks:
+
+```bash
+npm run cli -- schema lint examples/events.yaml
+npm run cli -- schema coverage examples/events.yaml
+```
+
+Run regression fixtures:
+
+```bash
+npm run cli -- test fixtures/payment.basic.yaml fixtures/auth.basic.yaml fixtures/api-gateway.basic.yaml
+```
+
+Analyze `UNKNOWN` logs:
+
+```bash
+npm run cli -- unknowns examples/logs.txt --schema examples/events.yaml
+```
+
+The `Schema Quality` UI shows schema status, lint issues, example coverage, coverage failures, and current runtime `UNKNOWN` ratio.
+
+See `docs/schema-quality.md`, `docs/regression-testing.md`, and `docs/unknown-analysis.md`.
 
 ## Classification model
 
@@ -381,6 +438,10 @@ The classifier is deterministic. It performs:
 Pattern matches return confidence `0.95`. HTTP 5xx status-code matches return confidence `0.9`. Keyword matches use a bounded confidence score. If no rule passes the threshold, Seshat returns `UNKNOWN` with confidence `0`.
 
 No randomness, network call, LLM call, or external API call is used for classification.
+
+Each result may include deterministic diagnostics. Diagnostics show the chosen strategy, matched schema pattern or keywords, candidate scores, threshold, confidence, redaction summary, and reasons for `UNKNOWN`.
+
+See `docs/diagnostics.md`.
 
 ## Redaction
 
@@ -500,10 +561,12 @@ IDs, emails, tokens, raw log text, paths with IDs, and other unbounded values mu
 4. Review Overview stats and recent events.
 5. Open Ingest and ingest multiple custom log lines.
 6. Open Classifier and classify a single log line.
-7. Open Schema and import/export YAML.
-8. Open Metrics and refresh the raw `/metrics` viewer.
-9. Open Prometheus at `http://localhost:9090` and query `seshat_log_events_total`.
-10. Open Grafana at `http://localhost:3000`, login with `admin/admin`, and open `Seshat Overview`.
+7. Confirm the Classifier page shows diagnostics.
+8. Open Schema and import/export YAML.
+9. Open Schema Quality and review lint and coverage.
+10. Open Metrics and refresh the raw `/metrics` viewer.
+11. Open Prometheus at `http://localhost:9090` and query `seshat_log_events_total`.
+12. Open Grafana at `http://localhost:3000`, login with `admin/admin`, and open `Seshat Overview`.
 
 ## Project structure
 
@@ -514,6 +577,10 @@ examples/
   packs/payment/
   packs/auth/
   packs/api-gateway/
+fixtures/
+  payment.basic.yaml
+  auth.basic.yaml
+  api-gateway.basic.yaml
 prometheus/
   prometheus.yml
 grafana/
@@ -524,6 +591,10 @@ docs/
   schema.md
   grafana.md
   alerts.md
+  diagnostics.md
+  schema-quality.md
+  regression-testing.md
+  unknown-analysis.md
 backend/
   src/
     classifier/
@@ -534,6 +605,7 @@ backend/
     redaction/
     routes/
     schema/
+    schemaQuality/
     store/
     tests/
 frontend/
@@ -545,9 +617,8 @@ frontend/
 
 ## Roadmap
 
-- More schema examples and regression fixtures.
 - Continuous file tailing.
-- Stronger schema authoring tooling.
+- Stronger schema authoring ergonomics.
 - Collector integrations after the deterministic MVP is proven.
 - Loki and OpenTelemetry integrations later.
 - Kubernetes and Helm later.

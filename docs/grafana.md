@@ -1,6 +1,6 @@
 # Grafana
 
-Seshat v0.3 includes a local Grafana demo dashboard provisioned through Docker Compose.
+Seshat v0.4 includes the local Grafana demo dashboard provisioned through Docker Compose.
 
 ## Local URL
 
@@ -115,6 +115,6 @@ If you changed the dashboard through Grafana UI but did not export it back to th
 
 - The dashboard is a local demo dashboard, not a production monitoring package.
 - Credentials are `admin / admin` for local use only.
-- No alert rules are provisioned automatically in v0.3.
+- No alert rules are provisioned automatically in v0.4.
 - Grafana stores no Seshat application data; it visualizes metrics from Prometheus.
 - Seshat still uses an in-memory event store.

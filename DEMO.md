@@ -1,6 +1,6 @@
-# Seshat v0.3 Demo
+# Seshat v0.4 Demo
 
-This demo shows deterministic ingestion through the UI, HTTP API, CLI file input, CLI stdin input, Prometheus metrics, and a provisioned Grafana dashboard.
+This demo shows deterministic ingestion, why-matched diagnostics, schema quality tooling, regression fixtures, UNKNOWN analysis, Prometheus metrics, and a provisioned Grafana dashboard.
 
 ## Prerequisites
 
@@ -71,7 +71,9 @@ npm run docker:down
 9. Open Metrics and click `Refresh metrics`.
 10. Use `Open Prometheus` and `Open Grafana` links from the Metrics page.
 11. Open Classifier and classify one log line.
-12. Open Schema and test schema download/import.
+12. Confirm the Classifier result shows strategy, confidence, matched signals, candidate scores, and UNKNOWN reasons when applicable.
+13. Open Schema and test schema download/import.
+14. Open Schema Quality and review lint issues, coverage, and runtime UNKNOWN ratio.
 
 ## CLI Demo
 
@@ -79,6 +81,8 @@ Validate the default schema:
 
 ```bash
 npm run cli -- schema validate examples/events.yaml
+npm run cli -- schema lint examples/events.yaml
+npm run cli -- schema coverage examples/events.yaml
 ```
 
 Ingest default logs:
@@ -103,6 +107,9 @@ Payment pack:
 
 ```bash
 npm run cli -- schema validate examples/packs/payment/events.yaml
+npm run cli -- schema lint examples/packs/payment/events.yaml
+npm run cli -- schema coverage examples/packs/payment/events.yaml
+npm run cli -- test fixtures/payment.basic.yaml
 npm run cli -- file examples/packs/payment/logs.txt --schema examples/packs/payment/events.yaml
 ```
 
@@ -110,6 +117,9 @@ Auth pack:
 
 ```bash
 npm run cli -- schema validate examples/packs/auth/events.yaml
+npm run cli -- schema lint examples/packs/auth/events.yaml
+npm run cli -- schema coverage examples/packs/auth/events.yaml
+npm run cli -- test fixtures/auth.basic.yaml
 npm run cli -- file examples/packs/auth/logs.txt --schema examples/packs/auth/events.yaml
 ```
 
@@ -117,7 +127,22 @@ API gateway pack:
 
 ```bash
 npm run cli -- schema validate examples/packs/api-gateway/events.yaml
+npm run cli -- schema lint examples/packs/api-gateway/events.yaml
+npm run cli -- schema coverage examples/packs/api-gateway/events.yaml
+npm run cli -- test fixtures/api-gateway.basic.yaml
 npm run cli -- file examples/packs/api-gateway/logs.txt --schema examples/packs/api-gateway/events.yaml
+```
+
+UNKNOWN analysis:
+
+```bash
+npm run cli -- unknowns examples/logs.txt --schema examples/events.yaml
+```
+
+Cross-pack regression:
+
+```bash
+npm run cli -- test fixtures/payment.basic.yaml fixtures/auth.basic.yaml fixtures/api-gateway.basic.yaml
 ```
 
 ## Prometheus Demo

@@ -65,4 +65,44 @@ describe("classifier", () => {
       sanitizedLog: second.sanitizedLog
     });
   });
+
+  it("pattern diagnostics include the matched pattern", () => {
+    const output = classifyLog(
+      { logLine: "ERROR payment failed: provider timeout for order_id=928312", service: "billing" },
+      schema
+    );
+
+    expect(output.result.diagnostic?.decision).toBe("matched");
+    expect(output.result.diagnostic?.strategy).toBe("pattern");
+    expect(output.result.diagnostic?.matchedPattern).toBe("provider timeout");
+  });
+
+  it("keyword diagnostics include matched keywords", () => {
+    const output = classifyLog({ logLine: "[auth] WARN auth credentials failed for user_id=123456" }, schema);
+
+    expect(output.result.eventType).toBe("AUTH_FAILED");
+    expect(output.result.diagnostic?.strategy).toBe("keyword_score");
+    expect(output.result.diagnostic?.matchedKeywords).toEqual(expect.arrayContaining(["auth", "credentials", "failed"]));
+  });
+
+  it("UNKNOWN diagnostics include deterministic reasons", () => {
+    const output = classifyLog({ logLine: "[worker] INFO nightly job completed successfully" }, schema);
+
+    expect(output.result.eventType).toBe("UNKNOWN");
+    expect(output.result.diagnostic?.decision).toBe("unknown");
+    expect(output.result.diagnostic?.unknownReasons?.length).toBeGreaterThan(0);
+  });
+
+  it("diagnostics never include raw sensitive values", () => {
+    const output = classifyLog(
+      { logLine: "[auth] WARN login failed token=raw-secret-token demo@example.com user_id=123456 invalid credentials" },
+      schema
+    );
+    const diagnosticJson = JSON.stringify(output.result.diagnostic);
+
+    expect(diagnosticJson).not.toContain("raw-secret-token");
+    expect(diagnosticJson).not.toContain("demo@example.com");
+    expect(diagnosticJson).not.toContain("123456");
+    expect(output.result.sanitizedLog).toContain("[REDACTED_TOKEN]");
+  });
 });

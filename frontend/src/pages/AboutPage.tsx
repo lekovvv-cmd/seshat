@@ -1,17 +1,17 @@
 import { CodeBlock } from "../components/CodeBlock";
 
 const architecture = `Application logs
-      ↓
+      |
 Seshat ingest
-      ↓
+      |
 Redaction
-      ↓
+      |
 Schema-based classifier
-      ↓
+      |
 Semantic events
-      ↓
+      |
 /metrics
-      ↓
+      |
 Prometheus`;
 
 export function AboutPage() {
@@ -41,6 +41,8 @@ export function AboutPage() {
             <li>Loads a YAML event schema.</li>
             <li>Redacts sensitive values.</li>
             <li>Classifies logs deterministically.</li>
+            <li>Explains matches and UNKNOWN results.</li>
+            <li>Checks schema quality and fixtures.</li>
             <li>Exposes Prometheus-compatible metrics.</li>
           </ul>
         </section>
@@ -57,8 +59,8 @@ export function AboutPage() {
           <h2 className="text-sm font-semibold text-[#1f2328]">Roadmap</h2>
           <ul className="mt-3 space-y-2 text-sm text-[#6b7280]">
             <li>File and stream ingestion.</li>
-            <li>More schema tooling and regression suites.</li>
-            <li>Grafana dashboards and alert examples.</li>
+            <li>Schema authoring ergonomics.</li>
+            <li>Production alert rule packaging.</li>
             <li>Later integrations with cloud-native collectors.</li>
           </ul>
         </section>

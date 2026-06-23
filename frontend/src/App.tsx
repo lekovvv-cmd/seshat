@@ -8,6 +8,7 @@ import { IngestPage } from "./pages/IngestPage";
 import { MetricsPage } from "./pages/MetricsPage";
 import { OverviewPage } from "./pages/OverviewPage";
 import { SchemaPage } from "./pages/SchemaPage";
+import { SchemaQualityPage } from "./pages/SchemaQualityPage";
 
 function renderPage(tab: TabKey) {
   switch (tab) {
@@ -19,6 +20,8 @@ function renderPage(tab: TabKey) {
       return <IngestPage />;
     case "schema":
       return <SchemaPage />;
+    case "schemaQuality":
+      return <SchemaQualityPage />;
     case "events":
       return <EventsPage />;
     case "metrics":

@@ -1,6 +1,6 @@
 # Ingestion
 
-Seshat v0.3 keeps the v0.2 local ingestion workflows and adds Grafana visibility for the resulting Prometheus metrics.
+Seshat v0.4 keeps the v0.2 local ingestion workflows, preserves v0.3 Grafana visibility, and adds deterministic classification diagnostics.
 
 ## Ingestion Modes
 
@@ -44,7 +44,8 @@ The page supports:
 - processed/skipped summary;
 - unknown ratio;
 - top event types;
-- recent ingested event table.
+- recent ingested event table;
+- expandable why-matched / why-UNKNOWN diagnostics.
 
 ### CLI File Ingest
 
@@ -78,7 +79,7 @@ The demo loader reads `examples/logs.txt`, classifies the lines, records events,
 
 ### Domain Demo Packs
 
-v0.3 includes three local packs:
+The repository includes three local packs:
 
 ```txt
 examples/packs/payment/
@@ -89,7 +90,14 @@ examples/packs/api-gateway/
 Validate and ingest them with the same CLI flow:
 
 ```bash
+npm run cli -- schema validate examples/packs/payment/events.yaml
+npm run cli -- schema lint examples/packs/payment/events.yaml
+npm run cli -- schema coverage examples/packs/payment/events.yaml
+npm run cli -- file examples/packs/payment/logs.txt --service billing --schema examples/packs/payment/events.yaml
+
 npm run cli -- schema validate examples/packs/auth/events.yaml
+npm run cli -- schema lint examples/packs/auth/events.yaml
+npm run cli -- schema coverage examples/packs/auth/events.yaml
 npm run cli -- file examples/packs/auth/logs.txt --schema examples/packs/auth/events.yaml
 ```
 
@@ -114,8 +122,20 @@ line
   -> metrics snapshot
 ```
 
+Classification results include compact diagnostics where available. Diagnostics describe the deterministic strategy, confidence, matched schema signals, candidate scores, and `UNKNOWN` reasons without exposing raw sensitive values.
+
+## UNKNOWN Analysis
+
+Analyze unclassified logs locally:
+
+```bash
+npm run cli -- unknowns examples/logs.txt --schema examples/events.yaml
+```
+
+This groups repeated `UNKNOWN` patterns after redaction and normalization. It does not call AI and does not create schema suggestions automatically.
+
 ## Limits
 
-v0.3 does not continuously tail files. File tailing is intentionally left for a later release because the current goal is deterministic batch ingestion through local files, stdin, HTTP, and UI.
+v0.4 does not continuously tail files. File tailing is intentionally left for a later release because the current goal is deterministic batch ingestion through local files, stdin, HTTP, and UI.
 
 Grafana is a visualization layer over Prometheus metrics. It does not change ingestion or classification behavior.

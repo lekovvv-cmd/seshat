@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { classifyLog } from "../api/client";
-import { ClassificationResult } from "../types";
+import { ClassifyResponse } from "../types";
 import { Button } from "./Button";
 import { CodeBlock } from "./CodeBlock";
+import { DiagnosticPanel } from "./DiagnosticPanel";
 import { EventBadge } from "./EventBadge";
 import { SeverityBadge } from "./SeverityBadge";
 
@@ -17,16 +18,18 @@ const examples = [
 export function ClassifierPlayground() {
   const [logLine, setLogLine] = useState(examples[0]);
   const [service, setService] = useState("billing");
-  const [result, setResult] = useState<ClassificationResult | null>(null);
+  const [response, setResponse] = useState<ClassifyResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const result = response?.result ?? null;
+  const diagnostic = response?.diagnostic ?? result?.diagnostic;
 
   async function runClassifier() {
     setLoading(true);
     setError(null);
     try {
       const nextResult = await classifyLog(logLine, service);
-      setResult(nextResult);
+      setResponse(nextResult);
     } catch (nextError) {
       setError(nextError instanceof Error ? nextError.message : "Classification failed");
     } finally {
@@ -115,6 +118,12 @@ export function ClassifierPlayground() {
                 {result.sanitizedLog}
               </div>
             </div>
+            {diagnostic ? (
+              <div>
+                <div className="mb-2 text-xs font-semibold uppercase text-[#6b7280]">Why matched</div>
+                <DiagnosticPanel diagnostic={diagnostic} />
+              </div>
+            ) : null}
             <CodeBlock value={JSON.stringify(result, null, 2)} />
           </div>
         ) : (

@@ -1,9 +1,11 @@
 import {
+  ClassifyResponse,
   ClassificationResult,
   EventFilters,
   EventSchema,
   HealthResponse,
   IngestResponse,
+  SchemaQualityReport,
   SchemaUpdateResponse,
   Stats
 } from "../types";
@@ -75,12 +77,15 @@ export function updateSchema(yaml: string): Promise<SchemaUpdateResponse> {
   });
 }
 
-export async function classifyLog(logLine: string, service?: string): Promise<ClassificationResult> {
-  const response = await request<{ result: ClassificationResult }>("/api/classify", {
+export function getSchemaQuality(): Promise<SchemaQualityReport> {
+  return request<SchemaQualityReport>("/api/schema/quality");
+}
+
+export function classifyLog(logLine: string, service?: string): Promise<ClassifyResponse> {
+  return request<ClassifyResponse>("/api/classify", {
     method: "POST",
     body: JSON.stringify({ logLine, service })
   });
-  return response.result;
 }
 
 export function ingestLogs(lines: string[], service?: string): Promise<IngestResponse> {

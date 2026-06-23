@@ -2,6 +2,8 @@ import { Router } from "express";
 import { z, ZodError } from "zod";
 import { EventSchema } from "../schema/eventSchema";
 import { parseEventSchemaFromYaml } from "../schema/loadSchema";
+import { checkSchemaCoverage } from "../schemaQuality/coverage";
+import { lintSchemaRaw } from "../schemaQuality/lintSchema";
 
 export type SchemaState = {
   rawYaml: string;
@@ -36,6 +38,15 @@ export function schemaRoutes(schemaState: SchemaState): Router {
 
   router.get("/api/schema/raw", (_req, res) => {
     res.type("text/yaml").send(schemaState.rawYaml);
+  });
+
+  router.get("/api/schema/quality", (_req, res) => {
+    const lint = lintSchemaRaw(schemaState.rawYaml);
+    res.json({
+      validationStatus: lint.ok ? "valid" : "invalid",
+      lint,
+      coverage: lint.ok ? checkSchemaCoverage(schemaState.schema) : null
+    });
   });
 
   router.put("/api/schema", (req, res) => {

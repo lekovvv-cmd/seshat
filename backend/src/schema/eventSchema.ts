@@ -11,6 +11,10 @@ export type EventDefinition = {
   component: string;
   patterns: string[];
   keywords: string[];
+  examples?: {
+    positive: string[];
+    negative: string[];
+  };
 };
 
 export type EventSchema = {
@@ -26,7 +30,21 @@ export const eventDefinitionSchema = z.object({
   severity: z.enum(severities),
   component: z.string().min(1, "Component is required"),
   patterns: z.array(z.string()).default([]),
-  keywords: z.array(z.string()).default([])
+  keywords: z.array(z.string()).default([]),
+  examples: z
+    .object({
+      positive: z.array(z.string()).default([]),
+      negative: z.array(z.string()).default([])
+    })
+    .optional()
+    .transform((examples) =>
+      examples
+        ? {
+            positive: examples.positive ?? [],
+            negative: examples.negative ?? []
+          }
+        : undefined
+    )
 });
 
 export const eventSchemaValidator = z

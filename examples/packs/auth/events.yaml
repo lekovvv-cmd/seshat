@@ -13,6 +13,11 @@ events:
       - "login"
       - "success"
       - "authenticated"
+    examples:
+      positive:
+        - "[auth] INFO login success for user_id=100200"
+      negative:
+        - "[auth] WARN login failed for user_id=100200 invalid credentials"
 
   - name: AUTH_FAILED
     description: Failed login or invalid credentials
@@ -27,6 +32,11 @@ events:
       - "auth"
       - "credentials"
       - "failed"
+    examples:
+      positive:
+        - "[auth] WARN login failed for user_id=829100: invalid credentials"
+      negative:
+        - "[auth] INFO login success for user_id=829100"
 
   - name: AUTH_ACCOUNT_LOCKED
     description: Account was locked after repeated failures
@@ -40,6 +50,11 @@ events:
       - "account"
       - "locked"
       - "failed"
+    examples:
+      positive:
+        - "[auth] ERROR account locked after repeated failed attempts user_id=829100"
+      negative:
+        - "[auth] WARN login failed for user_id=829100 invalid credentials"
 
   - name: AUTH_PASSWORD_RESET_REQUESTED
     description: Password reset was requested
@@ -54,6 +69,11 @@ events:
       - "reset"
       - "requested"
       - "recovery"
+    examples:
+      positive:
+        - "[auth] INFO password reset requested for user_id=121212"
+      negative:
+        - "[auth] WARN invalid credentials for user_id=121212"
 
   - name: AUTH_MFA_FAILED
     description: Multi-factor authentication failed
@@ -68,6 +88,11 @@ events:
       - "otp"
       - "failed"
       - "factor"
+    examples:
+      positive:
+        - "[auth] WARN mfa failed for user_id=121212"
+      negative:
+        - "[auth] INFO authenticated successfully for user_id=121212"
 
   - name: AUTH_TOKEN_EXPIRED
     description: Authentication token expired
@@ -82,6 +107,11 @@ events:
       - "jwt"
       - "expired"
       - "session"
+    examples:
+      positive:
+        - "[auth] WARN session token expired for user_id=121212"
+      negative:
+        - "[auth] INFO token refreshed for user_id=121212"
 
   - name: RATE_LIMITED
     description: Request was rate limited
@@ -96,6 +126,11 @@ events:
       - "limit"
       - "429"
       - "requests"
+    examples:
+      positive:
+        - "[gateway] WARN rate limit exceeded for auth client status=429"
+      negative:
+        - "[auth] INFO login success for user_id=121212"
 
   - name: UNKNOWN
     description: Log line could not be classified
@@ -103,3 +138,7 @@ events:
     component: unknown
     patterns: []
     keywords: []
+    examples:
+      positive:
+        - "[auth] INFO session metadata refreshed for user_id=121212"
+      negative: []

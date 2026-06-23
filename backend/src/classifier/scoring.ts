@@ -12,12 +12,29 @@ export function confidenceFromKeywords(matchedKeywords: number, totalKeywords: n
 }
 
 export function countKeywordMatches(normalizedLog: string, event: EventDefinition): number {
+  return getMatchedKeywords(normalizedLog, event).length;
+}
+
+export function getMatchedKeywords(normalizedLog: string, event: EventDefinition): string[] {
   const uniqueKeywords = new Set(event.keywords.map(normalizeLog).filter(Boolean));
-  let matches = 0;
+  const matches: string[] = [];
 
   for (const keyword of uniqueKeywords) {
     if (normalizedLog.includes(keyword)) {
-      matches += 1;
+      matches.push(keyword);
+    }
+  }
+
+  return matches;
+}
+
+export function getMatchedPatterns(normalizedLog: string, event: EventDefinition): string[] {
+  const matches: string[] = [];
+
+  for (const pattern of event.patterns) {
+    const normalizedPattern = normalizeLog(pattern);
+    if (normalizedPattern && normalizedLog.includes(normalizedPattern)) {
+      matches.push(pattern);
     }
   }
 

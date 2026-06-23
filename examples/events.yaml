@@ -13,6 +13,11 @@ events:
       - "payment"
       - "provider"
       - "timeout"
+    examples:
+      positive:
+        - "[billing] ERROR payment failed: provider timeout for order_id=928312"
+      negative:
+        - "[billing] INFO payment completed successfully order_id=928312"
 
   - name: PAYMENT_DECLINED
     description: Payment was declined by provider or bank
@@ -27,6 +32,11 @@ events:
       - "declined"
       - "card"
       - "bank"
+    examples:
+      positive:
+        - "[billing] WARN payment declined: card declined by bank for user_id=771923"
+      negative:
+        - "[billing] ERROR payment failed: provider timeout for order_id=928312"
 
   - name: DB_TIMEOUT
     description: Database timeout or connection timeout
@@ -41,6 +51,11 @@ events:
       - "db"
       - "timeout"
       - "connection"
+    examples:
+      positive:
+        - "[api] ERROR database timeout after 3000ms request_id=2ff6b9fe-14b1-4f2a-b278-b38f6c7e8a11"
+      negative:
+        - "[api] INFO request completed status=200 path=/api/health"
 
   - name: AUTH_FAILED
     description: Failed login or invalid credentials
@@ -56,6 +71,11 @@ events:
       - "authentication"
       - "credentials"
       - "failed"
+    examples:
+      positive:
+        - "[auth] WARN login failed for user_id=829100: invalid credentials"
+      negative:
+        - "[auth] INFO password reset requested for user_id=121212"
 
   - name: HTTP_5XX
     description: HTTP server error
@@ -73,6 +93,11 @@ events:
       - "503"
       - "server"
       - "error"
+    examples:
+      positive:
+        - "[api] ERROR request failed status=500 path=/api/orders"
+      negative:
+        - "[api] INFO request completed status=200 path=/api/health"
 
   - name: RATE_LIMITED
     description: Request was rate limited
@@ -87,6 +112,11 @@ events:
       - "limit"
       - "429"
       - "requests"
+    examples:
+      positive:
+        - "[gateway] WARN rate limit exceeded for user_email=demo@example.com status=429"
+      negative:
+        - "[gateway] INFO request routed to api service status=204"
 
   - name: UNKNOWN
     description: Log line could not be classified
@@ -94,3 +124,7 @@ events:
     component: unknown
     patterns: []
     keywords: []
+    examples:
+      positive:
+        - "[worker] INFO nightly job completed successfully"
+      negative: []

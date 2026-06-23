@@ -14,6 +14,11 @@ events:
       - "upstream"
       - "timeout"
       - "gateway"
+    examples:
+      positive:
+        - "[gateway] ERROR upstream timeout while proxying request_id=93f4cf0d-7a8a-4543-8a75-f55e1dc42c36"
+      negative:
+        - "[gateway] ERROR upstream unavailable status=503 request_id=93f4cf0d-7a8a-4543-8a75-f55e1dc42c36"
 
   - name: UPSTREAM_UNAVAILABLE
     description: Upstream service unavailable
@@ -27,6 +32,11 @@ events:
       - "upstream"
       - "unavailable"
       - "service"
+    examples:
+      positive:
+        - "[gateway] ERROR upstream unavailable status=503 request_id=93f4cf0d-7a8a-4543-8a75-f55e1dc42c36"
+      negative:
+        - "[gateway] ERROR upstream timeout while proxying request_id=93f4cf0d-7a8a-4543-8a75-f55e1dc42c36"
 
   - name: REQUEST_BODY_TOO_LARGE
     description: Request body exceeded gateway limit
@@ -41,6 +51,11 @@ events:
       - "body"
       - "payload"
       - "large"
+    examples:
+      positive:
+        - "[gateway] WARN request body too large status=413 request_id=93f4cf0d-7a8a-4543-8a75-f55e1dc42c36"
+      negative:
+        - "[gateway] INFO request routed to api service status=204"
 
   - name: AUTH_FAILED
     description: Authentication failed at the gateway
@@ -55,6 +70,11 @@ events:
       - "authentication"
       - "credentials"
       - "failed"
+    examples:
+      positive:
+        - "[gateway] WARN auth failed invalid credentials request_id=93f4cf0d-7a8a-4543-8a75-f55e1dc42c36"
+      negative:
+        - "[gateway] INFO request routed to api service status=204"
 
   - name: RATE_LIMITED
     description: Request was rate limited
@@ -69,6 +89,11 @@ events:
       - "limit"
       - "429"
       - "requests"
+    examples:
+      positive:
+        - "[gateway] WARN rate limit exceeded status=429 request_id=93f4cf0d-7a8a-4543-8a75-f55e1dc42c36"
+      negative:
+        - "[gateway] ERROR upstream timeout while proxying request_id=93f4cf0d-7a8a-4543-8a75-f55e1dc42c36"
 
   - name: HTTP_5XX
     description: HTTP server error
@@ -86,6 +111,11 @@ events:
       - "504"
       - "server"
       - "error"
+    examples:
+      positive:
+        - "[gateway] ERROR request failed status=500 path=/api/orders"
+      negative:
+        - "[gateway] WARN request failed status=404 path=/api/orders"
 
   - name: HTTP_4XX
     description: HTTP client error
@@ -106,6 +136,11 @@ events:
       - "404"
       - "client"
       - "error"
+    examples:
+      positive:
+        - "[gateway] WARN request failed status=404 path=/api/orders"
+      negative:
+        - "[gateway] ERROR request failed status=500 path=/api/orders"
 
   - name: UNKNOWN
     description: Log line could not be classified
@@ -113,3 +148,7 @@ events:
     component: unknown
     patterns: []
     keywords: []
+    examples:
+      positive:
+        - "[gateway] INFO cache hit for route /assets/app.js"
+      negative: []

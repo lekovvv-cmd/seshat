@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 import { runFileCommand } from "./commands/file";
-import { runSchemaValidateCommand } from "./commands/schema";
+import { runSchemaCoverageCommand, runSchemaLintCommand, runSchemaValidateCommand } from "./commands/schema";
 import { serve } from "./commands/serve";
 import { runStdinCommand } from "./commands/stdin";
+import { runRegressionCommand } from "./commands/test";
+import { runUnknownsCommand } from "./commands/unknowns";
 
 type ParsedOptions = {
   service?: string;
@@ -41,12 +43,20 @@ Usage:
   seshat file <path> --service <service> [--schema <path>]
   seshat stdin --service <service> [--schema <path>]
   seshat schema validate <path>
+  seshat schema lint <path>
+  seshat schema coverage <path>
+  seshat test <fixture.yaml> [more fixtures]
+  seshat unknowns <path> [--schema <path>]
 
 npm script examples:
   npm run cli -- serve
   npm run cli -- file examples/logs.txt --service billing
   Get-Content examples/logs.txt | npm run cli -- stdin --service billing
   npm run cli -- schema validate examples/events.yaml
+  npm run cli -- schema lint examples/events.yaml
+  npm run cli -- schema coverage examples/events.yaml
+  npm run cli -- test fixtures/payment.basic.yaml
+  npm run cli -- unknowns examples/logs.txt --schema examples/events.yaml
 `);
 }
 
@@ -54,7 +64,7 @@ async function main(): Promise<void> {
   const rawArgs = process.argv.slice(2);
   const args = rawArgs[0] === "--" ? rawArgs.slice(1) : rawArgs;
   const { positional, options } = parseOptions(args);
-  const [command, subcommand, value] = positional;
+  const [command, subcommand, value, ...rest] = positional;
 
   if (!command || command === "--help" || command === "-h") {
     printHelp();
@@ -84,6 +94,35 @@ async function main(): Promise<void> {
       throw new Error("Missing schema path");
     }
     runSchemaValidateCommand(value);
+    return;
+  }
+
+  if (command === "schema" && subcommand === "lint") {
+    if (!value) {
+      throw new Error("Missing schema path");
+    }
+    runSchemaLintCommand(value);
+    return;
+  }
+
+  if (command === "schema" && subcommand === "coverage") {
+    if (!value) {
+      throw new Error("Missing schema path");
+    }
+    runSchemaCoverageCommand(value);
+    return;
+  }
+
+  if (command === "test") {
+    runRegressionCommand([subcommand, value, ...rest].filter((item): item is string => Boolean(item)));
+    return;
+  }
+
+  if (command === "unknowns") {
+    if (!subcommand) {
+      throw new Error("Missing log file path");
+    }
+    runUnknownsCommand(subcommand, options.schema);
     return;
   }
 

@@ -1,0 +1,27 @@
+name: auth-basic
+schema: examples/packs/auth/events.yaml
+cases:
+  - input: "[auth] INFO login success for user_id=100200"
+    service: auth
+    expectedEventType: AUTH_LOGIN_SUCCESS
+  - input: "[auth] WARN login failed for user_id=829100: invalid credentials"
+    service: auth
+    expectedEventType: AUTH_FAILED
+  - input: "[auth] ERROR account locked after repeated failed attempts user_id=829100"
+    service: auth
+    expectedEventType: AUTH_ACCOUNT_LOCKED
+  - input: "[auth] INFO password reset requested for user_email=demo@example.com"
+    service: auth
+    expectedEventType: AUTH_PASSWORD_RESET_REQUESTED
+  - input: "[auth] WARN mfa failed for user_id=121212"
+    service: auth
+    expectedEventType: AUTH_MFA_FAILED
+  - input: "[auth] WARN session token expired token=temporary-session-token"
+    service: auth
+    expectedEventType: AUTH_TOKEN_EXPIRED
+  - input: "[gateway] WARN rate limit exceeded for auth client status=429"
+    service: gateway
+    expectedEventType: RATE_LIMITED
+  - input: "[auth] INFO session metadata refreshed for user_id=121212"
+    service: auth
+    expectedEventType: UNKNOWN

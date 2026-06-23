@@ -13,6 +13,11 @@ events:
       - "payment"
       - "started"
       - "checkout"
+    examples:
+      positive:
+        - "[billing] INFO checkout payment started for order_id=120001"
+      negative:
+        - "[billing] INFO payment succeeded for order_id=120001"
 
   - name: PAYMENT_SUCCESS
     description: Payment completed successfully
@@ -29,6 +34,11 @@ events:
       - "succeeded"
       - "captured"
       - "approved"
+    examples:
+      positive:
+        - "[billing] INFO payment succeeded and charge captured for order_id=120001"
+      negative:
+        - "[billing] WARN payment declined by bank for order_id=120001"
 
   - name: PAYMENT_DECLINED
     description: Payment was declined by provider or bank
@@ -45,6 +55,11 @@ events:
       - "card"
       - "bank"
       - "authorization"
+    examples:
+      positive:
+        - "[billing] WARN payment declined: card declined by bank for user_id=771923"
+      negative:
+        - "[billing] INFO authorization approved for order_id=120001"
 
   - name: PAYMENT_PROVIDER_TIMEOUT
     description: External payment provider timeout
@@ -61,6 +76,11 @@ events:
       - "timeout"
       - "timed"
       - "out"
+    examples:
+      positive:
+        - "[billing] ERROR payment failed: provider timeout for order_id=928312"
+      negative:
+        - "[billing] ERROR payment provider error for order_id=928312"
 
   - name: PAYMENT_PROVIDER_ERROR
     description: External payment provider returned an error
@@ -76,6 +96,11 @@ events:
       - "provider"
       - "error"
       - "processor"
+    examples:
+      positive:
+        - "[billing] ERROR payment provider error while charging order_id=928312"
+      negative:
+        - "[billing] ERROR payment failed: provider timeout for order_id=928312"
 
   - name: REFUND_CREATED
     description: Refund was created
@@ -89,6 +114,11 @@ events:
       - "refund"
       - "created"
       - "issued"
+    examples:
+      positive:
+        - "[billing] INFO refund created for order_id=928312 refund_id=ref_123"
+      negative:
+        - "[billing] ERROR fraud check failed for order_id=928312"
 
   - name: FRAUD_CHECK_FAILED
     description: Fraud check failed before payment completion
@@ -103,6 +133,11 @@ events:
       - "risk"
       - "failed"
       - "rejected"
+    examples:
+      positive:
+        - "[billing] ERROR fraud check failed risk score rejected for order_id=928312"
+      negative:
+        - "[billing] INFO refund issued for order_id=928312"
 
   - name: UNKNOWN
     description: Log line could not be classified
@@ -110,3 +145,7 @@ events:
     component: unknown
     patterns: []
     keywords: []
+    examples:
+      positive:
+        - "[billing] INFO invoice reconciliation completed for order_id=928312"
+      negative: []

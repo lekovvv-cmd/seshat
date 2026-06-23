@@ -29,7 +29,9 @@ export function SchemaEditor({
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="text-sm font-semibold text-[#1f2328]">Runtime YAML schema</div>
-            <div className="text-sm text-[#6b7280]">UNKNOWN is mandatory. Seshat returns UNKNOWN instead of guessing.</div>
+            <div className="text-sm text-[#6b7280]">
+              UNKNOWN is mandatory. Imported packs change runtime classification only after validation and apply.
+            </div>
           </div>
           <div className="flex flex-wrap gap-2">
             <label className="inline-flex min-h-9 cursor-pointer items-center justify-center rounded-md border border-[#d9d9d9] bg-white px-3 py-1.5 text-sm font-medium text-[#1f2328] transition hover:border-[#e6522c] hover:text-[#c43d1f]">
@@ -74,6 +76,7 @@ export function SchemaEditor({
                 <th className="px-3 py-2 font-semibold">Component</th>
                 <th className="px-3 py-2 font-semibold">Patterns</th>
                 <th className="px-3 py-2 font-semibold">Keywords</th>
+                <th className="px-3 py-2 font-semibold">Examples</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#d9d9d9]">
@@ -86,6 +89,9 @@ export function SchemaEditor({
                   <td className="px-3 py-2 font-mono text-xs">{event.component}</td>
                   <td className="px-3 py-2 font-mono text-xs">{event.patterns.length}</td>
                   <td className="px-3 py-2 font-mono text-xs">{event.keywords.length}</td>
+                  <td className="px-3 py-2 font-mono text-xs">
+                    {(event.examples?.positive.length ?? 0) + (event.examples?.negative.length ?? 0)}
+                  </td>
                 </tr>
               ))}
             </tbody>
