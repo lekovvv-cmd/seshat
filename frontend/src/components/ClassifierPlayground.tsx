@@ -6,6 +6,8 @@ import { CodeBlock } from "./CodeBlock";
 import { DiagnosticPanel } from "./DiagnosticPanel";
 import { EventBadge } from "./EventBadge";
 import { SeverityBadge } from "./SeverityBadge";
+import { Badge } from "./ui/Badge";
+import { Card, CardHeader } from "./ui/Card";
 
 const examples = [
   "[billing] ERROR payment failed: provider timeout for order_id=928312",
@@ -38,13 +40,17 @@ export function ClassifierPlayground() {
   }
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_420px]">
-      <section className="rounded-md border border-[#d9d9d9] bg-white p-4">
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_460px]">
+      <Card padding="md">
+        <CardHeader
+          title="Input"
+          description="Run one log line through redaction and deterministic schema matching."
+        />
         <div className="grid gap-4">
-          <label className="grid gap-2">
-            <span className="text-sm font-semibold text-[#1f2328]">Example</span>
+          <label className="mt-4 grid gap-2">
+            <span className="text-sm font-bold text-[#111827]">Example</span>
             <select
-              className="rounded-md border border-[#d9d9d9] bg-white px-3 py-2 text-sm"
+              className="rounded-md border border-[#D9DEE5] bg-white px-3 py-2 text-sm"
               value={logLine}
               onChange={(event) => setLogLine(event.target.value)}
             >
@@ -56,17 +62,18 @@ export function ClassifierPlayground() {
             </select>
           </label>
           <label className="grid gap-2">
-            <span className="text-sm font-semibold text-[#1f2328]">Log line</span>
+            <span className="text-sm font-bold text-[#111827]">Log line</span>
             <textarea
-              className="min-h-36 rounded-md border border-[#d9d9d9] bg-white px-3 py-2 font-mono text-sm leading-6 outline-none focus:border-[#e6522c]"
+              className="min-h-40 rounded-lg border border-[#D9DEE5] bg-[#FAFBFC] px-3 py-3 font-mono text-sm leading-6 outline-none"
               value={logLine}
               onChange={(event) => setLogLine(event.target.value)}
+              spellCheck={false}
             />
           </label>
           <label className="grid gap-2 md:max-w-xs">
-            <span className="text-sm font-semibold text-[#1f2328]">Service</span>
+            <span className="text-sm font-bold text-[#111827]">Service</span>
             <select
-              className="rounded-md border border-[#d9d9d9] bg-white px-3 py-2 text-sm"
+              className="rounded-md border border-[#D9DEE5] bg-white px-3 py-2 text-sm"
               value={service}
               onChange={(event) => setService(event.target.value)}
             >
@@ -82,54 +89,63 @@ export function ClassifierPlayground() {
               {loading ? "Classifying..." : "Classify log"}
             </Button>
           </div>
-          {error ? <div className="rounded-md border border-[#b91c1c] bg-[#fef2f2] px-3 py-2 text-sm text-[#b91c1c]">{error}</div> : null}
+          <div className="rounded-lg border border-[#D9DEE5] bg-[#FAFBFC] p-3 text-sm leading-5 text-[#526071]">
+            Logs are redacted before classification. UNKNOWN is returned when no deterministic rule matches.
+          </div>
+          {error ? <div className="rounded-lg border border-[#F1B7B7] bg-[#FDECEC] px-3 py-2 text-sm text-[#C53030]">{error}</div> : null}
         </div>
-      </section>
+      </Card>
 
-      <section className="rounded-md border border-[#d9d9d9] bg-white p-4">
-        <div className="text-sm font-semibold text-[#1f2328]">Result</div>
+      <Card padding="md">
+        <CardHeader title="Result" description="Semantic event, sanitized log, and why-matched diagnostics." />
         {result ? (
           <div className="mt-4 grid gap-4">
-            <div className="flex flex-wrap gap-2">
-              <EventBadge eventType={result.eventType} />
-              <SeverityBadge severity={result.severity} />
+            <div className="rounded-lg border border-[#D9DEE5] bg-[#FAFBFC] p-4">
+              <div className="mb-3 text-xs font-bold uppercase text-[#7A8699]">Selected event</div>
+              <div className="flex flex-wrap gap-2">
+                <EventBadge eventType={result.eventType} />
+                <SeverityBadge severity={result.severity} />
+                <Badge tone="neutral" mono>{result.matchedBy}</Badge>
+              </div>
             </div>
             <dl className="grid grid-cols-2 gap-3 text-sm">
               <div>
-                <dt className="text-xs uppercase text-[#6b7280]">Component</dt>
-                <dd className="font-mono">{result.component}</dd>
+                <dt className="text-xs font-bold uppercase text-[#7A8699]">Component</dt>
+                <dd className="font-mono text-[#111827]">{result.component}</dd>
               </div>
               <div>
-                <dt className="text-xs uppercase text-[#6b7280]">Service</dt>
-                <dd className="font-mono">{result.service}</dd>
+                <dt className="text-xs font-bold uppercase text-[#7A8699]">Service</dt>
+                <dd className="font-mono text-[#111827]">{result.service}</dd>
               </div>
               <div>
-                <dt className="text-xs uppercase text-[#6b7280]">Confidence</dt>
-                <dd className="font-mono">{result.confidence.toFixed(3)}</dd>
+                <dt className="text-xs font-bold uppercase text-[#7A8699]">Confidence</dt>
+                <dd className="font-mono text-[#111827]">{result.confidence.toFixed(3)}</dd>
               </div>
               <div>
-                <dt className="text-xs uppercase text-[#6b7280]">Matched by</dt>
-                <dd className="font-mono">{result.matchedBy}</dd>
+                <dt className="text-xs font-bold uppercase text-[#7A8699]">Matched by</dt>
+                <dd className="font-mono text-[#111827]">{result.matchedBy}</dd>
               </div>
             </dl>
             <div>
-              <div className="mb-2 text-xs font-semibold uppercase text-[#6b7280]">Sanitized log</div>
-              <div className="rounded-md border border-[#d9d9d9] bg-[#fafafa] p-3 font-mono text-xs leading-5">
+              <div className="mb-2 text-xs font-bold uppercase text-[#7A8699]">Sanitized log</div>
+              <div className="rounded-lg border border-[#D9DEE5] bg-[#FAFBFC] p-3 font-mono text-xs leading-5 text-[#111827]">
                 {result.sanitizedLog}
               </div>
             </div>
             {diagnostic ? (
               <div>
-                <div className="mb-2 text-xs font-semibold uppercase text-[#6b7280]">Why matched</div>
+                <div className="mb-2 text-xs font-bold uppercase text-[#7A8699]">Why matched</div>
                 <DiagnosticPanel diagnostic={diagnostic} />
               </div>
             ) : null}
             <CodeBlock value={JSON.stringify(result, null, 2)} />
           </div>
         ) : (
-          <div className="mt-4 text-sm text-[#6b7280]">Classification output will appear here.</div>
+          <div className="mt-4 rounded-lg border border-dashed border-[#D9DEE5] bg-[#FAFBFC] p-4 text-sm text-[#526071]">
+            Classification output will appear here.
+          </div>
         )}
-      </section>
+      </Card>
     </div>
   );
 }

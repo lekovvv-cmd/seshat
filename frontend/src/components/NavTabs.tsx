@@ -18,12 +18,13 @@ const tabs: { key: TabKey; label: string }[] = [
 
 export function NavTabs({ activeTab, onChange }: NavTabsProps) {
   return (
-    <nav className="flex flex-wrap gap-1">
+    <nav className="flex flex-wrap gap-1.5" aria-label="Seshat console navigation">
       {tabs.map((tab) => (
         <button
           key={tab.key}
-          className={`rounded-md px-3 py-2 text-sm font-medium transition ${
-            activeTab === tab.key ? "bg-[#e6522c] text-white" : "text-[#6b7280] hover:bg-[#eeeeee] hover:text-[#1f2328]"
+          aria-current={activeTab === tab.key ? "page" : undefined}
+          className={`min-h-9 rounded-md px-3 py-2 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E6532E] focus-visible:ring-offset-2 ${
+            activeTab === tab.key ? "bg-[#E6532E] text-white shadow-sm" : "text-[#526071] hover:bg-[#F1F3F5] hover:text-[#111827]"
           }`}
           onClick={() => onChange(tab.key)}
           type="button"

@@ -1,6 +1,16 @@
 import { EventSchema } from "../types";
 import { Button } from "./Button";
 import { SeverityBadge } from "./SeverityBadge";
+import { Badge } from "./ui/Badge";
+import { Card, CardHeader } from "./ui/Card";
+import {
+  DataTable,
+  tableBodyClassName,
+  tableCellClassName,
+  tableClassName,
+  tableHeadClassName,
+  tableHeaderCellClassName
+} from "./ui/DataTable";
 
 type SchemaEditorProps = {
   value: string;
@@ -25,16 +35,13 @@ export function SchemaEditor({
 }: SchemaEditorProps) {
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_520px]">
-      <section className="rounded-md border border-[#d9d9d9] bg-white p-4">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <div className="text-sm font-semibold text-[#1f2328]">Runtime YAML schema</div>
-            <div className="text-sm text-[#6b7280]">
-              UNKNOWN is mandatory. Imported packs change runtime classification only after validation and apply.
-            </div>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <label className="inline-flex min-h-9 cursor-pointer items-center justify-center rounded-md border border-[#d9d9d9] bg-white px-3 py-1.5 text-sm font-medium text-[#1f2328] transition hover:border-[#e6522c] hover:text-[#c43d1f]">
+      <Card padding="md">
+        <CardHeader
+          title="Runtime YAML schema"
+          description="UNKNOWN is mandatory. Imported packs change runtime classification only after validation and apply."
+          actions={
+            <>
+            <label className="inline-flex min-h-9 cursor-pointer items-center justify-center rounded-md border border-[#D9DEE5] bg-white px-3.5 py-1.5 text-sm font-semibold text-[#111827] transition hover:border-[#AEB7C4] hover:bg-[#F7F8FA] focus-within:ring-2 focus-within:ring-[#E6532E] focus-within:ring-offset-2">
               Import YAML
               <input
                 accept=".yaml,.yml,text/yaml,application/x-yaml"
@@ -53,51 +60,60 @@ export function SchemaEditor({
             <Button variant="primary" onClick={onApply}>
               Validate & Apply Schema
             </Button>
-          </div>
+            </>
+          }
+        />
+        <div className="mt-4 rounded-lg border border-[#F5D89B] bg-[#FFF7E6] px-3 py-2 text-sm leading-5 text-[#B7791F]">
+          Applying a schema affects classification immediately. Run schema quality checks after changes.
         </div>
         <textarea
-          className="min-h-[560px] w-full rounded-md border border-[#d9d9d9] bg-white p-3 font-mono text-xs leading-5 outline-none focus:border-[#e6522c]"
+          className="mt-4 min-h-[560px] w-full rounded-lg border border-[#D9DEE5] bg-[#FAFBFC] p-3 font-mono text-xs leading-6 outline-none"
           value={value}
           onChange={(event) => onChange(event.target.value)}
           spellCheck={false}
         />
-        {status ? <div className="mt-3 rounded-md border border-[#15803d] bg-[#ecfdf3] px-3 py-2 text-sm text-[#15803d]">{status}</div> : null}
-        {error ? <div className="mt-3 rounded-md border border-[#b91c1c] bg-[#fef2f2] px-3 py-2 text-sm text-[#b91c1c]">{error}</div> : null}
-      </section>
+        {status ? <div className="mt-3 rounded-lg border border-[#BFE7D1] bg-[#EAF7F0] px-3 py-2 text-sm text-[#16875A]">{status}</div> : null}
+        {error ? <div className="mt-3 rounded-lg border border-[#F1B7B7] bg-[#FDECEC] px-3 py-2 text-sm text-[#C53030]">{error}</div> : null}
+      </Card>
 
-      <section className="rounded-md border border-[#d9d9d9] bg-white">
-        <div className="border-b border-[#d9d9d9] px-4 py-3 text-sm font-semibold text-[#1f2328]">Parsed events</div>
-        <div className="overflow-x-auto">
-          <table className="min-w-full text-left text-sm">
-            <thead className="bg-[#f0f0f0] text-xs uppercase text-[#6b7280]">
+      <Card padding="none">
+        <div className="p-4">
+          <CardHeader title="Parsed events" description="Current runtime event inventory from the YAML schema." />
+        </div>
+        <DataTable className="rounded-none border-x-0 border-b-0">
+          <table className={tableClassName}>
+            <thead className={tableHeadClassName}>
               <tr>
-                <th className="px-3 py-2 font-semibold">Event type</th>
-                <th className="px-3 py-2 font-semibold">Severity</th>
-                <th className="px-3 py-2 font-semibold">Component</th>
-                <th className="px-3 py-2 font-semibold">Patterns</th>
-                <th className="px-3 py-2 font-semibold">Keywords</th>
-                <th className="px-3 py-2 font-semibold">Examples</th>
+                <th className={tableHeaderCellClassName}>Event type</th>
+                <th className={tableHeaderCellClassName}>Severity</th>
+                <th className={tableHeaderCellClassName}>Component</th>
+                <th className={tableHeaderCellClassName}>Patterns</th>
+                <th className={tableHeaderCellClassName}>Keywords</th>
+                <th className={tableHeaderCellClassName}>Examples</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#d9d9d9]">
+            <tbody className={tableBodyClassName}>
               {(schema?.events ?? []).map((event) => (
-                <tr key={event.name}>
-                  <td className="px-3 py-2 font-mono text-xs font-semibold">{event.name}</td>
-                  <td className="px-3 py-2">
+                <tr key={event.name} className="hover:bg-[#FAFBFC]">
+                  <td className={`${tableCellClassName} font-mono text-xs font-bold text-[#111827]`}>{event.name}</td>
+                  <td className={tableCellClassName}>
                     <SeverityBadge severity={event.severity} />
                   </td>
-                  <td className="px-3 py-2 font-mono text-xs">{event.component}</td>
-                  <td className="px-3 py-2 font-mono text-xs">{event.patterns.length}</td>
-                  <td className="px-3 py-2 font-mono text-xs">{event.keywords.length}</td>
-                  <td className="px-3 py-2 font-mono text-xs">
-                    {(event.examples?.positive.length ?? 0) + (event.examples?.negative.length ?? 0)}
+                  <td className={`${tableCellClassName} font-mono text-xs text-[#111827]`}>{event.component}</td>
+                  <td className={`${tableCellClassName} font-mono text-xs text-[#526071]`}>{event.patterns.length}</td>
+                  <td className={`${tableCellClassName} font-mono text-xs text-[#526071]`}>{event.keywords.length}</td>
+                  <td className={tableCellClassName}>
+                    <div className="flex flex-wrap gap-1">
+                      <Badge tone="success" mono>+{event.examples?.positive.length ?? 0}</Badge>
+                      <Badge tone="warning" mono>-{event.examples?.negative.length ?? 0}</Badge>
+                    </div>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
-        </div>
-      </section>
+        </DataTable>
+      </Card>
     </div>
   );
 }

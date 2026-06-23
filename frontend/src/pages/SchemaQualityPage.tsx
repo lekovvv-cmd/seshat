@@ -3,7 +3,20 @@ import { getSchemaQuality, getStats } from "../api/client";
 import { Button } from "../components/Button";
 import { StatCard } from "../components/StatCard";
 import { UnknownRatioBar } from "../components/UnknownRatioBar";
-import { SchemaLintIssue, SchemaQualityReport, Stats } from "../types";
+import { SchemaQualityReport, Stats } from "../types";
+import { formatRatio, lintTone, unknownRatioTone } from "../utils/status";
+import { Badge } from "../components/ui/Badge";
+import { Card, CardHeader } from "../components/ui/Card";
+import {
+  DataTable,
+  tableBodyClassName,
+  tableCellClassName,
+  tableClassName,
+  tableHeadClassName,
+  tableHeaderCellClassName
+} from "../components/ui/DataTable";
+import { EmptyState } from "../components/ui/EmptyState";
+import { SectionHeader } from "../components/ui/SectionHeader";
 
 const emptyStats: Stats = {
   totalProcessed: 0,
@@ -17,10 +30,10 @@ const emptyStats: Stats = {
   lastIngestedAt: null
 };
 
-function issueTone(severity: SchemaLintIssue["severity"]): string {
-  if (severity === "error") return "border-[#b91c1c] bg-[#fef2f2] text-[#b91c1c]";
-  if (severity === "warning") return "border-[#b45309] bg-[#fffbeb] text-[#92400e]";
-  return "border-[#d9d9d9] bg-[#fafafa] text-[#1f2328]";
+function schemaStatusTone(status: SchemaQualityReport["validationStatus"] | undefined) {
+  if (status === "valid") return "success";
+  if (status === "invalid") return "danger";
+  return "neutral";
 }
 
 export function SchemaQualityPage() {
@@ -58,81 +71,96 @@ export function SchemaQualityPage() {
 
   const coverage = report?.coverage;
   const summary = report?.lint.summary;
+  const lintCardTone = groupedIssues.error.length > 0 ? "danger" : groupedIssues.warning.length > 0 ? "warning" : "success";
+  const coverageCardTone = coverage ? (coverage.summary.failed > 0 ? "danger" : "success") : "neutral";
 
   return (
     <div className="grid gap-5">
-      <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold text-[#1f2328]">Schema Quality</h1>
-          <p className="mt-1 text-sm text-[#6b7280]">Deterministic checks for schema lint, examples, coverage, and UNKNOWN pressure.</p>
-        </div>
-        <Button onClick={refresh} disabled={loading}>
+      <SectionHeader
+        title="Schema Quality"
+        description="Deterministic checks for schema lint, examples, coverage, and runtime UNKNOWN pressure."
+        actions={
+          <Button onClick={refresh} disabled={loading}>
           {loading ? "Refreshing..." : "Refresh"}
-        </Button>
-      </div>
+          </Button>
+        }
+      />
 
-      {error ? <div className="rounded-md border border-[#b91c1c] bg-[#fef2f2] px-3 py-2 text-sm text-[#b91c1c]">{error}</div> : null}
+      {error ? <div className="rounded-lg border border-[#F1B7B7] bg-[#FDECEC] px-3 py-2 text-sm text-[#C53030]">{error}</div> : null}
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Schema status" value={report?.validationStatus ?? "loading"} />
-        <StatCard label="Lint errors" value={String(groupedIssues.error.length)} detail={`${groupedIssues.warning.length} warnings`} />
+        <StatCard label="Schema status" value={report?.validationStatus ?? "loading"} tone={schemaStatusTone(report?.validationStatus)} />
+        <StatCard
+          label="Lint errors"
+          value={String(groupedIssues.error.length)}
+          detail={`${groupedIssues.warning.length} warnings, ${groupedIssues.info.length} info`}
+          tone={lintCardTone}
+        />
         <StatCard
           label="Coverage"
           value={coverage ? `${coverage.summary.passed}/${coverage.summary.totalChecks}` : "n/a"}
           detail={coverage ? `${coverage.summary.failed} failed checks` : "schema must be valid"}
+          tone={coverageCardTone}
         />
-        <StatCard label="Runtime UNKNOWN" value={`${(stats.unknownRatio * 100).toFixed(1)}%`} detail={`${stats.unknownCount} events`} />
+        <StatCard label="Runtime UNKNOWN" value={formatRatio(stats.unknownRatio)} detail={`${stats.unknownCount} events`} tone={unknownRatioTone(stats.unknownRatio)} />
       </div>
 
-      <section className="rounded-md border border-[#d9d9d9] bg-white p-4">
+      <Card padding="md">
         <UnknownRatioBar value={stats.unknownRatio} />
-      </section>
+      </Card>
 
       {summary ? (
-        <section className="rounded-md border border-[#d9d9d9] bg-white p-4">
-          <div className="mb-3 text-sm font-semibold text-[#1f2328]">Schema inventory</div>
+        <Card padding="md">
+          <CardHeader title="Schema inventory" description="Compact count of deterministic matching material in the active schema." />
           <div className="grid gap-3 text-sm md:grid-cols-2 xl:grid-cols-5">
-            <div>
-              <div className="text-xs uppercase text-[#6b7280]">Events</div>
-              <div className="font-mono text-[#1f2328]">{summary.eventCount}</div>
+            <div className="mt-3 rounded-lg border border-[#D9DEE5] bg-[#FAFBFC] p-3">
+              <div className="text-xs font-bold uppercase text-[#7A8699]">Events</div>
+              <div className="mt-1 font-mono text-lg font-bold text-[#111827]">{summary.eventCount}</div>
             </div>
-            <div>
-              <div className="text-xs uppercase text-[#6b7280]">Patterns</div>
-              <div className="font-mono text-[#1f2328]">{summary.patternCount}</div>
+            <div className="rounded-lg border border-[#D9DEE5] bg-[#FAFBFC] p-3 xl:mt-3">
+              <div className="text-xs font-bold uppercase text-[#7A8699]">Patterns</div>
+              <div className="mt-1 font-mono text-lg font-bold text-[#111827]">{summary.patternCount}</div>
             </div>
-            <div>
-              <div className="text-xs uppercase text-[#6b7280]">Keywords</div>
-              <div className="font-mono text-[#1f2328]">{summary.keywordCount}</div>
+            <div className="rounded-lg border border-[#D9DEE5] bg-[#FAFBFC] p-3 xl:mt-3">
+              <div className="text-xs font-bold uppercase text-[#7A8699]">Keywords</div>
+              <div className="mt-1 font-mono text-lg font-bold text-[#111827]">{summary.keywordCount}</div>
             </div>
-            <div>
-              <div className="text-xs uppercase text-[#6b7280]">Positive examples</div>
-              <div className="font-mono text-[#1f2328]">{summary.eventsWithPositiveExamples}</div>
+            <div className="rounded-lg border border-[#D9DEE5] bg-[#FAFBFC] p-3 xl:mt-3">
+              <div className="text-xs font-bold uppercase text-[#7A8699]">Positive examples</div>
+              <div className="mt-1 font-mono text-lg font-bold text-[#111827]">{summary.eventsWithPositiveExamples}</div>
             </div>
-            <div>
-              <div className="text-xs uppercase text-[#6b7280]">Negative examples</div>
-              <div className="font-mono text-[#1f2328]">{summary.eventsWithNegativeExamples}</div>
+            <div className="rounded-lg border border-[#D9DEE5] bg-[#FAFBFC] p-3 xl:mt-3">
+              <div className="text-xs font-bold uppercase text-[#7A8699]">Negative examples</div>
+              <div className="mt-1 font-mono text-lg font-bold text-[#111827]">{summary.eventsWithNegativeExamples}</div>
             </div>
           </div>
-        </section>
+        </Card>
       ) : null}
 
-      <section className="rounded-md border border-[#d9d9d9] bg-white p-4">
-        <div className="mb-3 text-sm font-semibold text-[#1f2328]">Lint issues</div>
+      <Card padding="md">
+        <CardHeader title="Lint issues" description="Schema consistency and maintainability checks grouped by severity." />
         <div className="grid gap-3">
           {(["error", "warning", "info"] as const).map((severity) => (
-            <div key={severity} className="grid gap-2">
-              <div className="text-xs font-semibold uppercase text-[#6b7280]">
-                {severity} ({groupedIssues[severity].length})
+            <div key={severity} className="mt-3 grid gap-2">
+              <div className="flex items-center gap-2 text-xs font-bold uppercase text-[#7A8699]">
+                <span>{severity}</span>
+                <Badge tone={lintTone(severity)} mono>{groupedIssues[severity].length}</Badge>
               </div>
               {groupedIssues[severity].length === 0 ? (
-                <div className="text-sm text-[#6b7280]">No {severity} issues.</div>
+                <EmptyState title={`No ${severity} issues`} detail={`The current schema has no ${severity} lint findings.`} tone={lintTone(severity)} />
               ) : (
                 groupedIssues[severity].map((issue, index) => (
-                  <div key={`${issue.code}-${issue.path ?? ""}-${index}`} className={`rounded-md border px-3 py-2 text-sm ${issueTone(issue.severity)}`}>
-                    <div className="font-mono text-xs">{issue.code}</div>
-                    <div>{issue.message}</div>
+                  <div
+                    key={`${issue.code}-${issue.path ?? ""}-${index}`}
+                    className="rounded-lg border border-[#D9DEE5] bg-[#FAFBFC] p-3 text-sm"
+                  >
+                    <div className="mb-2 flex flex-wrap items-center gap-2">
+                      <Badge tone={lintTone(issue.severity)} uppercase>{issue.severity}</Badge>
+                      <Badge tone="neutral" mono>{issue.code}</Badge>
+                    </div>
+                    <div className="font-semibold text-[#111827]">{issue.message}</div>
                     {issue.eventType || issue.path ? (
-                      <div className="mt-1 font-mono text-xs opacity-80">
+                      <div className="mt-2 font-mono text-xs text-[#526071]">
                         {[issue.eventType, issue.path].filter(Boolean).join(" / ")}
                       </div>
                     ) : null}
@@ -142,21 +170,19 @@ export function SchemaQualityPage() {
             </div>
           ))}
         </div>
-      </section>
+      </Card>
 
       {coverage ? (
-        <section className="rounded-md border border-[#d9d9d9] bg-white p-4">
-          <div className="mb-3 flex flex-col gap-1 md:flex-row md:items-center md:justify-between">
-            <div className="text-sm font-semibold text-[#1f2328]">Example coverage</div>
-            <div className="font-mono text-xs text-[#6b7280]">
-              {coverage.summary.passed} passed / {coverage.summary.failed} failed / {coverage.summary.totalChecks} total
-            </div>
-          </div>
+        <Card padding="md">
+          <CardHeader
+            title="Example coverage"
+            description={`${coverage.summary.passed} passed / ${coverage.summary.failed} failed / ${coverage.summary.totalChecks} total checks`}
+          />
           {coverage.failures.length > 0 ? (
-            <div className="mb-4 grid gap-2">
+            <div className="mt-4 grid gap-2">
               {coverage.failures.map((failure, index) => (
-                <div key={`${failure.eventType}-${failure.kind}-${index}`} className="rounded-md border border-[#b91c1c] bg-[#fef2f2] px-3 py-2 text-sm text-[#b91c1c]">
-                  <div className="font-semibold">
+                <div key={`${failure.eventType}-${failure.kind}-${index}`} className="rounded-lg border border-[#F1B7B7] bg-[#FDECEC] px-3 py-2 text-sm text-[#C53030]">
+                  <div className="font-bold">
                     {failure.eventType} {failure.kind}: expected {failure.expected}, got {failure.actual}
                   </div>
                   <div className="mt-1 font-mono text-xs">{failure.sanitizedPreview}</div>
@@ -164,38 +190,48 @@ export function SchemaQualityPage() {
               ))}
             </div>
           ) : (
-            <div className="mb-4 rounded-md border border-[#15803d] bg-[#f0fdf4] px-3 py-2 text-sm text-[#15803d]">
-              All schema examples pass deterministic coverage checks.
+            <div className="mt-4">
+              <EmptyState title="All example checks passed" detail="Positive and negative schema examples match their expected deterministic outcomes." tone="success" />
             </div>
           )}
-          <div className="overflow-x-auto">
-            <table className="min-w-full text-left text-sm">
-              <thead className="bg-[#f0f0f0] text-xs uppercase text-[#6b7280]">
+          <div className="mt-4">
+            <DataTable>
+            <table className={tableClassName}>
+              <thead className={tableHeadClassName}>
                 <tr>
-                  <th className="px-3 py-2 font-semibold">Event</th>
-                  <th className="px-3 py-2 font-semibold">Kind</th>
-                  <th className="px-3 py-2 font-semibold">Expected</th>
-                  <th className="px-3 py-2 font-semibold">Actual</th>
-                  <th className="px-3 py-2 font-semibold">Strategy</th>
-                  <th className="px-3 py-2 font-semibold">Preview</th>
+                  <th className={tableHeaderCellClassName}>Event</th>
+                  <th className={tableHeaderCellClassName}>Example type</th>
+                  <th className={tableHeaderCellClassName}>Expected</th>
+                  <th className={tableHeaderCellClassName}>Actual</th>
+                  <th className={tableHeaderCellClassName}>Result</th>
+                  <th className={tableHeaderCellClassName}>Strategy</th>
+                  <th className={tableHeaderCellClassName}>Preview</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#d9d9d9]">
+              <tbody className={tableBodyClassName}>
                 {coverage.checks.map((check, index) => (
-                  <tr key={`${check.eventType}-${check.kind}-${index}`} className={check.passed ? "" : "bg-[#fef2f2]"}>
-                    <td className="px-3 py-2 font-mono text-xs">{check.eventType}</td>
-                    <td className="px-3 py-2 font-mono text-xs">{check.kind}</td>
-                    <td className="px-3 py-2 font-mono text-xs">{check.expected}</td>
-                    <td className="px-3 py-2 font-mono text-xs">{check.actual}</td>
-                    <td className="px-3 py-2 font-mono text-xs">{check.strategy}</td>
-                    <td className="max-w-[420px] px-3 py-2 font-mono text-xs">{check.sanitizedPreview}</td>
+                  <tr key={`${check.eventType}-${check.kind}-${index}`} className={check.passed ? "hover:bg-[#FAFBFC]" : "bg-[#FFFAFA]"}>
+                    <td className={`${tableCellClassName} font-mono text-xs font-bold text-[#111827]`}>{check.eventType}</td>
+                    <td className={tableCellClassName}>
+                      <Badge tone={check.kind === "positive" ? "success" : "warning"} mono>{check.kind}</Badge>
+                    </td>
+                    <td className={`${tableCellClassName} font-mono text-xs text-[#526071]`}>{check.expected}</td>
+                    <td className={`${tableCellClassName} font-mono text-xs text-[#526071]`}>{check.actual}</td>
+                    <td className={tableCellClassName}>
+                      <Badge tone={check.passed ? "success" : "danger"} uppercase>{check.passed ? "passed" : "failed"}</Badge>
+                    </td>
+                    <td className={`${tableCellClassName} font-mono text-xs text-[#526071]`}>{check.strategy}</td>
+                    <td className={`${tableCellClassName} max-w-[460px] whitespace-pre-wrap break-words font-mono text-xs leading-5 text-[#111827]`}>{check.sanitizedPreview}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
+            </DataTable>
           </div>
-        </section>
-      ) : null}
+        </Card>
+      ) : (
+        <EmptyState title="No coverage report" detail="Coverage checks are available after the active schema validates successfully." />
+      )}
     </div>
   );
 }

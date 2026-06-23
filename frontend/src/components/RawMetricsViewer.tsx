@@ -2,6 +2,10 @@ import { useEffect, useState } from "react";
 import { getMetrics } from "../api/client";
 import { Button } from "./Button";
 import { CodeBlock } from "./CodeBlock";
+import { Badge } from "./ui/Badge";
+import { Card, CardHeader } from "./ui/Card";
+
+const suggestedQueries = ["seshat_log_events_total", "seshat_unknown_events_total", "seshat_redacted_fields_total"];
 
 export function RawMetricsViewer() {
   const [metrics, setMetrics] = useState("");
@@ -32,23 +36,28 @@ export function RawMetricsViewer() {
   }, []);
 
   return (
-    <section className="rounded-md border border-[#d9d9d9] bg-white p-4">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <div className="text-sm font-semibold text-[#1f2328]">Raw /metrics</div>
-          <div className="text-sm text-[#6b7280]">Prometheus-compatible exposition format.</div>
-        </div>
-        <div className="flex gap-2">
+    <Card padding="md">
+      <CardHeader
+        title="Raw /metrics"
+        description="Prometheus-compatible exposition format from the backend scrape endpoint."
+        actions={
+          <>
           <Button onClick={refresh} disabled={loading}>
             {loading ? "Refreshing..." : "Refresh metrics"}
           </Button>
           <Button onClick={copyMetrics} disabled={!metrics}>
             {copied ? "Copied" : "Copy"}
           </Button>
-        </div>
+          </>
+        }
+      />
+      <div className="mt-4 flex flex-wrap gap-2">
+        {suggestedQueries.map((query) => (
+          <Badge key={query} tone="info" mono>{query}</Badge>
+        ))}
       </div>
-      {error ? <div className="mb-3 rounded-md border border-[#b91c1c] bg-[#fef2f2] px-3 py-2 text-sm text-[#b91c1c]">{error}</div> : null}
-      <CodeBlock value={metrics || "# No metrics yet. Load demo logs first."} className="max-h-[620px]" />
-    </section>
+      {error ? <div className="mt-4 rounded-lg border border-[#F1B7B7] bg-[#FDECEC] px-3 py-2 text-sm text-[#C53030]">{error}</div> : null}
+      <CodeBlock value={metrics || "# No metrics yet. Load demo logs first."} className="mt-4 max-h-[620px]" />
+    </Card>
   );
 }

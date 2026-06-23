@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { getRawSchema, getSchema, updateSchema } from "../api/client";
 import { SchemaEditor } from "../components/SchemaEditor";
 import { EventSchema } from "../types";
+import { SectionHeader } from "../components/ui/SectionHeader";
 
 export function SchemaPage() {
   const [rawSchema, setRawSchema] = useState("");
@@ -63,10 +64,7 @@ export function SchemaPage() {
 
   return (
     <div className="grid gap-5">
-      <div>
-        <h1 className="text-2xl font-semibold text-[#1f2328]">Schema</h1>
-        <p className="mt-1 text-sm text-[#6b7280]">Edit the deterministic event schema used by the runtime classifier.</p>
-      </div>
+      <SectionHeader title="Schema" description="Edit the deterministic event schema used by the runtime classifier." />
       <SchemaEditor
         value={rawSchema}
         schema={schema}

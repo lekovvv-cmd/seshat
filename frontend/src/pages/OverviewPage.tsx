@@ -6,6 +6,9 @@ import { MetricsPanel } from "../components/MetricsPanel";
 import { StatCard } from "../components/StatCard";
 import { UnknownRatioBar } from "../components/UnknownRatioBar";
 import { ClassificationResult, Stats } from "../types";
+import { formatRatio, unknownRatioTone } from "../utils/status";
+import { Card, CardHeader } from "../components/ui/Card";
+import { SectionHeader } from "../components/ui/SectionHeader";
 
 const emptyStats: Stats = {
   totalProcessed: 0,
@@ -73,14 +76,11 @@ export function OverviewPage() {
 
   return (
     <div className="grid gap-5">
-      <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold text-[#1f2328]">Seshat Console</h1>
-          <p className="mt-1 text-sm text-[#6b7280]">
-            Deterministic semantic log processor for Prometheus-compatible metrics.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
+      <SectionHeader
+        title="Seshat Console"
+        description="Deterministic semantic log processor for Prometheus-compatible metrics."
+        actions={
+          <>
           <Button variant="primary" onClick={handleLoadDemo} disabled={loading}>
             Load demo logs
           </Button>
@@ -90,21 +90,44 @@ export function OverviewPage() {
           <Button onClick={refresh} disabled={loading}>
             Refresh
           </Button>
-        </div>
-      </div>
+          </>
+        }
+      />
 
-      {error ? <div className="rounded-md border border-[#b91c1c] bg-[#fef2f2] px-3 py-2 text-sm text-[#b91c1c]">{error}</div> : null}
+      <Card padding="md" tone="accent">
+        <div className="flex flex-wrap items-center gap-3 text-sm text-[#526071]">
+          <span className="font-mono text-[#111827]">logs</span>
+          <span>{"->"}</span>
+          <span className="font-mono text-[#111827]">redaction</span>
+          <span>{"->"}</span>
+          <span className="font-mono text-[#111827]">semantic events</span>
+          <span>{"->"}</span>
+          <span className="font-mono text-[#111827]">metrics</span>
+        </div>
+      </Card>
+
+      {error ? <div className="rounded-lg border border-[#F1B7B7] bg-[#FDECEC] px-3 py-2 text-sm text-[#C53030]">{error}</div> : null}
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Total processed logs" value={String(stats.totalProcessed)} />
-        <StatCard label="Unknown ratio" value={`${(stats.unknownRatio * 100).toFixed(1)}%`} detail={`${stats.unknownCount} unknown events`} />
-        <StatCard label="Top event type" value={stats.topEventType ?? "none"} />
+        <StatCard label="Total processed logs" value={String(stats.totalProcessed)} tone="info" />
+        <StatCard
+          label="Unknown ratio"
+          value={formatRatio(stats.unknownRatio)}
+          detail={`${stats.unknownCount} unknown events`}
+          tone={unknownRatioTone(stats.unknownRatio)}
+        />
+        <StatCard
+          label="Top signal"
+          value={stats.topEventType ?? "none"}
+          detail={stats.topEventType === "UNKNOWN" ? "UNKNOWN dominates recent classification output" : undefined}
+          tone={stats.topEventType === "UNKNOWN" ? "warning" : "neutral"}
+        />
         <StatCard label="Last ingested" value={formatLastIngested(stats.lastIngestedAt)} />
       </div>
 
-      <section className="rounded-md border border-[#d9d9d9] bg-white p-4">
+      <Card padding="md">
         <UnknownRatioBar value={stats.unknownRatio} />
-      </section>
+      </Card>
 
       <div className="grid gap-4 lg:grid-cols-3">
         <MetricsPanel title="Events by type" rows={stats.byEventType} />
@@ -113,7 +136,7 @@ export function OverviewPage() {
       </div>
 
       <section className="grid gap-3">
-        <div className="text-sm font-semibold text-[#1f2328]">Recent events</div>
+        <CardHeader title="Recent events" description="Newest semantic events after redaction and classification." />
         <EventTable events={events} />
       </section>
     </div>
