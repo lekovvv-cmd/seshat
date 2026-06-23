@@ -15,3 +15,5 @@ pnpm-debug.log*
 Dockerfile.local
 REPORT*.md
 SESHAT_V0_*_PROMPT.md
+AGENTS.md
+CODEX_TASK.md

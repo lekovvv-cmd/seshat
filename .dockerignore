@@ -15,3 +15,5 @@ Dockerfile
 docker-compose.override.yml
 REPORT*.md
 SESHAT_V0_*_PROMPT.md
+AGENTS.md
+CODEX_TASK.md
