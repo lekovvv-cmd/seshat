@@ -1,0 +1,22 @@
+# Versioning
+
+Seshat uses simple project-level semantic versions while the architecture is still pre-1.0.
+
+## Current Versions
+
+- Root npm project: `0.9.0`;
+- React frontend package: `0.9.0`;
+- Go backend health endpoint: `0.9.0`;
+- FastAPI Lab package and health endpoint: `0.9.0`.
+
+## Compatibility Rules
+
+Patch releases should not change API response shapes, metric names, label names, fixture semantics, or schema quality output.
+
+Minor releases may add deterministic API fields, metrics, docs, dashboards, examples, and CLI commands. They must keep redaction and bounded Prometheus labels intact.
+
+Breaking changes before `1.0.0` require an explicit migration note and updated release checklist.
+
+## Node Removal
+
+The legacy Node backend was removed in v0.9 after pre-removal parity and release checks passed. Historical parity documentation remains for audit context, but default scripts and CI no longer require Node backend parity.

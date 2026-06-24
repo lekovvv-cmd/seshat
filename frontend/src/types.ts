@@ -109,7 +109,7 @@ export type IngestResponse = {
 
 export type HealthResponse = {
   status: "ok";
-  service: "seshat";
+  service: string;
   version: string;
 };
 

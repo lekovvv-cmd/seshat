@@ -1,0 +1,15 @@
+from app.providers.mock import MockProvider
+from app.services.unknowns import group_unknowns
+
+
+def test_group_unknowns_is_deterministic() -> None:
+    groups = group_unknowns(["[worker] INFO cache warmup completed", "[api] INFO cache warmup completed"])
+    assert groups[0]["normalized_pattern"] == "cache warmup completed"
+    assert groups[0]["count"] == 2
+
+
+def test_mock_provider_marks_draft_only() -> None:
+    payload = MockProvider().draft_schema(["cache warmup completed"])
+    assert payload["draft_only"] is True
+    assert payload["requires_human_review"] is True
+    assert payload["provider"] == "mock"

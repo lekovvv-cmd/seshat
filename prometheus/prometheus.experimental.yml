@@ -1,0 +1,13 @@
+global:
+  scrape_interval: 5s
+
+scrape_configs:
+  - job_name: "seshat-go-default"
+    metrics_path: "/metrics"
+    static_configs:
+      - targets: ["backend:8080"]
+
+  - job_name: "seshat-go-secondary"
+    metrics_path: "/metrics"
+    static_configs:
+      - targets: ["seshat-core-go:8080"]

@@ -1,0 +1,99 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  build-test:
+    name: Build and Test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.22.x"
+          cache-dependency-path: seshat-core-go/go.mod
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Build frontend
+        run: npm run build
+
+      - name: Run root tests
+        run: npm run test
+
+      - name: Run Go tests
+        run: npm run test:go
+
+      - name: Validate Docker Compose
+        run: docker compose config
+
+      - name: Check Go CLI help
+        run: go run ./cmd/seshat --help
+        working-directory: seshat-core-go
+
+      - name: Check Go fixtures
+        run: go run ./cmd/seshat test ../fixtures/payment.basic.yaml ../fixtures/auth.basic.yaml ../fixtures/api-gateway.basic.yaml
+        working-directory: seshat-core-go
+
+      - name: Check Go schema coverage
+        run: go run ./cmd/seshat schema coverage ../examples/events.yaml
+        working-directory: seshat-core-go
+
+      - name: Check Go UNKNOWN analysis
+        run: go run ./cmd/seshat unknowns ../examples/logs.txt --schema ../examples/events.yaml
+        working-directory: seshat-core-go
+
+      - name: Compile FastAPI Lab
+        run: python -m compileall app
+        working-directory: seshat-lab-fastapi
+
+  docker-smoke:
+    name: Docker Smoke
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Start stack
+        run: docker compose up --build -d
+
+      - name: Run smoke checks
+        run: npm run smoke
+
+      - name: Docker logs
+        if: always()
+        run: docker compose logs --no-color
+
+      - name: Stop stack
+        if: always()
+        run: docker compose down -v

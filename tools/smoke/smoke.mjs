@@ -1,0 +1,178 @@
+#!/usr/bin/env node
+
+const config = {
+  frontendUrl: process.env.FRONTEND_URL ?? "http://localhost:5173",
+  apiUrl: process.env.API_URL ?? "http://localhost:8080",
+  prometheusUrl: process.env.PROMETHEUS_URL ?? "http://localhost:9090",
+  grafanaUrl: process.env.GRAFANA_URL ?? "http://localhost:3000"
+};
+
+const requiredMetricNames = [
+  "seshat_go_runtime_info",
+  "seshat_go_uptime_seconds",
+  "seshat_log_events_total",
+  "seshat_unknown_events_total",
+  "seshat_redacted_fields_total"
+];
+
+const forbiddenLabels = new Set([
+  "user_id",
+  "order_id",
+  "request_id",
+  "email",
+  "ip",
+  "token",
+  "api_key",
+  "password",
+  "secret",
+  "path",
+  "raw_log",
+  "log",
+  "message"
+]);
+
+async function main() {
+  const checks = [];
+  checks.push(await retry(() => checkJSON("Go health", `${config.apiUrl}/health`, validateGoHealth)));
+  checks.push(await retry(() => postJSON("Load demo logs", `${config.apiUrl}/api/demo/load`, {}, validateDemoLoad)));
+  checks.push(await retry(() => checkText("Go metrics", `${config.apiUrl}/metrics`, validateMetrics)));
+  checks.push(await retry(() => checkStatus("Frontend", config.frontendUrl)));
+  checks.push(await retry(() => checkStatus("Prometheus readiness", `${config.prometheusUrl}/-/ready`)));
+  checks.push(await retry(() => checkJSON("Grafana health", `${config.grafanaUrl}/api/health`, validateGrafanaHealth), 12, 2500));
+
+  const failed = checks.filter((check) => !check.ok);
+  for (const check of checks) {
+    console.log(`${check.ok ? "PASS" : "FAIL"} ${check.name}${check.detail ? ` - ${check.detail}` : ""}`);
+  }
+  if (failed.length > 0) {
+    process.exit(1);
+  }
+}
+
+async function retry(checkFn, attempts = 8, delayMs = 1000) {
+  let last = await checkFn();
+  for (let attempt = 1; attempt < attempts && !last.ok; attempt += 1) {
+    await delay(delayMs);
+    last = await checkFn();
+  }
+  return last;
+}
+
+function delay(ms) {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
+
+async function checkStatus(name, url) {
+  try {
+    const response = await fetch(url);
+    return {
+      name,
+      ok: response.ok,
+      detail: `status=${response.status}`
+    };
+  } catch (error) {
+    return { name, ok: false, detail: error.message };
+  }
+}
+
+async function checkJSON(name, url, validate) {
+  try {
+    const response = await fetch(url);
+    if (!response.ok) {
+      return { name, ok: false, detail: `status=${response.status}` };
+    }
+    const payload = await response.json();
+    const result = validate(payload);
+    return { name, ok: result.ok, detail: result.detail };
+  } catch (error) {
+    return { name, ok: false, detail: error.message };
+  }
+}
+
+async function postJSON(name, url, body, validate) {
+  try {
+    const response = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    });
+    if (!response.ok) {
+      return { name, ok: false, detail: `status=${response.status}` };
+    }
+    const payload = await response.json();
+    const result = validate(payload);
+    return { name, ok: result.ok, detail: result.detail };
+  } catch (error) {
+    return { name, ok: false, detail: error.message };
+  }
+}
+
+async function checkText(name, url, validate) {
+  try {
+    const response = await fetch(url);
+    if (!response.ok) {
+      return { name, ok: false, detail: `status=${response.status}` };
+    }
+    const text = await response.text();
+    const result = validate(text);
+    return { name, ok: result.ok, detail: result.detail };
+  } catch (error) {
+    return { name, ok: false, detail: error.message };
+  }
+}
+
+function validateGoHealth(payload) {
+  const ok = payload.status === "ok" && payload.service === "seshat-core-go";
+  return { ok, detail: `service=${payload.service ?? "missing"} version=${payload.version ?? "missing"}` };
+}
+
+function validateGrafanaHealth(payload) {
+  const ok = payload.database === "ok";
+  return { ok, detail: `database=${payload.database ?? "missing"} version=${payload.version ?? "missing"}` };
+}
+
+function validateDemoLoad(payload) {
+  const processed = Number(payload.processed ?? payload.stats?.totalProcessed ?? 0);
+  return { ok: processed > 0, detail: `processed=${processed}` };
+}
+
+function validateMetrics(text) {
+  const missing = requiredMetricNames.filter((name) => !text.includes(name));
+  const forbidden = forbiddenMetricLabels(text);
+  const ok = missing.length === 0 && forbidden.length === 0;
+  const details = [];
+  if (missing.length > 0) {
+    details.push(`missing=${missing.join(",")}`);
+  }
+  if (forbidden.length > 0) {
+    details.push(`forbidden_labels=${forbidden.join(",")}`);
+  }
+  return { ok, detail: details.length > 0 ? details.join(" ") : "required metrics present; labels safe" };
+}
+
+function forbiddenMetricLabels(text) {
+  const found = new Set();
+  for (const line of text.split(/\r?\n/)) {
+    if (!line || line.startsWith("#")) {
+      continue;
+    }
+    const labels = line.match(/\{([^}]*)\}/);
+    if (!labels) {
+      continue;
+    }
+    for (const match of labels[1].matchAll(/(^|,)\s*([a-zA-Z_][a-zA-Z0-9_]*)="/g)) {
+      const labelName = match[2];
+      if (forbiddenLabels.has(labelName)) {
+        found.add(labelName);
+      }
+    }
+  }
+  return [...found].sort();
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

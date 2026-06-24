@@ -1,18 +1,21 @@
 {
   "name": "seshat",
-  "version": "0.4.0",
+  "version": "0.9.0",
   "private": true,
   "description": "Deterministic semantic log processor for Prometheus-compatible metrics.",
   "workspaces": [
-    "backend",
     "frontend"
   ],
   "scripts": {
-    "dev": "concurrently \"npm run dev --workspace backend\" \"npm run dev --workspace frontend\"",
-    "build": "npm run build --workspace backend && npm run build --workspace frontend",
-    "test": "npm run test --workspace backend",
-    "cli": "npm run cli --workspace backend --",
-    "docker:up": "docker compose up --build",
+    "dev": "concurrently \"npm run dev:go\" \"npm run dev --workspace frontend\"",
+    "dev:go": "node tools/go-with-cache.mjs run ./cmd/seshat serve --addr :8080",
+    "build": "npm run build --workspace frontend",
+    "test": "npm run test:go",
+    "test:go": "node tools/go-with-cache.mjs test ./...",
+    "test:all": "npm run build && npm run test:go",
+    "smoke": "node tools/smoke/smoke.mjs",
+    "smoke:docker": "docker compose up --build -d && npm run smoke",
+    "docker:up": "docker compose up --build -d",
     "docker:down": "docker compose down"
   },
   "devDependencies": {

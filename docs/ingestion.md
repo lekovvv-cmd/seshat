@@ -1,141 +1,72 @@
 # Ingestion
 
-Seshat v0.4 keeps the v0.2 local ingestion workflows, preserves v0.3 Grafana visibility, and adds deterministic classification diagnostics.
+Seshat v0.9 supports deterministic local ingestion through the Go backend, React UI, HTTP API, and Go CLI.
 
-## Ingestion Modes
+Raw input is redacted before classification or storage.
 
-### HTTP Batch Ingest
+## UI Ingest
 
-Endpoint:
+Open:
 
 ```txt
-POST /api/ingest
+http://localhost:5173
 ```
 
-Body:
+Use the Ingest view to paste log lines or upload a local log file. Empty lines are skipped. Batch size is capped by the backend.
 
-```json
-{
-  "service": "billing",
-  "lines": [
-    "ERROR payment failed: provider timeout for order_id=928312",
-    "WARN login failed for user_id=8291: invalid credentials"
-  ]
-}
-```
-
-`service` is optional. If it is omitted, Seshat tries to extract a `[service]` prefix from each log line. If no service is found, it uses `unknown`.
-
-Batch limits:
-
-- maximum 1000 lines;
-- empty lines are skipped;
-- raw sensitive logs are not stored.
-
-### UI Batch Ingest
-
-Open the Seshat Console and use the `Ingest` page.
-
-The page supports:
-
-- multi-line paste;
-- optional service override;
-- sample logs;
-- processed/skipped summary;
-- unknown ratio;
-- top event types;
-- recent ingested event table;
-- expandable why-matched / why-UNKNOWN diagnostics.
-
-### CLI File Ingest
+## HTTP Ingest
 
 ```bash
-npm run cli -- file examples/logs.txt
-npm run cli -- file examples/logs.txt --service billing
-npm run cli -- file examples/packs/payment/logs.txt --schema examples/packs/payment/events.yaml
+curl -X POST http://localhost:8080/api/ingest \
+  -H "Content-Type: application/json" \
+  -d "{\"service\":\"billing\",\"lines\":[\"payment authorized order_id=123456\",\"unknown worker completed\"]}"
 ```
 
-### CLI Stdin Ingest
+## Go CLI File Ingest
 
-Windows PowerShell:
+```bash
+cd seshat-core-go
+go run ./cmd/seshat file ../examples/logs.txt
+go run ./cmd/seshat file ../examples/logs.txt --service billing
+go run ./cmd/seshat file ../examples/packs/payment/logs.txt --schema ../examples/packs/payment/events.yaml
+```
+
+## Go CLI Stdin Ingest
+
+PowerShell:
 
 ```powershell
-Get-Content examples/logs.txt | npm run cli -- stdin --service billing
+cd seshat-core-go
+Get-Content ..\examples\logs.txt | go run ./cmd/seshat stdin --service billing
 ```
 
-Unix:
+Bash:
 
 ```bash
-cat examples/logs.txt | npm run cli -- stdin --service billing
+cd seshat-core-go
+cat ../examples/logs.txt | go run ./cmd/seshat stdin --service billing
 ```
 
-### Demo Loader
+## Example Packs
 
 ```bash
-curl -X POST http://localhost:8080/api/demo/load
+cd seshat-core-go
+go run ./cmd/seshat schema validate ../examples/packs/payment/events.yaml
+go run ./cmd/seshat schema lint ../examples/packs/payment/events.yaml
+go run ./cmd/seshat schema coverage ../examples/packs/payment/events.yaml
+go run ./cmd/seshat file ../examples/packs/payment/logs.txt --service billing --schema ../examples/packs/payment/events.yaml
+
+go run ./cmd/seshat schema validate ../examples/packs/auth/events.yaml
+go run ./cmd/seshat schema lint ../examples/packs/auth/events.yaml
+go run ./cmd/seshat schema coverage ../examples/packs/auth/events.yaml
+go run ./cmd/seshat file ../examples/packs/auth/logs.txt --schema ../examples/packs/auth/events.yaml
 ```
-
-The demo loader reads `examples/logs.txt`, classifies the lines, records events, and updates metrics.
-
-### Domain Demo Packs
-
-The repository includes three local packs:
-
-```txt
-examples/packs/payment/
-examples/packs/auth/
-examples/packs/api-gateway/
-```
-
-Validate and ingest them with the same CLI flow:
-
-```bash
-npm run cli -- schema validate examples/packs/payment/events.yaml
-npm run cli -- schema lint examples/packs/payment/events.yaml
-npm run cli -- schema coverage examples/packs/payment/events.yaml
-npm run cli -- file examples/packs/payment/logs.txt --service billing --schema examples/packs/payment/events.yaml
-
-npm run cli -- schema validate examples/packs/auth/events.yaml
-npm run cli -- schema lint examples/packs/auth/events.yaml
-npm run cli -- schema coverage examples/packs/auth/events.yaml
-npm run cli -- file examples/packs/auth/logs.txt --schema examples/packs/auth/events.yaml
-```
-
-After ingestion, the events are visible in:
-
-- Seshat Console;
-- `/api/events`;
-- `/api/stats`;
-- `/metrics`;
-- Prometheus;
-- the provisioned Grafana `Seshat Overview` dashboard.
-
-## What Happens During Ingestion
-
-```txt
-line
-  -> redaction
-  -> service extraction
-  -> normalization
-  -> classification
-  -> event store
-  -> metrics snapshot
-```
-
-Classification results include compact diagnostics where available. Diagnostics describe the deterministic strategy, confidence, matched schema signals, candidate scores, and `UNKNOWN` reasons without exposing raw sensitive values.
 
 ## UNKNOWN Analysis
 
-Analyze unclassified logs locally:
-
 ```bash
-npm run cli -- unknowns examples/logs.txt --schema examples/events.yaml
+cd seshat-core-go
+go run ./cmd/seshat unknowns ../examples/logs.txt --schema ../examples/events.yaml
 ```
 
-This groups repeated `UNKNOWN` patterns after redaction and normalization. It does not call AI and does not create schema suggestions automatically.
-
-## Limits
-
-v0.4 does not continuously tail files. File tailing is intentionally left for a later release because the current goal is deterministic batch ingestion through local files, stdin, HTTP, and UI.
-
-Grafana is a visualization layer over Prometheus metrics. It does not change ingestion or classification behavior.
+UNKNOWN is a valid deterministic output when no schema rule matches with enough certainty.

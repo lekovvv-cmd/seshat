@@ -25,8 +25,31 @@ export function IngestPage() {
   const [result, setResult] = useState<IngestResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [uploadedFileName, setUploadedFileName] = useState<string | null>(null);
+  const [uploadedLineCount, setUploadedLineCount] = useState<number | null>(null);
 
   const inputLineCount = useMemo(() => lines.split(/\r?\n/).length, [lines]);
+
+  function updateManualInput(value: string) {
+    setLines(value);
+    setUploadedFileName(null);
+    setUploadedLineCount(null);
+  }
+
+  async function loadFile(file: File | undefined) {
+    if (!file) return;
+
+    setError(null);
+    setResult(null);
+    try {
+      const text = await file.text();
+      setLines(text);
+      setUploadedFileName(file.name);
+      setUploadedLineCount(text.split(/\r?\n/).filter((line) => line.trim()).length);
+    } catch (nextError) {
+      setError(nextError instanceof Error ? nextError.message : "Could not read uploaded file");
+    }
+  }
 
   async function submit() {
     setLoading(true);
@@ -55,7 +78,7 @@ export function IngestPage() {
             <textarea
               className="min-h-64 rounded-lg border border-[#D9DEE5] bg-[#FAFBFC] px-3 py-3 font-mono text-sm leading-6 outline-none"
               value={lines}
-              onChange={(event) => setLines(event.target.value)}
+              onChange={(event) => updateManualInput(event.target.value)}
               spellCheck={false}
             />
           </label>
@@ -80,10 +103,26 @@ export function IngestPage() {
               <Button variant="primary" onClick={submit} disabled={loading || !lines.trim()}>
                 {loading ? "Ingesting..." : "Ingest logs"}
               </Button>
-              <Button onClick={() => setLines(sampleLogs)}>Load sample</Button>
+              <Button onClick={() => updateManualInput(sampleLogs)}>Load sample</Button>
+              <label className="inline-flex min-h-9 cursor-pointer items-center justify-center rounded-md border border-[#D9DEE5] bg-white px-3.5 py-1.5 text-sm font-semibold text-[#111827] transition hover:border-[#AEB7C4] hover:bg-[#F7F8FA] focus-within:outline-none focus-within:ring-2 focus-within:ring-[#E6532E] focus-within:ring-offset-2">
+                Upload .log/.txt
+                <input
+                  className="sr-only"
+                  type="file"
+                  accept=".log,.txt,text/plain"
+                  onChange={(event) => void loadFile(event.target.files?.[0])}
+                />
+              </label>
               <div className="flex items-center font-mono text-xs text-[#526071]">{inputLineCount} input lines</div>
             </div>
           </div>
+
+          {uploadedFileName ? (
+            <div className="rounded-lg border border-[#D9DEE5] bg-white px-3 py-2 text-sm text-[#526071]">
+              Loaded <span className="font-semibold text-[#111827]">{uploadedFileName}</span>
+              {uploadedLineCount !== null ? ` (${uploadedLineCount} non-empty lines)` : null}
+            </div>
+          ) : null}
 
           <div className="rounded-lg border border-[#D9DEE5] bg-[#FAFBFC] p-3 text-sm leading-5 text-[#526071]">
             Logs are redacted before storage. Unique IDs never become Prometheus labels.
