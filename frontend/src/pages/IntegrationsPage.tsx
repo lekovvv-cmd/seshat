@@ -23,11 +23,20 @@ const scrapeConfig = `scrape_configs:
       - targets: ["backend:8080"]`;
 
 const expectedFamilies = [
+  "seshat_go_runtime_info",
+  "seshat_go_uptime_seconds",
+  "seshat_processed_logs_total",
   "seshat_log_events_total",
   "seshat_unknown_events_total",
   "seshat_redacted_fields_total",
-  "seshat_classifier_decisions_total",
-  "seshat_http_requests_total"
+  "seshat_classifier_confidence_bucket",
+  "seshat_sources_total",
+  "seshat_source_lines_read_total",
+  "seshat_source_lines_processed_total",
+  "seshat_source_lines_dropped_total",
+  "seshat_source_errors_total",
+  "seshat_source_last_seen_timestamp_seconds",
+  "seshat_source_running"
 ];
 
 const forbiddenLabels = ["user_id", "order_id", "request_id", "email", "ip", "token", "raw_log", "path"];
@@ -100,7 +109,7 @@ export function IntegrationsPage() {
           <Card padding="md">
             <CardHeader
               title="Prometheus export"
-              description="Seshat exposes deterministic semantic counters from the Go runtime at /metrics."
+              description="Seshat exposes deterministic semantic counters and source self-observability from the Go runtime at /metrics."
               actions={
                 <>
                 <a
@@ -145,7 +154,7 @@ export function IntegrationsPage() {
               ))}
             </div>
             <Alert title="Low-cardinality labels only" tone={labelSafe ? "success" : "danger"}>
-              Allowed labels stay bounded: event_type, severity, component, service, and field_type. Raw logs and identifiers are never labels.
+              Allowed labels stay bounded: event_type, severity, component, service, field_type, source_type, status, and reason. Raw logs, paths, and identifiers are never labels.
             </Alert>
           </Card>
         </div>

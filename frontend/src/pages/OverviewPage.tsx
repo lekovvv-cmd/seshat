@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
-import { getEvents, getHealth, getMetrics, getSchemaQuality, getStats, loadDemo, resetDemo } from "../api/client";
+import { getEvents, getHealth, getMetrics, getSchemaQuality, getSources, getStats, loadDemo, resetDemo } from "../api/client";
 import { Button } from "../components/Button";
 import { EventTable } from "../components/EventTable";
 import { MetricsPanel } from "../components/MetricsPanel";
 import { StatCard } from "../components/StatCard";
 import { UnknownRatioBar } from "../components/UnknownRatioBar";
-import { ClassificationResult, HealthResponse, SchemaQualityReport, Stats } from "../types";
+import { ClassificationResult, HealthResponse, SchemaQualityReport, SourceSummary, Stats } from "../types";
 import { formatRatio, unknownRatioTone } from "../utils/status";
 import { Alert } from "../components/ui/Alert";
 import { Card, CardHeader } from "../components/ui/Card";
@@ -24,6 +24,16 @@ const emptyStats: Stats = {
   lastIngestedAt: null
 };
 
+const emptySourceSummary: SourceSummary = {
+  total: 0,
+  configured: 0,
+  running: 0,
+  stopped: 0,
+  degraded: 0,
+  error: 0,
+  last_activity_at: null
+};
+
 function formatLastIngested(value: string | null): string {
   return value ? new Date(value).toLocaleString() : "never";
 }
@@ -36,6 +46,7 @@ export function OverviewPage() {
   const [stats, setStats] = useState<Stats>(emptyStats);
   const [events, setEvents] = useState<ClassificationResult[]>([]);
   const [health, setHealth] = useState<HealthResponse | null>(null);
+  const [sources, setSources] = useState<SourceSummary>(emptySourceSummary);
   const [quality, setQuality] = useState<SchemaQualityReport | null>(null);
   const [metricsReady, setMetricsReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -45,17 +56,19 @@ export function OverviewPage() {
     setLoading(true);
     setError(null);
     try {
-      const [nextStats, nextEvents, nextHealth, nextQuality, metrics] = await Promise.all([
+      const [nextStats, nextEvents, nextHealth, nextQuality, nextSources, metrics] = await Promise.all([
         getStats(),
         getEvents({ limit: 12 }),
         getHealth(),
         getSchemaQuality(),
+        getSources(),
         getMetrics()
       ]);
       setStats(nextStats);
       setEvents(nextEvents);
       setHealth(nextHealth);
       setQuality(nextQuality);
+      setSources(nextSources.summary);
       setMetricsReady(metrics.includes("seshat_log_events_total"));
     } catch (nextError) {
       setError(nextError instanceof Error ? nextError.message : "Could not refresh overview");
@@ -120,6 +133,11 @@ export function OverviewPage() {
           tone={quality ? (quality.validationStatus === "valid" ? "success" : "danger") : "unknown"}
         />
         <StatusPill label="Metrics export" detail={metricsReady ? "emitting" : "waiting for samples"} tone={metricsReady ? "success" : "warning"} />
+        <StatusPill
+          label="Sources"
+          detail={`${sources.running} running / ${sources.degraded + sources.error} degraded`}
+          tone={sources.degraded + sources.error > 0 ? "warning" : sources.running > 0 ? "success" : "unknown"}
+        />
         <StatusPill label="Last ingest" detail={formatLastIngested(stats.lastIngestedAt)} tone={stats.lastIngestedAt ? "success" : "unknown"} />
       </div>
 
@@ -129,7 +147,7 @@ export function OverviewPage() {
         </Alert>
       ) : null}
 
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
         <StatCard label="Total processed logs" value={String(stats.totalProcessed)} tone="info" />
         <StatCard
           label="UNKNOWN pressure"
@@ -142,6 +160,12 @@ export function OverviewPage() {
           value={stats.topEventType ?? "none"}
           detail={stats.topEventType === "UNKNOWN" ? "UNKNOWN dominates recent classification output" : undefined}
           tone={stats.topEventType === "UNKNOWN" ? "warning" : "neutral"}
+        />
+        <StatCard
+          label="Active sources"
+          value={String(sources.running)}
+          detail={sources.total > 0 ? `${sources.total} configured sources` : "configure file tail in Sources"}
+          tone={sources.degraded + sources.error > 0 ? "warning" : sources.running > 0 ? "success" : "neutral"}
         />
         <StatCard label="Redacted fields" value={String(totalRedactions(stats))} detail="safe values removed before storage/display" />
       </div>

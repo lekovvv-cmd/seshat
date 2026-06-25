@@ -126,6 +126,12 @@ The Go backend exposes:
 - `POST /api/ingest`
 - `GET /api/events`
 - `GET /api/stats`
+- `GET /api/sources`
+- `GET /api/sources/{id}`
+- `POST /api/sources`
+- `POST /api/sources/{id}/start`
+- `POST /api/sources/{id}/stop`
+- `DELETE /api/sources/{id}`
 - `POST /api/demo/load`
 - `POST /api/demo/reset`
 
@@ -141,6 +147,7 @@ curl -X POST http://localhost:8080/api/classify \
 
 Supported ingestion paths:
 
+- Real `file_tail` source through the source registry.
 - UI batch paste.
 - UI file upload.
 - HTTP batch ingest.
@@ -148,6 +155,13 @@ Supported ingestion paths:
 - Go CLI stdin ingest.
 
 The runtime redacts sensitive values before classification and storage.
+
+Stage 2 source management is intended for local/dev use until Stage 4 Security Baseline. The source registry is in-memory; Stage 3 will add runtime configuration and policy through `seshat.yaml`.
+
+Source docs:
+
+- `docs/ingestion.md`
+- `docs/sources.md`
 
 ## Schema Quality
 
@@ -181,6 +195,13 @@ Key metric families:
 - `seshat_unknown_events_total`
 - `seshat_redacted_fields_total`
 - `seshat_classifier_confidence_bucket`
+- `seshat_sources_total`
+- `seshat_source_lines_read_total`
+- `seshat_source_lines_processed_total`
+- `seshat_source_lines_dropped_total`
+- `seshat_source_errors_total`
+- `seshat_source_last_seen_timestamp_seconds`
+- `seshat_source_running`
 
 Allowed Prometheus labels:
 
@@ -189,6 +210,9 @@ Allowed Prometheus labels:
 - `component`
 - `service`
 - `field_type`
+- `source_type`
+- `status`
+- `reason`
 
 High-cardinality labels such as IDs, emails, IP addresses, tokens, raw messages, and dynamic paths are forbidden.
 

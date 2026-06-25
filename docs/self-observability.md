@@ -17,6 +17,27 @@ Prometheus scrapes that endpoint by default.
 - `seshat_redacted_fields_total`
 - `seshat_classifier_confidence_bucket`
 
+## Source Metrics
+
+Stage 2 adds source self-observability:
+
+- `seshat_sources_total{source_type,status}`
+- `seshat_source_lines_read_total{source_type,service}`
+- `seshat_source_lines_processed_total{source_type,service}`
+- `seshat_source_lines_dropped_total{source_type,reason}`
+- `seshat_source_errors_total{source_type,reason}`
+- `seshat_source_last_seen_timestamp_seconds{source_type,service}`
+- `seshat_source_running{source_type,service}`
+
+Allowed source metric labels are bounded:
+
+- `source_type`
+- `status`
+- `service`
+- `reason`
+
+Forbidden source labels include source id, source name, file path, raw error, raw line, container id, request id, trace id, user id, and order id.
+
 ## Safety
 
 Metrics must not expose raw logs, IDs, emails, IPs, tokens, or unbounded labels.
@@ -28,4 +49,5 @@ Metrics must not expose raw logs, IDs, emails, IPs, tokens, or unbounded labels.
 ```bash
 curl http://localhost:8080/metrics
 curl "http://localhost:9090/api/v1/query?query=seshat_go_runtime_info"
+curl "http://localhost:9090/api/v1/query?query=seshat_sources_total"
 ```

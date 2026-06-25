@@ -11,11 +11,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/lekovvv-cmd/seshat/seshat-core-go/internal/classifier"
 	"github.com/lekovvv-cmd/seshat/seshat-core-go/internal/ingestion"
 	"github.com/lekovvv-cmd/seshat/seshat-core-go/internal/metrics"
 	"github.com/lekovvv-cmd/seshat/seshat-core-go/internal/schema"
 	"github.com/lekovvv-cmd/seshat/seshat-core-go/internal/schemaquality"
+	"github.com/lekovvv-cmd/seshat/seshat-core-go/internal/sources"
 	"github.com/lekovvv-cmd/seshat/seshat-core-go/internal/store"
 )
 
@@ -26,9 +26,10 @@ type schemaState struct {
 }
 
 type server struct {
-	state     *schemaState
-	store     *store.EventStore
-	startedAt time.Time
+	state          *schemaState
+	store          *store.EventStore
+	sourceRegistry *sources.Registry
+	startedAt      time.Time
 }
 
 func Serve(addr string, schemaPath string) error {
@@ -45,14 +46,28 @@ func NewHandler(schemaPath string) (http.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
+	eventStore := store.NewEventStore()
 	s := &server{
 		state: &schemaState{
 			raw:    loaded.RawYAML,
 			schema: loaded.Schema,
 		},
-		store:     store.NewEventStore(),
+		store:     eventStore,
 		startedAt: time.Now(),
 	}
+	s.sourceRegistry = sources.NewRegistry(func(line string, service string) (sources.ProcessResult, error) {
+		s.state.mu.RLock()
+		eventSchema := s.state.schema
+		s.state.mu.RUnlock()
+		output, ok := ingestion.ProcessLine(line, service, eventSchema, s.store)
+		if !ok {
+			return sources.ProcessResult{}, nil
+		}
+		return sources.ProcessResult{
+			EventType:  output.Result.EventType,
+			Redactions: output.RedactionCounts.Email + output.RedactionCounts.Token + output.RedactionCounts.UUID + output.RedactionCounts.ID + output.RedactionCounts.IP + output.RedactionCounts.Secret,
+		}, nil
+	})
 	mux := http.NewServeMux()
 	mux.HandleFunc("/health", s.health)
 	mux.HandleFunc("/metrics", s.metrics)
@@ -65,22 +80,25 @@ func NewHandler(schemaPath string) (http.Handler, error) {
 	mux.HandleFunc("/api/stats", s.stats)
 	mux.HandleFunc("/api/demo/load", s.demoLoad)
 	mux.HandleFunc("/api/demo/reset", s.demoReset)
+	mux.HandleFunc("/api/sources", s.sources)
+	mux.HandleFunc("/api/sources/", s.sourceByID)
 	return withCORS(mux), nil
 }
 
 func (s *server) health(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]string{
+	writeJSON(w, http.StatusOK, map[string]any{
 		"status":  "ok",
 		"service": "seshat-core-go",
 		"version": "0.9.0",
 		"mode":    "default",
+		"sources": s.sourceRegistry.Summary(),
 	})
 }
 
 func (s *server) metrics(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
 	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write([]byte(metrics.Render(s.store.MetricsSnapshot(), s.startedAt)))
+	_, _ = w.Write([]byte(metrics.Render(s.store.MetricsSnapshot(), s.sourceRegistry.MetricsSnapshot(), s.startedAt)))
 }
 
 func (s *server) schemaHandler(w http.ResponseWriter, r *http.Request) {
@@ -151,8 +169,11 @@ func (s *server) classify(w http.ResponseWriter, r *http.Request) {
 	s.state.mu.RLock()
 	eventSchema := s.state.schema
 	s.state.mu.RUnlock()
-	output := classifier.Classify(body.LogLine, body.Service, eventSchema)
-	s.store.RecordEvent(output.Result, output.RedactionCounts)
+	output, ok := ingestion.ProcessLine(body.LogLine, body.Service, eventSchema, s.store)
+	if !ok {
+		writeJSON(w, http.StatusBadRequest, errorResponse("Invalid classify request"))
+		return
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"result": output.Result, "diagnostic": output.Result.Diagnostic})
 }
 
@@ -227,10 +248,70 @@ func (s *server) demoReset(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "message": "Demo reset", "stats": s.store.Stats()})
 }
 
+func (s *server) sources(w http.ResponseWriter, r *http.Request) {
+	switch r.Method {
+	case http.MethodGet:
+		writeJSON(w, http.StatusOK, map[string]any{"sources": s.sourceRegistry.List(), "summary": s.sourceRegistry.Summary()})
+	case http.MethodPost:
+		var request sources.CreateRequest
+		if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+			writeJSON(w, http.StatusBadRequest, errorResponse("Invalid source create request"))
+			return
+		}
+		source, err := s.sourceRegistry.Create(request)
+		if err != nil {
+			writeJSON(w, http.StatusBadRequest, errorResponse(err.Error()))
+			return
+		}
+		writeJSON(w, http.StatusCreated, map[string]any{"source": source})
+	default:
+		w.WriteHeader(http.StatusMethodNotAllowed)
+	}
+}
+
+func (s *server) sourceByID(w http.ResponseWriter, r *http.Request) {
+	id, action := parseSourcePath(r.URL.Path)
+	if id == "" {
+		writeJSON(w, http.StatusNotFound, errorResponse("Source not found"))
+		return
+	}
+	switch {
+	case r.Method == http.MethodGet && action == "":
+		source, ok := s.sourceRegistry.Get(id)
+		if !ok {
+			writeJSON(w, http.StatusNotFound, errorResponse("Source not found"))
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"source": source})
+	case r.Method == http.MethodPost && action == "start":
+		source, err := s.sourceRegistry.Start(id)
+		if err != nil {
+			writeJSON(w, statusFromSourceError(err), errorResponse(err.Error()))
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"source": source})
+	case r.Method == http.MethodPost && action == "stop":
+		source, err := s.sourceRegistry.Stop(id)
+		if err != nil {
+			writeJSON(w, statusFromSourceError(err), errorResponse(err.Error()))
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"source": source})
+	case r.Method == http.MethodDelete && action == "":
+		if err := s.sourceRegistry.Delete(id); err != nil {
+			writeJSON(w, statusFromSourceError(err), errorResponse(err.Error()))
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "message": "Source deleted"})
+	default:
+		w.WriteHeader(http.StatusMethodNotAllowed)
+	}
+}
+
 func withCORS(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Access-Control-Allow-Origin", "*")
-		w.Header().Set("Access-Control-Allow-Methods", "GET,POST,PUT,OPTIONS")
+		w.Header().Set("Access-Control-Allow-Methods", "GET,POST,PUT,DELETE,OPTIONS")
 		w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusNoContent)
@@ -252,4 +333,23 @@ func errorResponse(message string) map[string]any {
 
 func splitLines(input string) []string {
 	return strings.Split(strings.ReplaceAll(input, "\r\n", "\n"), "\n")
+}
+
+func parseSourcePath(path string) (string, string) {
+	rest := strings.Trim(strings.TrimPrefix(path, "/api/sources/"), "/")
+	if rest == "" || rest == path {
+		return "", ""
+	}
+	parts := strings.Split(rest, "/")
+	if len(parts) == 1 {
+		return parts[0], ""
+	}
+	return parts[0], parts[1]
+}
+
+func statusFromSourceError(err error) int {
+	if strings.Contains(err.Error(), "not found") {
+		return http.StatusNotFound
+	}
+	return http.StatusBadRequest
 }

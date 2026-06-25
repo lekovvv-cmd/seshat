@@ -1,6 +1,6 @@
 # Seshat Demo
 
-This demo shows the v0.9 Go-only runtime, deterministic ingestion, diagnostics, schema quality tooling, Prometheus metrics, Grafana, and Docker smoke checks.
+This demo shows the v0.9 Go-only runtime, Stage 2 real file-tail ingestion, deterministic classification, diagnostics, schema quality tooling, Prometheus metrics, Grafana, and Docker smoke checks.
 
 ## Start
 
@@ -32,10 +32,46 @@ curl -X POST http://localhost:8080/api/demo/load
 Then open the frontend and inspect:
 
 - Events
-- Metrics
-- Diagnostics
-- Schema Quality
-- Ingest
+- Sources
+- Schema / Rule Debugger
+- Schema / Quality
+- Integrations / Prometheus Export
+
+## File Tail Source
+
+PowerShell:
+
+```powershell
+New-Item -ItemType Directory -Force .\tmp | Out-Null
+Set-Content .\tmp\app.log ""
+```
+
+Create and start a source:
+
+```bash
+curl -X POST http://localhost:8080/api/sources \
+  -H "Content-Type: application/json" \
+  -d "{\"name\":\"local-app-log\",\"type\":\"file_tail\",\"service\":\"app\",\"config\":{\"path\":\"./tmp/app.log\",\"start_at\":\"end\",\"poll_interval_ms\":1000},\"start\":true}"
+```
+
+Append a log line:
+
+```powershell
+Add-Content .\tmp\app.log "[app] payment failed for order_id=123456 user_id=42"
+```
+
+Verify source state and semantic event output:
+
+```bash
+curl http://localhost:8080/api/sources
+curl "http://localhost:8080/api/events?limit=5"
+```
+
+Stop the source when done:
+
+```bash
+curl -X POST http://localhost:8080/api/sources/src_000001/stop
+```
 
 ## API Classification
 
@@ -127,6 +163,9 @@ seshat_log_events_total
 seshat_unknown_events_total
 seshat_redacted_fields_total
 seshat_classifier_confidence_bucket
+seshat_sources_total
+seshat_source_lines_processed_total
+seshat_source_errors_total
 ```
 
 ## Grafana

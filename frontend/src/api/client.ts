@@ -7,6 +7,9 @@ import {
   IngestResponse,
   SchemaQualityReport,
   SchemaUpdateResponse,
+  CreateSourceRequest,
+  Source,
+  SourcesResponse,
   Stats
 } from "../types";
 
@@ -92,6 +95,40 @@ export function ingestLogs(lines: string[], service?: string): Promise<IngestRes
   return request<IngestResponse>("/api/ingest", {
     method: "POST",
     body: JSON.stringify({ service, lines })
+  });
+}
+
+export function getSources(): Promise<SourcesResponse> {
+  return request<SourcesResponse>("/api/sources");
+}
+
+export async function createSource(payload: CreateSourceRequest): Promise<Source> {
+  const response = await request<{ source: Source }>("/api/sources", {
+    method: "POST",
+    body: JSON.stringify(payload)
+  });
+  return response.source;
+}
+
+export async function startSource(id: string): Promise<Source> {
+  const response = await request<{ source: Source }>(`/api/sources/${id}/start`, {
+    method: "POST",
+    body: JSON.stringify({})
+  });
+  return response.source;
+}
+
+export async function stopSource(id: string): Promise<Source> {
+  const response = await request<{ source: Source }>(`/api/sources/${id}/stop`, {
+    method: "POST",
+    body: JSON.stringify({})
+  });
+  return response.source;
+}
+
+export function deleteSource(id: string): Promise<{ ok: true; message: string }> {
+  return request<{ ok: true; message: string }>(`/api/sources/${id}`, {
+    method: "DELETE"
   });
 }
 

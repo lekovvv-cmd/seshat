@@ -26,6 +26,12 @@ Allowed Prometheus labels:
 - `service`;
 - `field_type`.
 
+Source self-observability metrics may also use bounded labels:
+
+- `source_type`;
+- `status`;
+- `reason`.
+
 Forbidden labels include IDs, email, IP, token, raw log text, message text, and unbounded paths.
 
 ## API Contract
@@ -37,6 +43,19 @@ Frontend builds must target:
 ```txt
 VITE_API_BASE_URL=http://localhost:8080
 ```
+
+Stage 2 source endpoints:
+
+```txt
+GET    /api/sources
+GET    /api/sources/{id}
+POST   /api/sources
+POST   /api/sources/{id}/start
+POST   /api/sources/{id}/stop
+DELETE /api/sources/{id}
+```
+
+The source registry is in-memory in Stage 2. Source config is intentionally not persisted until Stage 3 introduces `seshat.yaml`.
 
 ## Historical Contract
 

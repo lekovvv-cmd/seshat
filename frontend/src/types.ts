@@ -111,6 +111,68 @@ export type HealthResponse = {
   status: "ok";
   service: string;
   version: string;
+  sources?: SourceSummary;
+};
+
+export type SourceType = "manual" | "file_tail" | "docker_logs" | "http_ingest" | "stdin";
+
+export type SourceStatus = "configured" | "starting" | "running" | "stopping" | "stopped" | "degraded" | "error";
+
+export type SourceCounters = {
+  lines_read: number;
+  lines_processed: number;
+  lines_dropped: number;
+  events_emitted: number;
+  unknown_events: number;
+  redactions: number;
+};
+
+export type Source = {
+  id: string;
+  name: string;
+  type: SourceType;
+  status: SourceStatus;
+  service: string;
+  created_at: string;
+  started_at: string | null;
+  stopped_at: string | null;
+  last_seen_at: string | null;
+  last_error: string | null;
+  counters: SourceCounters;
+  last_read_age_seconds?: number;
+  config_summary: {
+    path?: string;
+    start_at?: "end" | "beginning";
+    poll_interval_ms?: number;
+    [key: string]: unknown;
+  };
+};
+
+export type SourceSummary = {
+  total: number;
+  configured: number;
+  running: number;
+  stopped: number;
+  degraded: number;
+  error: number;
+  last_activity_at: string | null;
+};
+
+export type SourcesResponse = {
+  sources: Source[];
+  summary: SourceSummary;
+};
+
+export type CreateSourceRequest = {
+  name: string;
+  type: "file_tail";
+  service?: string;
+  config: {
+    path: string;
+    start_at: "end" | "beginning";
+    poll_interval_ms?: number;
+  };
+  start: boolean;
 };
 
 export type SchemaUpdateResponse =

@@ -12,7 +12,14 @@ const requiredMetricNames = [
   "seshat_go_uptime_seconds",
   "seshat_log_events_total",
   "seshat_unknown_events_total",
-  "seshat_redacted_fields_total"
+  "seshat_redacted_fields_total",
+  "seshat_sources_total",
+  "seshat_source_lines_read_total",
+  "seshat_source_lines_processed_total",
+  "seshat_source_lines_dropped_total",
+  "seshat_source_errors_total",
+  "seshat_source_last_seen_timestamp_seconds",
+  "seshat_source_running"
 ];
 
 const forbiddenLabels = new Set([
@@ -34,6 +41,7 @@ const forbiddenLabels = new Set([
 async function main() {
   const checks = [];
   checks.push(await retry(() => checkJSON("Go health", `${config.apiUrl}/health`, validateGoHealth)));
+  checks.push(await retry(() => checkJSON("Source registry", `${config.apiUrl}/api/sources`, validateSources)));
   checks.push(await retry(() => postJSON("Load demo logs", `${config.apiUrl}/api/demo/load`, {}, validateDemoLoad)));
   checks.push(await retry(() => checkText("Go metrics", `${config.apiUrl}/metrics`, validateMetrics)));
   checks.push(await retry(() => checkStatus("Frontend", config.frontendUrl)));
@@ -136,6 +144,13 @@ function validateGrafanaHealth(payload) {
 function validateDemoLoad(payload) {
   const processed = Number(payload.processed ?? payload.stats?.totalProcessed ?? 0);
   return { ok: processed > 0, detail: `processed=${processed}` };
+}
+
+function validateSources(payload) {
+  const ok = Array.isArray(payload.sources) && typeof payload.summary === "object" && payload.summary !== null;
+  const total = Number(payload.summary?.total ?? 0);
+  const running = Number(payload.summary?.running ?? 0);
+  return { ok, detail: `total=${total} running=${running}` };
 }
 
 function validateMetrics(text) {

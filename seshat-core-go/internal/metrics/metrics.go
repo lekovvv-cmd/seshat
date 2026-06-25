@@ -6,10 +6,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/lekovvv-cmd/seshat/seshat-core-go/internal/sources"
 	"github.com/lekovvv-cmd/seshat/seshat-core-go/internal/store"
 )
 
-func Render(snapshot store.MetricsSnapshot, startedAt time.Time) string {
+func Render(snapshot store.MetricsSnapshot, sourceSnapshot sources.MetricsSnapshot, startedAt time.Time) string {
 	var b strings.Builder
 	b.WriteString("# HELP seshat_processed_logs_total Total processed log lines by service.\n")
 	b.WriteString("# TYPE seshat_processed_logs_total counter\n")
@@ -55,7 +56,46 @@ func Render(snapshot store.MetricsSnapshot, startedAt time.Time) string {
 	b.WriteString("# HELP seshat_go_uptime_seconds Go runtime uptime in seconds.\n")
 	b.WriteString("# TYPE seshat_go_uptime_seconds gauge\n")
 	fmt.Fprintf(&b, "seshat_go_uptime_seconds %.0f\n", time.Since(startedAt).Seconds())
+	renderSourceMetrics(&b, sourceSnapshot)
 	return b.String()
+}
+
+func renderSourceMetrics(b *strings.Builder, snapshot sources.MetricsSnapshot) {
+	b.WriteString("# HELP seshat_sources_total Source registry sources by type and status.\n")
+	b.WriteString("# TYPE seshat_sources_total gauge\n")
+	for _, counter := range snapshot.SourcesByStatus {
+		fmt.Fprintf(b, "seshat_sources_total{source_type=%q,status=%q} %d\n", counter.SourceType, counter.Status, counter.Count)
+	}
+	b.WriteString("# HELP seshat_source_lines_read_total Complete lines read by managed sources.\n")
+	b.WriteString("# TYPE seshat_source_lines_read_total counter\n")
+	for _, counter := range snapshot.LinesRead {
+		fmt.Fprintf(b, "seshat_source_lines_read_total{source_type=%q,service=%q} %d\n", counter.SourceType, counter.Service, counter.Count)
+	}
+	b.WriteString("# HELP seshat_source_lines_processed_total Lines processed by managed sources.\n")
+	b.WriteString("# TYPE seshat_source_lines_processed_total counter\n")
+	for _, counter := range snapshot.LinesProcessed {
+		fmt.Fprintf(b, "seshat_source_lines_processed_total{source_type=%q,service=%q} %d\n", counter.SourceType, counter.Service, counter.Count)
+	}
+	b.WriteString("# HELP seshat_source_lines_dropped_total Lines dropped by managed sources by bounded reason.\n")
+	b.WriteString("# TYPE seshat_source_lines_dropped_total counter\n")
+	for _, counter := range snapshot.LinesDropped {
+		fmt.Fprintf(b, "seshat_source_lines_dropped_total{source_type=%q,reason=%q} %d\n", counter.SourceType, counter.Reason, counter.Count)
+	}
+	b.WriteString("# HELP seshat_source_errors_total Source errors by bounded reason.\n")
+	b.WriteString("# TYPE seshat_source_errors_total counter\n")
+	for _, counter := range snapshot.Errors {
+		fmt.Fprintf(b, "seshat_source_errors_total{source_type=%q,reason=%q} %d\n", counter.SourceType, counter.Reason, counter.Count)
+	}
+	b.WriteString("# HELP seshat_source_last_seen_timestamp_seconds Unix timestamp for the last line observed by source type and service.\n")
+	b.WriteString("# TYPE seshat_source_last_seen_timestamp_seconds gauge\n")
+	for _, item := range snapshot.LastSeen {
+		fmt.Fprintf(b, "seshat_source_last_seen_timestamp_seconds{source_type=%q,service=%q} %.0f\n", item.SourceType, item.Service, item.Timestamp)
+	}
+	b.WriteString("# HELP seshat_source_running Running source count by source type and service.\n")
+	b.WriteString("# TYPE seshat_source_running gauge\n")
+	for _, counter := range snapshot.Running {
+		fmt.Fprintf(b, "seshat_source_running{source_type=%q,service=%q} %d\n", counter.SourceType, counter.Service, counter.Count)
+	}
 }
 
 func sortedKeys(input map[string]int) []string {

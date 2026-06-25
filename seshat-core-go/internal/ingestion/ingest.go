@@ -23,6 +23,16 @@ type Result struct {
 	Summary   Summary             `json:"summary"`
 }
 
+func ProcessLine(line string, service string, eventSchema schema.EventSchema, eventStore *store.EventStore) (classifier.Output, bool) {
+	trimmed := strings.TrimSpace(line)
+	if trimmed == "" {
+		return classifier.Output{}, false
+	}
+	output := classifier.Classify(trimmed, service, eventSchema)
+	eventStore.RecordEvent(output.Result, output.RedactionCounts)
+	return output, true
+}
+
 func IngestLines(lines []string, service string, eventSchema schema.EventSchema, eventStore *store.EventStore) Result {
 	extraSkipped := 0
 	if len(lines) > 1000 {
@@ -32,13 +42,11 @@ func IngestLines(lines []string, service string, eventSchema schema.EventSchema,
 	results := []classifier.Result{}
 	skipped := extraSkipped
 	for _, line := range lines {
-		trimmed := strings.TrimSpace(line)
-		if trimmed == "" {
+		output, ok := ProcessLine(line, service, eventSchema, eventStore)
+		if !ok {
 			skipped++
 			continue
 		}
-		output := classifier.Classify(trimmed, service, eventSchema)
-		eventStore.RecordEvent(output.Result, output.RedactionCounts)
 		results = append(results, output.Result)
 	}
 	return Result{Processed: len(results), Skipped: skipped, Results: results, Summary: Summarize(results)}
