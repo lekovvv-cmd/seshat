@@ -1,3 +1,4 @@
+import { useEffect, useMemo, useState } from "react";
 import { EventSchema } from "../types";
 import { Button } from "./Button";
 import { SeverityBadge } from "./SeverityBadge";
@@ -21,6 +22,7 @@ type SchemaEditorProps = {
   onApply: () => void;
   onDownload: () => void;
   onImportFile: (file: File) => void;
+  highlightEventType?: string;
 };
 
 export function SchemaEditor({
@@ -31,8 +33,24 @@ export function SchemaEditor({
   onChange,
   onApply,
   onDownload,
-  onImportFile
+  onImportFile,
+  highlightEventType
 }: SchemaEditorProps) {
+  const [eventFilter, setEventFilter] = useState(highlightEventType ?? "");
+  const events = useMemo(() => {
+    const normalized = eventFilter.trim().toLowerCase();
+    if (!normalized) return schema?.events ?? [];
+    return (schema?.events ?? []).filter((event) =>
+      [event.name, event.component, event.severity, event.description].some((value) => value.toLowerCase().includes(normalized))
+    );
+  }, [schema, eventFilter]);
+
+  useEffect(() => {
+    if (highlightEventType) {
+      setEventFilter(highlightEventType);
+    }
+  }, [highlightEventType]);
+
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_520px]">
       <Card padding="md">
@@ -79,6 +97,17 @@ export function SchemaEditor({
       <Card padding="none">
         <div className="p-4">
           <CardHeader title="Parsed events" description="Current runtime event inventory from the YAML schema." />
+          <div className="mt-4">
+            <label className="grid gap-1">
+              <span className="text-xs font-bold uppercase text-[#7A8699]">Search rules</span>
+              <input
+                className="rounded-md border border-[#D9DEE5] px-3 py-2 font-mono text-sm"
+                placeholder="PAYMENT_FAILED"
+                value={eventFilter}
+                onChange={(event) => setEventFilter(event.target.value)}
+              />
+            </label>
+          </div>
         </div>
         <DataTable className="rounded-none border-x-0 border-b-0">
           <table className={tableClassName}>
@@ -93,8 +122,11 @@ export function SchemaEditor({
               </tr>
             </thead>
             <tbody className={tableBodyClassName}>
-              {(schema?.events ?? []).map((event) => (
-                <tr key={event.name} className="hover:bg-[#FAFBFC]">
+              {events.map((event) => (
+                <tr
+                  key={event.name}
+                  className={event.name === highlightEventType ? "bg-[#EFF6FF] hover:bg-[#EFF6FF]" : "hover:bg-[#FAFBFC]"}
+                >
                   <td className={`${tableCellClassName} font-mono text-xs font-bold text-[#111827]`}>{event.name}</td>
                   <td className={tableCellClassName}>
                     <SeverityBadge severity={event.severity} />

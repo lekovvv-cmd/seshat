@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { classifyLog } from "../api/client";
 import { ClassifyResponse } from "../types";
 import { Button } from "./Button";
@@ -17,9 +17,16 @@ const examples = [
   "[worker] INFO nightly job completed successfully"
 ];
 
-export function ClassifierPlayground() {
-  const [logLine, setLogLine] = useState(examples[0]);
-  const [service, setService] = useState("billing");
+type ClassifierPlaygroundProps = {
+  initialLogLine?: string;
+  initialService?: string;
+  focusKey?: number;
+};
+
+export function ClassifierPlayground({ initialLogLine, initialService, focusKey }: ClassifierPlaygroundProps) {
+  const [logLine, setLogLine] = useState(initialLogLine ?? examples[0]);
+  const [service, setService] = useState(initialService ?? "");
+  const [advancedOpen, setAdvancedOpen] = useState(Boolean(initialService));
   const [response, setResponse] = useState<ClassifyResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -39,29 +46,26 @@ export function ClassifierPlayground() {
     }
   }
 
+  useEffect(() => {
+    if (initialLogLine) {
+      setLogLine(initialLogLine);
+      setResponse(null);
+    }
+    if (initialService !== undefined) {
+      setService(initialService);
+      setAdvancedOpen(Boolean(initialService));
+    }
+  }, [initialLogLine, initialService, focusKey]);
+
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_460px]">
       <Card padding="md">
         <CardHeader
-          title="Input"
-          description="Run one log line through redaction and deterministic schema matching."
+          title="Rule input"
+          description="Inspect one sanitized or raw log line against the active schema without guessing."
         />
         <div className="grid gap-4">
           <label className="mt-4 grid gap-2">
-            <span className="text-sm font-bold text-[#111827]">Example</span>
-            <select
-              className="rounded-md border border-[#D9DEE5] bg-white px-3 py-2 text-sm"
-              value={logLine}
-              onChange={(event) => setLogLine(event.target.value)}
-            >
-              {examples.map((example) => (
-                <option key={example} value={example}>
-                  {example}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="grid gap-2">
             <span className="text-sm font-bold text-[#111827]">Log line</span>
             <textarea
               className="min-h-40 rounded-lg border border-[#D9DEE5] bg-[#FAFBFC] px-3 py-3 font-mono text-sm leading-6 outline-none"
@@ -70,23 +74,54 @@ export function ClassifierPlayground() {
               spellCheck={false}
             />
           </label>
-          <label className="grid gap-2 md:max-w-xs">
-            <span className="text-sm font-bold text-[#111827]">Service</span>
-            <select
-              className="rounded-md border border-[#D9DEE5] bg-white px-3 py-2 text-sm"
-              value={service}
-              onChange={(event) => setService(event.target.value)}
-            >
-              {["billing", "auth", "api", "gateway", "worker", "unknown"].map((name) => (
-                <option key={name} value={name}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <div>
+
+          <details className="rounded-lg border border-[#D9DEE5] bg-[#FAFBFC] p-3" open={advancedOpen} onToggle={(event) => setAdvancedOpen(event.currentTarget.open)}>
+            <summary className="cursor-pointer list-none text-sm font-bold text-[#111827]">Advanced context</summary>
+            <div className="mt-3 grid gap-3">
+              <label className="grid gap-2 md:max-w-xs">
+                <span className="text-sm font-bold text-[#111827]">Service override</span>
+                <select
+                  className="rounded-md border border-[#D9DEE5] bg-white px-3 py-2 text-sm"
+                  value={service}
+                  onChange={(event) => setService(event.target.value)}
+                >
+                  <option value="">detect from prefix</option>
+                  {["billing", "auth", "api", "gateway", "worker", "unknown"].map((name) => (
+                    <option key={name} value={name}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="grid gap-2">
+                <span className="text-sm font-bold text-[#111827]">Known examples</span>
+                <select
+                  className="rounded-md border border-[#D9DEE5] bg-white px-3 py-2 text-sm"
+                  value={examples.includes(logLine) ? logLine : ""}
+                  onChange={(event) => {
+                    if (event.target.value) {
+                      setLogLine(event.target.value);
+                      setResponse(null);
+                    }
+                  }}
+                >
+                  <option value="">choose a fixture-like sample</option>
+                  {examples.map((example) => (
+                    <option key={example} value={example}>
+                      {example}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          </details>
+
+          <div className="flex flex-wrap gap-2">
             <Button variant="primary" onClick={runClassifier} disabled={loading || !logLine.trim()}>
-              {loading ? "Classifying..." : "Classify log"}
+              {loading ? "Evaluating..." : "Evaluate rule path"}
+            </Button>
+            <Button onClick={() => setResponse(null)} disabled={!response}>
+              Clear result
             </Button>
           </div>
           <div className="rounded-lg border border-[#D9DEE5] bg-[#FAFBFC] p-3 text-sm leading-5 text-[#526071]">
@@ -97,7 +132,7 @@ export function ClassifierPlayground() {
       </Card>
 
       <Card padding="md">
-        <CardHeader title="Result" description="Semantic event, sanitized log, and why-matched diagnostics." />
+        <CardHeader title="Rule decision" description="Selected event, losing candidates, redactions, and UNKNOWN reasons." />
         {result ? (
           <div className="mt-4 grid gap-4">
             <div className="rounded-lg border border-[#D9DEE5] bg-[#FAFBFC] p-4">

@@ -5,8 +5,8 @@ export function ClassifierPage() {
   return (
     <div className="grid gap-5">
       <SectionHeader
-        title="Classifier"
-        description="Classify one sanitized log line into a strict semantic event and inspect the deterministic why-matched path."
+        title="Rule Debugger"
+        description="Evaluate one sanitized log line against the active deterministic schema."
       />
       <ClassifierPlayground />
     </div>

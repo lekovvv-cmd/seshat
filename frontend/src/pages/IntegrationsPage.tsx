@@ -1,0 +1,180 @@
+import { useEffect, useMemo, useState } from "react";
+import { getMetrics } from "../api/client";
+import { Button } from "../components/Button";
+import { CodeBlock } from "../components/CodeBlock";
+import { RawMetricsViewer } from "../components/RawMetricsViewer";
+import { Alert } from "../components/ui/Alert";
+import { Badge } from "../components/ui/Badge";
+import { Card, CardHeader } from "../components/ui/Card";
+import { SectionHeader } from "../components/ui/SectionHeader";
+import { Tabs } from "../components/ui/Tabs";
+
+type IntegrationsTab = "prometheus" | "grafana" | "raw";
+
+const tabs = [
+  { key: "prometheus", label: "Prometheus Export" },
+  { key: "grafana", label: "Grafana" },
+  { key: "raw", label: "Raw metrics" }
+] satisfies Array<{ key: IntegrationsTab; label: string }>;
+
+const scrapeConfig = `scrape_configs:
+  - job_name: "seshat"
+    static_configs:
+      - targets: ["backend:8080"]`;
+
+const expectedFamilies = [
+  "seshat_log_events_total",
+  "seshat_unknown_events_total",
+  "seshat_redacted_fields_total",
+  "seshat_classifier_decisions_total",
+  "seshat_http_requests_total"
+];
+
+const forbiddenLabels = ["user_id", "order_id", "request_id", "email", "ip", "token", "raw_log", "path"];
+
+function metricFamilyPresent(metrics: string, family: string): boolean {
+  return metrics.includes(`# HELP ${family}`) || metrics.includes(`${family}{`) || metrics.includes(`${family} `);
+}
+
+function hasForbiddenLabels(metrics: string): boolean {
+  return forbiddenLabels.some((label) => metrics.includes(`${label}=`));
+}
+
+export function IntegrationsPage() {
+  const [activeTab, setActiveTab] = useState<IntegrationsTab>("prometheus");
+  const [metrics, setMetrics] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  const families = useMemo(
+    () => expectedFamilies.map((name) => ({ name, present: metricFamilyPresent(metrics, name) })),
+    [metrics]
+  );
+  const labelSafe = metrics ? !hasForbiddenLabels(metrics) : true;
+
+  async function refreshMetrics() {
+    setLoading(true);
+    setError(null);
+    try {
+      setMetrics(await getMetrics());
+    } catch (nextError) {
+      setError(nextError instanceof Error ? nextError.message : "Could not load metrics");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function copyScrapeConfig() {
+    await navigator.clipboard.writeText(scrapeConfig);
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1400);
+  }
+
+  useEffect(() => {
+    void refreshMetrics();
+  }, []);
+
+  return (
+    <div className="grid gap-5">
+      <SectionHeader
+        title="Integrations"
+        description="Prometheus and Grafana integration surface for Seshat's low-cardinality semantic metrics."
+        actions={
+          <Button onClick={refreshMetrics} disabled={loading}>
+            {loading ? "Refreshing..." : "Refresh metrics"}
+          </Button>
+        }
+      />
+
+      <Tabs tabs={tabs} active={activeTab} onChange={setActiveTab} ariaLabel="Integration sections" />
+
+      {error ? (
+        <Alert title="Metrics endpoint unavailable" tone="danger">
+          {error}
+        </Alert>
+      ) : null}
+
+      {activeTab === "prometheus" ? (
+        <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_420px]">
+          <Card padding="md">
+            <CardHeader
+              title="Prometheus export"
+              description="Seshat exposes deterministic semantic counters from the Go runtime at /metrics."
+              actions={
+                <>
+                <a
+                  className="inline-flex min-h-9 items-center justify-center rounded-md border border-[#D9DEE5] bg-white px-3.5 py-1.5 text-sm font-semibold text-[#111827] transition hover:border-[#AEB7C4] hover:bg-[#F7F8FA]"
+                  href="http://localhost:9090"
+                  rel="noreferrer"
+                  target="_blank"
+                >
+                  Open Prometheus
+                </a>
+                <Button onClick={copyScrapeConfig}>{copied ? "Copied" : "Copy scrape config"}</Button>
+                </>
+              }
+            />
+            <div className="mt-4 grid gap-3 md:grid-cols-3">
+              <div className="rounded-lg border border-[#D9DEE5] bg-[#FAFBFC] p-3">
+                <div className="text-xs font-bold uppercase text-[#7A8699]">Endpoint</div>
+                <div className="mt-1 font-mono text-sm font-bold text-[#111827]">GET /metrics</div>
+              </div>
+              <div className="rounded-lg border border-[#D9DEE5] bg-[#FAFBFC] p-3">
+                <div className="text-xs font-bold uppercase text-[#7A8699]">Scrape target</div>
+                <div className="mt-1 font-mono text-sm font-bold text-[#111827]">backend:8080</div>
+              </div>
+              <div className="rounded-lg border border-[#D9DEE5] bg-[#FAFBFC] p-3">
+                <div className="text-xs font-bold uppercase text-[#7A8699]">Label safety</div>
+                <div className="mt-1">
+                  <Badge tone={labelSafe ? "success" : "danger"} uppercase>{labelSafe ? "safe" : "review"}</Badge>
+                </div>
+              </div>
+            </div>
+            <CodeBlock value={scrapeConfig} className="mt-4" />
+          </Card>
+
+          <Card padding="md">
+            <CardHeader title="Metric families" description="Expected semantic and self-observability series." />
+            <div className="mt-4 grid gap-2">
+              {families.map((family) => (
+                <div key={family.name} className="flex items-center justify-between gap-3 rounded-lg border border-[#D9DEE5] bg-[#FAFBFC] px-3 py-2">
+                  <span className="min-w-0 truncate font-mono text-xs font-bold text-[#111827]">{family.name}</span>
+                  <Badge tone={family.present ? "success" : "neutral"} uppercase>{family.present ? "present" : "not yet emitted"}</Badge>
+                </div>
+              ))}
+            </div>
+            <Alert title="Low-cardinality labels only" tone={labelSafe ? "success" : "danger"}>
+              Allowed labels stay bounded: event_type, severity, component, service, and field_type. Raw logs and identifiers are never labels.
+            </Alert>
+          </Card>
+        </div>
+      ) : null}
+
+      {activeTab === "grafana" ? (
+        <div className="grid gap-4 lg:grid-cols-[420px_minmax(0,1fr)]">
+          <Card padding="md">
+            <CardHeader title="Grafana dashboard" description="Docker Compose provisions Seshat Overview against the Prometheus datasource." />
+            <div className="mt-4 grid gap-3">
+              <a
+                className="inline-flex min-h-9 items-center justify-center rounded-md border border-[#D9DEE5] bg-white px-3.5 py-1.5 text-sm font-semibold text-[#111827] transition hover:border-[#AEB7C4] hover:bg-[#F7F8FA]"
+                href="http://localhost:3000"
+                rel="noreferrer"
+                target="_blank"
+              >
+                Open Grafana
+              </a>
+              <Badge tone="info" mono>dashboard: Seshat Overview</Badge>
+              <Badge tone="info" mono>datasource: Prometheus</Badge>
+            </div>
+          </Card>
+          <Alert title="Grafana status is verified by smoke checks" tone="info">
+            The browser UI links to the local Grafana service. Runtime verification is handled by docker/smoke commands so the frontend does not need Grafana credentials or cross-origin API access.
+          </Alert>
+        </div>
+      ) : null}
+
+      {activeTab === "raw" ? <RawMetricsViewer /> : null}
+    </div>
+  );
+}

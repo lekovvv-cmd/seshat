@@ -3,10 +3,18 @@ import { getEvents } from "../api/client";
 import { Button } from "../components/Button";
 import { EventTable } from "../components/EventTable";
 import { ClassificationResult } from "../types";
+import { Alert } from "../components/ui/Alert";
+import { Badge } from "../components/ui/Badge";
 import { Card } from "../components/ui/Card";
 import { SectionHeader } from "../components/ui/SectionHeader";
 
-export function EventsPage() {
+type EventsPageProps = {
+  onOpenRuleDebugger?: (event: ClassificationResult) => void;
+  onOpenSchemaRule?: (event: ClassificationResult) => void;
+  onSendUnknownToAnalysis?: (event: ClassificationResult) => void;
+};
+
+export function EventsPage({ onOpenRuleDebugger, onOpenSchemaRule, onSendUnknownToAnalysis }: EventsPageProps) {
   const [events, setEvents] = useState<ClassificationResult[]>([]);
   const [eventType, setEventType] = useState("");
   const [service, setService] = useState("");
@@ -44,10 +52,13 @@ export function EventsPage() {
 
   return (
     <div className="grid gap-5">
-      <SectionHeader title="Events" description="Newest semantic events stored in memory, after redaction." />
+      <SectionHeader
+        title="Events"
+        description="Semantic event stream after redaction and deterministic schema matching. Raw sensitive log values are not stored here."
+      />
 
       <Card padding="md">
-        <div className="grid gap-3 md:grid-cols-[1fr_180px_180px_120px_auto] md:items-end">
+        <div className="grid gap-3 md:grid-cols-[minmax(220px,1fr)_180px_180px_120px_auto] md:items-end">
           <label className="grid gap-1">
             <span className="text-xs font-bold uppercase text-[#7A8699]">Event type</span>
             <input
@@ -94,8 +105,14 @@ export function EventsPage() {
             Refresh
           </Button>
         </div>
+
         {hasFilters ? (
-          <div className="mt-3">
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <span className="text-xs font-bold uppercase text-[#7A8699]">Active filters</span>
+            {eventType ? <Badge tone="info" mono>event_type={eventType}</Badge> : null}
+            {service ? <Badge tone="info" mono>service={service}</Badge> : null}
+            {severity ? <Badge tone="info" mono>severity={severity}</Badge> : null}
+            {limit !== 100 ? <Badge tone="neutral" mono>limit={limit}</Badge> : null}
             <Button size="sm" variant="ghost" onClick={clearFilters}>
               Clear filters
             </Button>
@@ -103,8 +120,17 @@ export function EventsPage() {
         ) : null}
       </Card>
 
-      {error ? <div className="rounded-lg border border-[#F1B7B7] bg-[#FDECEC] px-3 py-2 text-sm text-[#C53030]">{error}</div> : null}
-      <EventTable events={events} />
+      {error ? (
+        <Alert title="Could not load event stream" tone="danger">
+          {error}
+        </Alert>
+      ) : null}
+      <EventTable
+        events={events}
+        onOpenRuleDebugger={onOpenRuleDebugger}
+        onOpenSchemaRule={onOpenSchemaRule}
+        onSendUnknownToAnalysis={onSendUnknownToAnalysis}
+      />
     </div>
   );
 }

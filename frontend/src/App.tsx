@@ -1,42 +1,77 @@
 import { useState } from "react";
 import { AppShell } from "./components/AppShell";
-import { TabKey } from "./components/NavTabs";
+import { PageKey } from "./components/NavTabs";
 import { AboutPage } from "./pages/AboutPage";
-import { ClassifierPage } from "./pages/ClassifierPage";
 import { EventsPage } from "./pages/EventsPage";
-import { IngestPage } from "./pages/IngestPage";
-import { MetricsPage } from "./pages/MetricsPage";
+import { IntegrationsPage } from "./pages/IntegrationsPage";
 import { OverviewPage } from "./pages/OverviewPage";
 import { SchemaPage } from "./pages/SchemaPage";
-import { SchemaQualityPage } from "./pages/SchemaQualityPage";
+import { SourcesPage } from "./pages/SourcesPage";
+import { ClassificationResult } from "./types";
 
-function renderPage(tab: TabKey) {
-  switch (tab) {
+export type RuleDebuggerSeed = {
+  logLine: string;
+  service: string;
+};
+
+export type SchemaFocus = {
+  key: number;
+  tab: "editor" | "quality" | "debugger" | "unknowns";
+  eventType?: string;
+  debuggerSeed?: RuleDebuggerSeed;
+};
+
+function renderPage(
+  page: PageKey,
+  schemaFocus: SchemaFocus | null,
+  setSchemaFocus: (focus: SchemaFocus) => void,
+  setActivePage: (page: PageKey) => void
+) {
+  function openSchema(focus: Omit<SchemaFocus, "key">) {
+    setSchemaFocus({ ...focus, key: Date.now() });
+    setActivePage("schema");
+  }
+
+  function openRuleDebugger(event: ClassificationResult) {
+    openSchema({
+      tab: "debugger",
+      eventType: event.eventType,
+      debuggerSeed: {
+        logLine: event.sanitizedLog,
+        service: event.service
+      }
+    });
+  }
+
+  switch (page) {
     case "overview":
       return <OverviewPage />;
-    case "classifier":
-      return <ClassifierPage />;
-    case "ingest":
-      return <IngestPage />;
-    case "schema":
-      return <SchemaPage />;
-    case "schemaQuality":
-      return <SchemaQualityPage />;
+    case "sources":
+      return <SourcesPage />;
     case "events":
-      return <EventsPage />;
-    case "metrics":
-      return <MetricsPage />;
-    case "about":
+      return (
+        <EventsPage
+          onOpenRuleDebugger={openRuleDebugger}
+          onOpenSchemaRule={(event) => openSchema({ tab: "editor", eventType: event.eventType })}
+          onSendUnknownToAnalysis={(event) => openSchema({ tab: "unknowns", eventType: event.eventType })}
+        />
+      );
+    case "schema":
+      return <SchemaPage focus={schemaFocus} />;
+    case "integrations":
+      return <IntegrationsPage />;
+    case "help":
       return <AboutPage />;
   }
 }
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<TabKey>("overview");
+  const [activePage, setActivePage] = useState<PageKey>("overview");
+  const [schemaFocus, setSchemaFocus] = useState<SchemaFocus | null>(null);
 
   return (
-    <AppShell activeTab={activeTab} onTabChange={setActiveTab}>
-      {renderPage(activeTab)}
+    <AppShell activePage={activePage} onPageChange={setActivePage}>
+      {renderPage(activePage, schemaFocus, setSchemaFocus, setActivePage)}
     </AppShell>
   );
 }

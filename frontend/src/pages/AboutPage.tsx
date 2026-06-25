@@ -1,72 +1,71 @@
-import { CodeBlock } from "../components/CodeBlock";
 import { Card, CardHeader } from "../components/ui/Card";
 import { SectionHeader } from "../components/ui/SectionHeader";
-
-const architecture = `Application logs
-      |
-Seshat ingest
-      |
-Redaction
-      |
-Schema-based classifier
-      |
-Semantic events
-      |
-/metrics
-      |
-Prometheus`;
 
 export function AboutPage() {
   return (
     <div className="grid gap-5">
       <SectionHeader
-        title="About"
-        description="Seshat is a deterministic semantic layer for logs. It maps redacted log lines to strict event types and exposes Prometheus-compatible metrics."
+        title="Help / About"
+        description="Seshat is a deterministic semantic layer between raw application logs and Prometheus-compatible metrics."
       />
 
-      <div className="grid gap-4 lg:grid-cols-[420px_minmax(0,1fr)]">
-        <CodeBlock value={architecture} />
+      <div className="grid gap-4 lg:grid-cols-2">
         <Card padding="md">
-          <CardHeader title="Runtime contract" description="The MVP is intentionally deterministic and local-first." />
-          <div className="mt-4 text-sm leading-6 text-[#526071]">
-          <p>The MVP uses rules and keyword scoring, not LLMs.</p>
-          <p className="mt-2">Unknown logs are classified as UNKNOWN instead of guessed.</p>
-          <p className="mt-2">Raw sensitive values are redacted before storage, display, and metrics generation.</p>
-          </div>
+          <CardHeader title="What Seshat is" description="A deterministic processor for turning chaotic log lines into strict semantic events." />
+          <ul className="mt-4 grid gap-2 text-sm leading-6 text-[#526071]">
+            <li>Redacts sensitive values before storage, display, and metrics export.</li>
+            <li>Classifies logs with an explicit YAML schema and repeatable matching logic.</li>
+            <li>Returns UNKNOWN when no deterministic rule is safe enough to apply.</li>
+            <li>Exports bounded Prometheus metrics for dashboards and alerting.</li>
+          </ul>
+        </Card>
+        <Card padding="md">
+          <CardHeader title="What Seshat is not" description="It deliberately avoids open-ended log interpretation." />
+          <ul className="mt-4 grid gap-2 text-sm leading-6 text-[#526071]">
+            <li>Not a chatbot for logs.</li>
+            <li>Not a generic AI log analyzer.</li>
+            <li>Not a replacement for Prometheus.</li>
+            <li>Not a replacement for Loki or raw log search.</li>
+          </ul>
         </Card>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">
         <Card padding="md">
-          <h2 className="text-sm font-bold text-[#111827]">What this MVP does</h2>
+          <h2 className="text-sm font-bold text-[#111827]">Why not Loki</h2>
           <ul className="mt-3 space-y-2 text-sm leading-5 text-[#526071]">
-            <li>Loads a YAML event schema.</li>
-            <li>Redacts sensitive values.</li>
-            <li>Classifies logs deterministically.</li>
-            <li>Explains matches and UNKNOWN results.</li>
-            <li>Checks schema quality and fixtures.</li>
-            <li>Exposes Prometheus-compatible metrics.</li>
+            <li>Loki stores and searches raw log streams.</li>
+            <li>Seshat converts selected logs into low-cardinality semantic counters.</li>
+            <li>The two models are complementary, but Seshat keeps labels bounded by design.</li>
           </ul>
         </Card>
         <Card padding="md">
-          <h2 className="text-sm font-bold text-[#111827]">What this MVP does not do</h2>
+          <h2 className="text-sm font-bold text-[#111827]">Runtime guarantees</h2>
           <ul className="mt-3 space-y-2 text-sm leading-5 text-[#526071]">
-            <li>No LLM calls or external AI APIs.</li>
-            <li>No database or authentication.</li>
-            <li>No Loki, OpenTelemetry, Kubernetes, or Helm integration.</li>
-            <li>No high-cardinality Prometheus labels.</li>
+            <li>No randomness in classification.</li>
+            <li>No external AI calls or API key requirements.</li>
+            <li>No raw sensitive values in metrics labels.</li>
+            <li>UNKNOWN is valid output when the schema is insufficient.</li>
           </ul>
         </Card>
         <Card padding="md">
           <h2 className="text-sm font-bold text-[#111827]">Roadmap</h2>
           <ul className="mt-3 space-y-2 text-sm leading-5 text-[#526071]">
-            <li>File and stream ingestion.</li>
-            <li>Schema authoring ergonomics.</li>
-            <li>Production alert rule packaging.</li>
-            <li>Later integrations with cloud-native collectors.</li>
+            <li>Real source registry and source status model.</li>
+            <li>File tail, Docker logs, HTTP ingest, and stdin ingestion.</li>
+            <li>Schema example authoring from UNKNOWN workflows.</li>
+            <li>Stronger release contracts before removing compatibility code.</li>
           </ul>
         </Card>
       </div>
+
+      <Card padding="md" tone="info">
+        <CardHeader title="Use cases" description="Seshat is strongest where teams need alertable semantic signals without turning raw logs into unbounded metrics labels." />
+        <div className="mt-4 grid gap-3 text-sm leading-6 text-[#526071] md:grid-cols-2">
+          <div>Payment failures, provider timeouts, auth failures, rate limits, and API gateway errors.</div>
+          <div>Regression checks for schema changes, UNKNOWN analysis, and Prometheus/Grafana observability packs.</div>
+        </div>
+      </Card>
     </div>
   );
 }

@@ -36,7 +36,11 @@ function schemaStatusTone(status: SchemaQualityReport["validationStatus"] | unde
   return "neutral";
 }
 
-export function SchemaQualityPage() {
+type SchemaQualityPageProps = {
+  embedded?: boolean;
+};
+
+export function SchemaQualityPage({ embedded = false }: SchemaQualityPageProps) {
   const [report, setReport] = useState<SchemaQualityReport | null>(null);
   const [stats, setStats] = useState<Stats>(emptyStats);
   const [error, setError] = useState<string | null>(null);
@@ -76,15 +80,29 @@ export function SchemaQualityPage() {
 
   return (
     <div className="grid gap-5">
-      <SectionHeader
-        title="Schema Quality"
-        description="Deterministic checks for schema lint, examples, coverage, and runtime UNKNOWN pressure."
-        actions={
-          <Button onClick={refresh} disabled={loading}>
-          {loading ? "Refreshing..." : "Refresh"}
-          </Button>
-        }
-      />
+      {embedded ? (
+        <Card padding="md" tone={lintCardTone}>
+          <CardHeader
+            title="Quality verdict"
+            description="Errors block trustworthy rule changes; warnings point to maintainability or coverage drift."
+            actions={
+              <Button onClick={refresh} disabled={loading}>
+                {loading ? "Refreshing..." : "Refresh quality"}
+              </Button>
+            }
+          />
+        </Card>
+      ) : (
+        <SectionHeader
+          title="Schema Quality"
+          description="Deterministic checks for schema lint, examples, coverage, and runtime UNKNOWN pressure."
+          actions={
+            <Button onClick={refresh} disabled={loading}>
+            {loading ? "Refreshing..." : "Refresh"}
+            </Button>
+          }
+        />
+      )}
 
       {error ? <div className="rounded-lg border border-[#F1B7B7] bg-[#FDECEC] px-3 py-2 text-sm text-[#C53030]">{error}</div> : null}
 
