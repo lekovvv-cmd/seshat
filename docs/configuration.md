@@ -1,6 +1,6 @@
 # Runtime Configuration
 
-Stage 3 added `seshat.yaml` as the runtime/system configuration file. Stage 4 enforces the baseline security and limit fields from that config.
+`seshat.yaml` is the runtime/system configuration file. The Go runtime enforces baseline security and limit fields from that config.
 
 `events.yaml` and `seshat.yaml` are separate:
 
@@ -29,15 +29,15 @@ CLI flags win over environment variables. Environment variables win over config 
 No config file is required:
 
 ```bash
-cd seshat-core-go
-go run ./cmd/seshat serve
+npm run build:cli
+./bin/seshat serve
 ```
 
 Use an explicit config file:
 
 ```bash
-cd seshat-core-go
-go run ./cmd/seshat serve --config ../configs/seshat.dev.yaml
+npm run build:cli
+./bin/seshat serve --config ./configs/seshat.dev.yaml
 ```
 
 Useful flags:
@@ -52,7 +52,7 @@ Useful flags:
 
 ## Environment Variables
 
-Supported Stage 3 overrides:
+Supported environment overrides:
 
 ```txt
 SESHAT_CONFIG
@@ -72,8 +72,8 @@ SESHAT_INGEST_TOKEN
 Run:
 
 ```bash
-cd seshat-core-go
-go run ./cmd/seshat config doctor ../configs/seshat.dev.yaml
+npm run build:cli
+./bin/seshat config doctor ./configs/seshat.dev.yaml
 ```
 
 Doctor reports validation errors plus operational warnings such as local-dev UI mode on non-loopback, disabled ingest token, admin without token, missing file-tail paths, wildcard CORS, high request limits, and very low poll intervals.
@@ -83,8 +83,8 @@ Doctor reports validation errors plus operational warnings such as local-dev UI 
 Run:
 
 ```bash
-cd seshat-core-go
-go run ./cmd/seshat config print --config ../configs/seshat.dev.yaml
+npm run build:cli
+./bin/seshat config print --config ./configs/seshat.dev.yaml
 ```
 
 `config print` shows the resolved config after defaults, config file, env, and CLI overrides. Secret values are redacted and represented only as `[set]` or `[unset]`.

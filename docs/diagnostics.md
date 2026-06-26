@@ -9,9 +9,9 @@ Diagnostics explain why a sanitized log line matched an event or why it fell bac
 - `POST /api/classify`
 - `POST /api/ingest` returned results
 - recent events returned by `GET /api/events`
-- Classifier page
-- Ingest result table
-- Events page
+- `Schema / Rule Debugger`
+- `Sources / Manual import` result table
+- `Events` page diagnostics drawer
 
 ## Diagnostic fields
 

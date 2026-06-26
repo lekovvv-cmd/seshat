@@ -36,10 +36,10 @@ npm run smoke
 Go CLI checks:
 
 ```bash
-cd seshat-core-go
-go test ./...
-go run ./cmd/seshat --help
-go run ./cmd/seshat test ../fixtures/payment.basic.yaml ../fixtures/auth.basic.yaml ../fixtures/api-gateway.basic.yaml
-go run ./cmd/seshat schema coverage ../examples/events.yaml
-go run ./cmd/seshat unknowns ../examples/logs.txt --schema ../examples/events.yaml
+npm run build:cli
+npm run test:go
+./bin/seshat --help
+./bin/seshat test ./fixtures/payment.basic.yaml ./fixtures/auth.basic.yaml ./fixtures/api-gateway.basic.yaml
+./bin/seshat schema coverage ./examples/events.yaml
+./bin/seshat unknowns ./examples/logs.txt --schema ./examples/events.yaml
 ```

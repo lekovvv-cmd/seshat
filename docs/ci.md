@@ -11,15 +11,16 @@ The build job runs:
 ```bash
 npm ci
 npm run build
+npm run build:cli
 npm run test
 npm run test:go
 docker compose config
-cd seshat-core-go && go run ./cmd/seshat --help
-cd seshat-core-go && go run ./cmd/seshat config doctor ../configs/seshat.dev.yaml
-cd seshat-core-go && go run ./cmd/seshat config print --config ../configs/seshat.dev.yaml
-cd seshat-core-go && go run ./cmd/seshat test ../fixtures/payment.basic.yaml ../fixtures/auth.basic.yaml ../fixtures/api-gateway.basic.yaml
-cd seshat-core-go && go run ./cmd/seshat schema coverage ../examples/events.yaml
-cd seshat-core-go && go run ./cmd/seshat unknowns ../examples/logs.txt --schema ../examples/events.yaml
+./bin/seshat --help
+./bin/seshat config doctor ./configs/seshat.dev.yaml
+./bin/seshat config print --config ./configs/seshat.dev.yaml
+./bin/seshat test ./fixtures/payment.basic.yaml ./fixtures/auth.basic.yaml ./fixtures/api-gateway.basic.yaml
+./bin/seshat schema coverage ./examples/events.yaml
+./bin/seshat unknowns ./examples/logs.txt --schema ./examples/events.yaml
 cd seshat-lab-fastapi && python -m compileall app
 ```
 
@@ -36,22 +37,22 @@ docker compose down -v
 
 `npm run smoke` verifies the frontend, Go health endpoint, Go metrics endpoint, Prometheus readiness, Grafana health, demo ingest, required Go metrics, and forbidden Prometheus label names.
 
-Stage 4 smoke also verifies that `/api/runtime/config` exposes safe security posture fields without secret values, and that the Go metrics endpoint exposes bounded security metric families.
+Smoke also verifies that `/api/runtime/config` exposes safe security posture fields without secret values, and that the Go metrics endpoint exposes bounded security metric families.
 
 Security-specific local checks to run before a release:
 
 ```bash
-cd seshat-core-go
-go run ./cmd/seshat config doctor ../configs/seshat.dev.yaml
-SESHAT_INGEST_TOKEN=ci-local-token go run ./cmd/seshat config doctor ../configs/seshat.production.example.yaml
+npm run build:cli
+./bin/seshat config doctor ./configs/seshat.dev.yaml
+SESHAT_INGEST_TOKEN=ci-local-token ./bin/seshat config doctor ./configs/seshat.production.example.yaml
 ```
 
 On Windows PowerShell, set the token first:
 
 ```powershell
 $env:SESHAT_INGEST_TOKEN = "ci-local-token"
-cd seshat-core-go
-go run ./cmd/seshat config doctor ../configs/seshat.production.example.yaml
+npm run build:cli
+.\bin\seshat.exe config doctor .\configs\seshat.production.example.yaml
 ```
 
 CI must never print token values. The production example uses only the env var name.

@@ -19,7 +19,7 @@ Prometheus scrapes that endpoint by default.
 
 ## Source Metrics
 
-Stage 2 adds source self-observability:
+Source self-observability:
 
 - `seshat_sources_total{source_type,status}`
 - `seshat_source_lines_read_total{source_type,service}`
@@ -40,7 +40,7 @@ Forbidden source labels include source id, source name, file path, raw error, ra
 
 ## Config Metrics
 
-Stage 3 adds runtime config self-observability:
+Runtime config self-observability:
 
 - `seshat_config_loaded{source}`
 - `seshat_config_warnings_total{reason}`
@@ -55,7 +55,7 @@ The config file path is not exposed as a metric label.
 
 ## Security Metrics
 
-Stage 4 adds bounded baseline security metrics:
+Baseline security metrics:
 
 - `seshat_security_mode{mode}`
 - `seshat_security_auth_failures_total{reason}`

@@ -14,11 +14,11 @@ http://localhost:5173
 
 Use `Sources` -> `Manual import` to paste log lines or upload a local log file. Empty lines are skipped. Batch size is capped by the backend.
 
-Manual import remains useful for demos, schema debugging, and small local batches. It is not a managed source and does not have lifecycle state. In Stage 4 it is a protected write action when token enforcement is enabled, and it is disabled in `read_only` mode.
+Manual import remains useful for demos, schema debugging, and small local batches. It is not a managed source and does not have lifecycle state. It is a protected write action when token enforcement is enabled, and it is disabled in `read_only` mode.
 
 ## Real Sources
 
-Stage 2 adds an in-memory source registry exposed at:
+Seshat exposes an in-memory source registry at:
 
 ```txt
 GET /api/sources
@@ -34,9 +34,9 @@ Planned-only source types:
 - `http_ingest`
 - `stdin`
 
-These planned source types are visible as roadmap items in the UI, but they are not active adapters in Stage 2.
+These planned source types are visible as roadmap items in the UI, but they are not active adapters yet.
 
-Stage 3 adds `seshat.yaml` runtime configuration. File-tail sources can now be declared in config and created at startup.
+File-tail sources can be declared in `seshat.yaml` and created at startup.
 
 ## File Tail Source
 
@@ -104,10 +104,10 @@ curl -X POST http://localhost:8080/api/ingest \
 ## Go CLI File Ingest
 
 ```bash
-cd seshat-core-go
-go run ./cmd/seshat file ../examples/logs.txt
-go run ./cmd/seshat file ../examples/logs.txt --service billing
-go run ./cmd/seshat file ../examples/packs/payment/logs.txt --schema ../examples/packs/payment/events.yaml
+npm run build:cli
+./bin/seshat file ./examples/logs.txt
+./bin/seshat file ./examples/logs.txt --service billing
+./bin/seshat file ./examples/packs/payment/logs.txt --schema ./examples/packs/payment/events.yaml
 ```
 
 ## Go CLI Stdin Ingest
@@ -115,41 +115,41 @@ go run ./cmd/seshat file ../examples/packs/payment/logs.txt --schema ../examples
 PowerShell:
 
 ```powershell
-cd seshat-core-go
-Get-Content ..\examples\logs.txt | go run ./cmd/seshat stdin --service billing
+npm run build:cli
+Get-Content .\examples\logs.txt | .\bin\seshat.exe stdin --service billing --schema .\examples\events.yaml
 ```
 
 Bash:
 
 ```bash
-cd seshat-core-go
-cat ../examples/logs.txt | go run ./cmd/seshat stdin --service billing
+npm run build:cli
+cat ./examples/logs.txt | ./bin/seshat stdin --service billing --schema ./examples/events.yaml
 ```
 
 ## Example Packs
 
 ```bash
-cd seshat-core-go
-go run ./cmd/seshat schema validate ../examples/packs/payment/events.yaml
-go run ./cmd/seshat schema lint ../examples/packs/payment/events.yaml
-go run ./cmd/seshat schema coverage ../examples/packs/payment/events.yaml
-go run ./cmd/seshat file ../examples/packs/payment/logs.txt --service billing --schema ../examples/packs/payment/events.yaml
+npm run build:cli
+./bin/seshat schema validate ./examples/packs/payment/events.yaml
+./bin/seshat schema lint ./examples/packs/payment/events.yaml
+./bin/seshat schema coverage ./examples/packs/payment/events.yaml
+./bin/seshat file ./examples/packs/payment/logs.txt --service billing --schema ./examples/packs/payment/events.yaml
 
-go run ./cmd/seshat schema validate ../examples/packs/auth/events.yaml
-go run ./cmd/seshat schema lint ../examples/packs/auth/events.yaml
-go run ./cmd/seshat schema coverage ../examples/packs/auth/events.yaml
-go run ./cmd/seshat file ../examples/packs/auth/logs.txt --schema ../examples/packs/auth/events.yaml
+./bin/seshat schema validate ./examples/packs/auth/events.yaml
+./bin/seshat schema lint ./examples/packs/auth/events.yaml
+./bin/seshat schema coverage ./examples/packs/auth/events.yaml
+./bin/seshat file ./examples/packs/auth/logs.txt --schema ./examples/packs/auth/events.yaml
 ```
 
 ## UNKNOWN Analysis
 
 ```bash
-cd seshat-core-go
-go run ./cmd/seshat unknowns ../examples/logs.txt --schema ../examples/events.yaml
+npm run build:cli
+./bin/seshat unknowns ./examples/logs.txt --schema ./examples/events.yaml
 ```
 
 UNKNOWN is a valid deterministic output when no schema rule matches with enough certainty.
 
 ## Security
 
-Stage 4 protects mutating ingestion endpoints with optional env-backed token enforcement and blocks them in `read_only` mode. Stage 4 also enforces request body, batch, and line limits. Paths may appear in API/UI config summaries for operator clarity, but paths are never used as Prometheus labels.
+The security baseline protects mutating ingestion endpoints with optional env-backed token enforcement and blocks them in `read_only` mode. The runtime also enforces request body, batch, and line limits. Paths may appear in API/UI config summaries for operator clarity, but paths are never used as Prometheus labels.

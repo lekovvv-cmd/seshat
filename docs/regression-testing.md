@@ -11,15 +11,15 @@ fixtures/
 Run all main fixtures:
 
 ```bash
-cd seshat-core-go
-go run ./cmd/seshat test ../fixtures/payment.basic.yaml ../fixtures/auth.basic.yaml ../fixtures/api-gateway.basic.yaml
+npm run build:cli
+./bin/seshat test ./fixtures/payment.basic.yaml ./fixtures/auth.basic.yaml ./fixtures/api-gateway.basic.yaml
 ```
 
 Run one fixture:
 
 ```bash
-cd seshat-core-go
-go run ./cmd/seshat test ../fixtures/payment.basic.yaml
+npm run build:cli
+./bin/seshat test ./fixtures/payment.basic.yaml
 ```
 
 The release checklist requires fixture runs to pass before shipping.

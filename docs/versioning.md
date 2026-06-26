@@ -8,6 +8,8 @@ Seshat uses simple project-level semantic versions while the architecture is sti
 - React frontend package: `0.9.0`;
 - Go backend health endpoint: `0.9.0`;
 - FastAPI Lab package and health endpoint: `0.9.0`.
+- Project marker: `VERSION`.
+- User-facing CLI version currently prints development metadata through `seshat version`.
 
 ## Compatibility Rules
 
@@ -16,6 +18,10 @@ Patch releases should not change API response shapes, metric names, label names,
 Minor releases may add deterministic API fields, metrics, docs, dashboards, examples, and CLI commands. They must keep redaction and bounded Prometheus labels intact.
 
 Breaking changes before `1.0.0` require an explicit migration note and updated release checklist.
+
+## Release Hygiene
+
+`CHANGELOG.md` records public-facing changes. Stage 15 will add release binaries, checksums, SBOM policy, Docker image tag policy, and install scripts.
 
 ## Node Removal
 

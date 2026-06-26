@@ -1,177 +1,224 @@
 # Seshat
 
-Seshat is a deterministic semantic log processor that turns chaotic raw logs into strict semantic events and Prometheus-compatible metrics.
+[![CI](https://github.com/lekovvv-cmd/seshat/actions/workflows/ci.yml/badge.svg)](https://github.com/lekovvv-cmd/seshat/actions/workflows/ci.yml)
+![Go](https://img.shields.io/badge/Go-1.22+-00ADD8)
+![React](https://img.shields.io/badge/React-Vite-61DAFB)
+![Prometheus](https://img.shields.io/badge/Prometheus-compatible-E6522C)
+![License](https://img.shields.io/badge/license-pending-lightgrey)
+
+Deterministic semantic metrics from logs.
+
+Seshat turns messy application logs into strict semantic events and safe Prometheus-compatible metrics.
 
 ```txt
 raw logs
   -> redaction
-  -> schema-based deterministic classifier
+  -> deterministic classifier
   -> semantic events
   -> Prometheus metrics
   -> Prometheus / Grafana
 ```
 
-Seshat is not a chatbot, not an LLM wrapper, not a generic AI log analyzer, and not a replacement for Prometheus or Loki.
+Seshat is early-stage. It is local/dev and demo-friendly, has a practical security baseline, and is not a production-hardened Kubernetes or enterprise auth platform yet.
 
-## Current Status
+## What It Does
 
-Seshat v0.9 uses the Go runtime as the only default backend. The legacy Node backend was removed after the pre-removal Node-vs-Go parity gate passed.
+Seshat reads log lines, redacts sensitive values, classifies each line against a YAML semantic schema, stores sanitized recent semantic events in memory, and exposes Prometheus metrics.
 
-Stage 4 adds practical Security Baseline controls on top of runtime configuration: security modes, optional env-backed admin token, CORS enforcement, request limits, safe errors, and safe security status.
+Current implemented ingestion paths:
 
-Default services:
+- real `file_tail` managed source;
+- HTTP batch ingest;
+- React Console manual paste and file upload;
+- CLI file ingest;
+- CLI stdin ingest.
 
-- Go backend: `http://localhost:8080`
-- React frontend: `http://localhost:5173`
-- Prometheus: `http://localhost:9090`
-- Grafana: `http://localhost:3000`
-- Optional FastAPI Lab: `http://localhost:8090`
+## What It Is Not
 
-## Stack
+Seshat is not:
 
-- Backend runtime: Go, deterministic in-memory runtime.
-- Frontend: React, TypeScript, Vite, Tailwind CSS v4, Fetch API, local component state.
-- Observability: Prometheus and Grafana.
-- Optional lab: FastAPI, offline mock provider only.
-- Package manager: npm for project scripts and frontend dependencies.
+- a chatbot for logs;
+- an LLM wrapper;
+- a generic AI log analyzer;
+- a replacement for Prometheus;
+- a replacement for Loki;
+- a raw log search engine;
+- production enterprise auth/RBAC.
 
-## Quick Start
+The core runtime does not call LLMs, OpenAI, external AI APIs, embedding models, databases, or remote services for classification.
 
-Install dependencies:
+## Why Not Loki?
+
+Use Loki to store and search raw logs.
+
+Use Seshat to turn logs into deterministic semantic event metrics.
+
+They solve different problems:
+
+```txt
+Loki   -> raw log storage and search
+Seshat -> semantic event classification and Prometheus metrics
+```
+
+Seshat does not store or search raw logs. It redacts first, classifies deterministically, and exports bounded metrics.
+
+## Architecture
+
+```txt
+sources
+  -> ingestion pipeline
+  -> redaction
+  -> deterministic classifier
+  -> in-memory semantic event store
+  -> stats and /metrics
+  -> Prometheus
+  -> Grafana
+  -> React Console
+```
+
+See [docs/architecture.md](docs/architecture.md).
+
+## Quickstart
+
+### Docker Demo
 
 ```bash
 npm install
-```
-
-Run the Go backend and frontend locally:
-
-```bash
-npm run dev
-```
-
-Run the Docker stack:
-
-```bash
-npm run docker:up
+docker compose up --build -d
+npm run smoke
 ```
 
 Open:
 
-- frontend: `http://localhost:5173`
-- backend health: `http://localhost:8080/health`
-- metrics: `http://localhost:8080/metrics`
+- Console: `http://localhost:5173`
+- Backend health: `http://localhost:8080/health`
+- Metrics: `http://localhost:8080/metrics`
+- Security status: `http://localhost:8080/api/security/status`
 - Prometheus: `http://localhost:9090`
 - Grafana: `http://localhost:3000`
 
-Stop Docker:
+Stop:
 
 ```bash
-npm run docker:down
+docker compose down
 ```
 
-## Checks
+### Local CLI Build
+
+Build a local `seshat` binary from the repository:
 
 ```bash
-npm run build
-npm run test
-npm run test:go
-npm run test:all
-docker compose config
+npm install
+npm run build:cli
+./bin/seshat --help
+./bin/seshat config doctor ./configs/seshat.dev.yaml
+./bin/seshat config print --config ./configs/seshat.dev.yaml
+./bin/seshat serve --config ./configs/seshat.dev.yaml
 ```
 
-Docker smoke:
+Windows PowerShell:
+
+```powershell
+npm install
+npm run build:cli
+.\bin\seshat.exe --help
+.\bin\seshat.exe config doctor .\configs\seshat.dev.yaml
+.\bin\seshat.exe config print --config .\configs\seshat.dev.yaml
+.\bin\seshat.exe serve --config .\configs\seshat.dev.yaml
+```
+
+The Go module currently lives under `seshat-core-go`, so the root-relative `go build ./seshat-core-go/...` path is not the normal build path. Use `npm run build:cli`, `make build-cli`, or build from inside `seshat-core-go`.
+
+Developer fallback:
+
+```bash
+cd seshat-core-go
+go build -o ../bin/seshat ./cmd/seshat
+```
+
+## CLI
+
+After `npm run build:cli`:
+
+```bash
+./bin/seshat --help
+./bin/seshat version
+./bin/seshat schema validate ./examples/events.yaml
+./bin/seshat schema lint ./examples/events.yaml
+./bin/seshat schema coverage ./examples/events.yaml
+./bin/seshat file ./examples/logs.txt --schema ./examples/events.yaml
+./bin/seshat unknowns ./examples/logs.txt --schema ./examples/events.yaml
+./bin/seshat test ./fixtures/payment.basic.yaml ./fixtures/auth.basic.yaml ./fixtures/api-gateway.basic.yaml
+```
+
+Stdin:
+
+```bash
+cat ./examples/logs.txt | ./bin/seshat stdin --service billing --schema ./examples/events.yaml
+```
+
+Windows PowerShell:
+
+```powershell
+Get-Content .\examples\logs.txt | .\bin\seshat.exe stdin --service billing --schema .\examples\events.yaml
+```
+
+## Docker Compose Demo
+
+The default stack runs:
+
+- Go backend on `8080`;
+- React Console on `5173`;
+- Prometheus on `9090`;
+- Grafana on `3000`.
 
 ```bash
 docker compose up --build -d
 npm run smoke
 ```
 
-## Go CLI
+Grafana default local credentials:
 
-Use the Go CLI directly from `seshat-core-go`:
-
-```bash
-cd seshat-core-go
-go run ./cmd/seshat --help
-go run ./cmd/seshat config doctor ../configs/seshat.dev.yaml
-go run ./cmd/seshat config print --config ../configs/seshat.dev.yaml
-go run ./cmd/seshat serve --config ../configs/seshat.dev.yaml
-go run ./cmd/seshat file ../examples/logs.txt
-go run ./cmd/seshat file ../examples/logs.txt --service billing
-go run ./cmd/seshat schema validate ../examples/events.yaml
-go run ./cmd/seshat schema lint ../examples/events.yaml
-go run ./cmd/seshat schema coverage ../examples/events.yaml
-go run ./cmd/seshat test ../fixtures/payment.basic.yaml ../fixtures/auth.basic.yaml ../fixtures/api-gateway.basic.yaml
-go run ./cmd/seshat unknowns ../examples/logs.txt --schema ../examples/events.yaml
-```
-
-PowerShell stdin example:
-
-```powershell
-Get-Content ..\examples\logs.txt | go run ./cmd/seshat stdin --service billing
-```
-
-Bash stdin example:
-
-```bash
-cat ../examples/logs.txt | go run ./cmd/seshat stdin --service billing
-```
+- user: `admin`
+- password: `admin`
 
 ## HTTP API
 
-The Go backend exposes:
+Current API surface, subject to change before v1.0:
 
 - `GET /health`
 - `GET /metrics`
 - `GET /api/runtime/config`
-- `GET /api/config` as a compatibility alias
 - `GET /api/security/status`
+- `GET /api/sources`
+- `GET /api/events`
+- `GET /api/stats`
 - `GET /api/schema`
-- `PUT /api/schema`
 - `GET /api/schema/raw`
 - `GET /api/schema/quality`
 - `POST /api/classify`
 - `POST /api/ingest`
-- `GET /api/events`
-- `GET /api/stats`
-- `GET /api/sources`
-- `GET /api/sources/{id}`
-- `POST /api/sources`
-- `POST /api/sources/{id}/start`
-- `POST /api/sources/{id}/stop`
-- `DELETE /api/sources/{id}`
 - `POST /api/demo/load`
 - `POST /api/demo/reset`
+- `PUT /api/schema`
+- source mutation endpoints under `/api/sources`
 
-Example classify request:
+Mutating endpoints are protected by the security baseline when token enforcement is enabled, and are blocked in `read_only` mode.
+
+Examples:
 
 ```bash
+curl http://localhost:8080/health
+curl http://localhost:8080/api/security/status
+
 curl -X POST http://localhost:8080/api/classify \
   -H "Content-Type: application/json" \
-  -d "{\"logLine\":\"payment failed for order_id=123456 user_id=42\",\"service\":\"billing\"}"
+  -d '{"service":"billing","logLine":"ERROR payment failed: provider timeout for order_id=928312"}'
+
+curl http://localhost:8080/metrics
 ```
 
-## Ingestion
-
-Supported ingestion paths:
-
-- Real `file_tail` source through the source registry.
-- UI batch paste.
-- UI file upload.
-- HTTP batch ingest.
-- Go CLI file ingest.
-- Go CLI stdin ingest.
-
-The runtime redacts sensitive values before classification and storage.
-
-Source management is protected by Stage 4 read-only/token policy. The source registry remains in-memory, and `file_tail` sources can be declared in `seshat.yaml` and created at startup. API-created sources remain available for local/dev workflows.
-
-Source docs:
-
-- `docs/ingestion.md`
-- `docs/sources.md`
-
-## Runtime Configuration
+## Configuration: `seshat.yaml`
 
 Runtime/system config uses `seshat.yaml`.
 
@@ -185,99 +232,78 @@ seshat.yaml  -> how the Seshat runtime operates
 Config precedence:
 
 ```txt
-defaults -> seshat.yaml -> environment variables -> CLI flags
-```
-
-Useful commands:
-
-```bash
-cd seshat-core-go
-go run ./cmd/seshat config doctor ../configs/seshat.dev.yaml
-go run ./cmd/seshat config print --config ../configs/seshat.dev.yaml
-go run ./cmd/seshat serve --config ../configs/seshat.dev.yaml
+defaults -> config file -> environment -> CLI flags
 ```
 
 Example configs:
 
-- `configs/seshat.dev.yaml`
-- `configs/seshat.docker.yaml`
-- `configs/seshat.production.example.yaml`
+- [configs/seshat.dev.yaml](configs/seshat.dev.yaml)
+- [configs/seshat.docker.yaml](configs/seshat.docker.yaml)
+- [configs/seshat.production.example.yaml](configs/seshat.production.example.yaml)
 
-Do not put secrets directly in `seshat.yaml`; use env references such as `SESHAT_INGEST_TOKEN`.
+Never put secret values directly in YAML. Use env references such as `SESHAT_INGEST_TOKEN`.
 
-See `docs/configuration.md` and `docs/security-policies.md`.
+See [docs/configuration.md](docs/configuration.md).
+
+## Semantic Schema: `events.yaml`
+
+Schemas define deterministic semantic event types, severities, components, patterns, keywords, examples, and negative examples.
+
+Default schema:
+
+- [examples/events.yaml](examples/events.yaml)
+
+Example packs:
+
+- [examples/packs/payment](examples/packs/payment)
+- [examples/packs/auth](examples/packs/auth)
+- [examples/packs/api-gateway](examples/packs/api-gateway)
+
+`UNKNOWN` is mandatory. If Seshat is uncertain, it returns `UNKNOWN` instead of guessing.
+
+See [docs/schema.md](docs/schema.md), [docs/schema-quality.md](docs/schema-quality.md), and [docs/diagnostics.md](docs/diagnostics.md).
 
 ## Security Baseline
 
-Seshat supports three baseline modes:
+Seshat supports:
 
 - `local_dev`: local demos and development; writes are open unless token enforcement is enabled.
 - `read_only`: safe viewing; runtime-mutating endpoints return `403`.
 - `admin`: explicit administrative mode; use with token enforcement.
 
-Protected write endpoints accept:
+Token-protected requests accept:
 
 ```txt
 Authorization: Bearer <token>
 X-Seshat-Token: <token>
 ```
 
-Token values are env-only and are never returned by API, UI, doctor/print, logs, or metrics.
+Token values are env-only and are never returned by API, UI, `seshat config print`, logs, or metrics.
 
-Docs:
+This is baseline security, not enterprise identity management. Do not expose admin mode publicly without token protection and network controls.
 
-- `docs/security-baseline.md`
-- `docs/security-policies.md`
-- `SECURITY.md`
+See [SECURITY.md](SECURITY.md), [docs/security-baseline.md](docs/security-baseline.md), and [docs/security-policies.md](docs/security-policies.md).
 
-## Schema Quality
+## Prometheus and Grafana
 
-Schema quality tooling includes:
+Prometheus scrapes:
 
-- YAML validation.
-- schema linting.
-- schema coverage.
-- regression fixtures.
-- why-matched diagnostics.
-- why-UNKNOWN diagnostics.
-- UNKNOWN pattern analysis.
+```txt
+http://backend:8080/metrics
+```
 
-Docs:
+Key metric families include:
 
-- `docs/schema.md`
-- `docs/schema-quality.md`
-- `docs/regression-testing.md`
-- `docs/unknown-analysis.md`
-- `docs/diagnostics.md`
-
-## Metrics
-
-Prometheus scrapes Go on port `8080`.
-
-Key metric families:
-
-- `seshat_go_runtime_info`
-- `seshat_go_uptime_seconds`
 - `seshat_log_events_total`
 - `seshat_unknown_events_total`
 - `seshat_redacted_fields_total`
 - `seshat_classifier_confidence_bucket`
 - `seshat_sources_total`
-- `seshat_source_lines_read_total`
-- `seshat_source_lines_processed_total`
-- `seshat_source_lines_dropped_total`
-- `seshat_source_errors_total`
-- `seshat_source_last_seen_timestamp_seconds`
-- `seshat_source_running`
 - `seshat_config_loaded`
-- `seshat_config_warnings_total`
-- `seshat_config_last_reload_timestamp_seconds`
 - `seshat_security_mode`
-- `seshat_security_auth_failures_total`
-- `seshat_security_write_rejections_total`
 - `seshat_request_rejections_total`
 
-Allowed Prometheus labels:
+Allowed labels are bounded values such as:
 
 - `event_type`
 - `severity`
@@ -287,70 +313,102 @@ Allowed Prometheus labels:
 - `source_type`
 - `status`
 - `reason`
-- `source`
 - `mode`
 
-High-cardinality labels such as IDs, emails, IP addresses, tokens, raw messages, and dynamic paths are forbidden.
+Forbidden labels include:
 
-## Grafana
+- `user_id`
+- `order_id`
+- `request_id`
+- `email`
+- `ip`
+- `token`
+- raw log text
+- file paths
+- source IDs or names
 
-The default Docker stack provisions the Seshat Overview dashboard automatically.
+Do not use high-cardinality labels in Prometheus metrics.
 
-Default credentials:
+See [docs/self-observability.md](docs/self-observability.md), [docs/grafana.md](docs/grafana.md), and [docs/alerts.md](docs/alerts.md).
 
-- user: `admin`
-- password: `admin`
+## Source Ingestion
 
-See `docs/grafana.md` and `docs/alerts.md`.
+Implemented:
 
-## FastAPI Lab
+- `file_tail` source registry adapter;
+- manual UI import;
+- UI file upload;
+- HTTP batch ingest;
+- CLI file and stdin ingest.
 
-FastAPI Lab is optional, offline, and mock-only. It does not call external AI APIs and does not require API keys.
+Planned but not implemented as managed adapters:
 
-Run it with the experimental compose overlay:
+- Docker logs;
+- streaming HTTP source;
+- daemon stdin source.
+
+See [docs/ingestion.md](docs/ingestion.md) and [docs/sources.md](docs/sources.md).
+
+## Development
+
+Common commands:
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.experimental.yml up --build -d
+npm install
+npm run build
+npm run build:cli
+npm run test
+npm run test:go
+npm run test:all
+docker compose config
+docker compose up --build -d
+npm run smoke
 ```
 
-See `docs/fastapi-lab-plan.md`.
+Make targets are available for Unix-like environments:
 
-## CI and Release
-
-Release hardening docs:
-
-- `docs/ci.md`
-- `docs/release-checklist.md`
-- `docs/security-notes.md`
-- `docs/security-policies.md`
-- `docs/versioning.md`
-- `docs/releases/v0.8.md`
-- `docs/releases/v0.9.md`
-
-The active CI flow validates npm install, frontend build, Go tests, Go CLI checks, Docker Compose config, FastAPI compile, and Docker smoke checks.
-
-## Historical Migration Context
-
-The Node-vs-Go parity harness was used as the v0.6/v0.7 safety gate before the v0.9 Node removal. The active runtime is now Go-only, but migration and parity records remain for audit context:
-
-- `docs/go-runtime-plan.md`
-- `docs/contracts.md`
-- `docs/parity-testing.md`
-- `docs/migration-plan.md`
-- `docs/self-observability.md`
-
-## Repository Layout
-
-```txt
-docs/
-examples/
-fixtures/
-frontend/
-grafana/
-prometheus/
-seshat-core-go/
-seshat-lab-fastapi/
-tools/
-docker-compose.yml
-docker-compose.experimental.yml
+```bash
+make build
+make test
+make smoke
+make docker-up
+make docker-down
+make config-doctor
 ```
+
+Windows users can use the npm scripts instead of Make.
+
+## Documentation
+
+- [DEMO.md](DEMO.md)
+- [docs/architecture.md](docs/architecture.md)
+- [docs/configuration.md](docs/configuration.md)
+- [docs/contracts.md](docs/contracts.md)
+- [docs/ingestion.md](docs/ingestion.md)
+- [docs/sources.md](docs/sources.md)
+- [docs/schema.md](docs/schema.md)
+- [docs/schema-quality.md](docs/schema-quality.md)
+- [docs/diagnostics.md](docs/diagnostics.md)
+- [docs/unknown-analysis.md](docs/unknown-analysis.md)
+- [docs/security-baseline.md](docs/security-baseline.md)
+- [docs/self-observability.md](docs/self-observability.md)
+- [docs/ci.md](docs/ci.md)
+- [docs/release-checklist.md](docs/release-checklist.md)
+
+The original product concept note is stored in [CSH_Seshat_Concept_Note.md](CSH_Seshat_Concept_Note.md).
+
+## Roadmap
+
+The next planned stage is Stage 6: Typed Fields and Data Extraction.
+
+See [ROADMAP.md](ROADMAP.md).
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
+
+## License
+
+No open-source license has been selected yet. See [LICENSE](LICENSE).
+
+Before public release, the project owner should replace the placeholder license with the selected license text.

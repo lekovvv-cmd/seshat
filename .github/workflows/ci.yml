@@ -39,6 +39,9 @@ jobs:
       - name: Build frontend
         run: npm run build
 
+      - name: Build CLI
+        run: npm run build:cli
+
       - name: Run root tests
         run: npm run test
 
@@ -48,21 +51,20 @@ jobs:
       - name: Validate Docker Compose
         run: docker compose config
 
-      - name: Check Go CLI help
-        run: go run ./cmd/seshat --help
-        working-directory: seshat-core-go
+      - name: Check CLI help
+        run: ./bin/seshat --help
 
-      - name: Check Go fixtures
-        run: go run ./cmd/seshat test ../fixtures/payment.basic.yaml ../fixtures/auth.basic.yaml ../fixtures/api-gateway.basic.yaml
-        working-directory: seshat-core-go
+      - name: Check CLI config doctor
+        run: ./bin/seshat config doctor ./configs/seshat.dev.yaml
 
-      - name: Check Go schema coverage
-        run: go run ./cmd/seshat schema coverage ../examples/events.yaml
-        working-directory: seshat-core-go
+      - name: Check CLI fixtures
+        run: ./bin/seshat test ./fixtures/payment.basic.yaml ./fixtures/auth.basic.yaml ./fixtures/api-gateway.basic.yaml
 
-      - name: Check Go UNKNOWN analysis
-        run: go run ./cmd/seshat unknowns ../examples/logs.txt --schema ../examples/events.yaml
-        working-directory: seshat-core-go
+      - name: Check CLI schema coverage
+        run: ./bin/seshat schema coverage ./examples/events.yaml
+
+      - name: Check CLI UNKNOWN analysis
+        run: ./bin/seshat unknowns ./examples/logs.txt --schema ./examples/events.yaml
 
       - name: Compile FastAPI Lab
         run: python -m compileall app

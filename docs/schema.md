@@ -17,25 +17,25 @@ examples/packs/
 ## Validate
 
 ```bash
-cd seshat-core-go
-go run ./cmd/seshat schema validate ../examples/events.yaml
-go run ./cmd/seshat schema validate ../examples/packs/payment/events.yaml
-go run ./cmd/seshat schema validate ../examples/packs/auth/events.yaml
-go run ./cmd/seshat schema validate ../examples/packs/api-gateway/events.yaml
+npm run build:cli
+./bin/seshat schema validate ./examples/events.yaml
+./bin/seshat schema validate ./examples/packs/payment/events.yaml
+./bin/seshat schema validate ./examples/packs/auth/events.yaml
+./bin/seshat schema validate ./examples/packs/api-gateway/events.yaml
 ```
 
 ## Lint
 
 ```bash
-cd seshat-core-go
-go run ./cmd/seshat schema lint ../examples/events.yaml
+npm run build:cli
+./bin/seshat schema lint ./examples/events.yaml
 ```
 
 ## Coverage
 
 ```bash
-cd seshat-core-go
-go run ./cmd/seshat schema coverage ../examples/events.yaml
+npm run build:cli
+./bin/seshat schema coverage ./examples/events.yaml
 ```
 
 ## Runtime Import and Export

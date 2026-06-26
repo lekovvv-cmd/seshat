@@ -41,6 +41,8 @@ func main() {
 		err = testCommand(os.Args[2:])
 	case "unknowns":
 		err = unknownsCommand(os.Args[2:])
+	case "version":
+		printVersion()
 	default:
 		err = fmt.Errorf("unknown command %q", os.Args[1])
 	}
@@ -52,22 +54,35 @@ func main() {
 }
 
 func printHelp() {
-	fmt.Println(`Seshat Go runtime
+	fmt.Println(`Seshat - deterministic semantic metrics from logs
 
 Usage:
-  seshat serve [--config ./seshat.yaml] [--listen 0.0.0.0:8080] [--schema ../examples/events.yaml]
-  seshat config doctor [--config ./seshat.yaml]
-  seshat config print [--config ./seshat.yaml]
-  seshat file <path> [--service billing] [--schema ../examples/events.yaml]
-  seshat stdin [--service billing] [--schema ../examples/events.yaml]
-  seshat schema validate <path>
-  seshat schema lint <path>
-  seshat schema coverage <path>
-  seshat test <fixture.yaml> [more fixtures...]
-  seshat unknowns <logs.txt> --schema <schema.yaml>`)
+  seshat serve --config ./configs/seshat.dev.yaml
+  seshat config doctor ./configs/seshat.dev.yaml
+  seshat config print --config ./configs/seshat.dev.yaml
+  seshat schema validate ./examples/events.yaml
+  seshat schema lint ./examples/events.yaml
+  seshat schema coverage ./examples/events.yaml
+  seshat file ./examples/logs.txt --schema ./examples/events.yaml
+  seshat stdin --service billing --schema ./examples/events.yaml
+  seshat unknowns ./examples/logs.txt --schema ./examples/events.yaml
+  seshat test ./fixtures/payment.basic.yaml ./fixtures/auth.basic.yaml ./fixtures/api-gateway.basic.yaml
+  seshat version
+
+Run 'seshat <command> --help' for command-specific help.`)
+}
+
+func printVersion() {
+	fmt.Println("seshat version dev")
+	fmt.Println("commit unknown")
+	fmt.Println("built unknown")
 }
 
 func serve(args []string) error {
+	if wantsHelp(args) {
+		printServeHelp()
+		return nil
+	}
 	fs := flag.NewFlagSet("serve", flag.ContinueOnError)
 	addr := fs.String("addr", "", "HTTP address alias for --listen")
 	listen := fs.String("listen", "", "HTTP listen address")
@@ -91,8 +106,9 @@ func serve(args []string) error {
 }
 
 func configCommand(args []string) error {
-	if len(args) == 0 {
-		return fmt.Errorf("config command requires doctor or print")
+	if len(args) == 0 || wantsHelp(args) {
+		printConfigHelp()
+		return nil
 	}
 	switch args[0] {
 	case "doctor":
@@ -156,6 +172,10 @@ func configPrint(args []string) error {
 }
 
 func fileCommand(args []string) error {
+	if wantsHelp(args) {
+		printFileHelp()
+		return nil
+	}
 	fs := flag.NewFlagSet("file", flag.ContinueOnError)
 	service := fs.String("service", "", "service override")
 	schemaPath := fs.String("schema", "", "schema path")
@@ -178,6 +198,10 @@ func fileCommand(args []string) error {
 }
 
 func stdinCommand(args []string) error {
+	if wantsHelp(args) {
+		printStdinHelp()
+		return nil
+	}
 	fs := flag.NewFlagSet("stdin", flag.ContinueOnError)
 	service := fs.String("service", "", "service override")
 	schemaPath := fs.String("schema", "", "schema path")
@@ -197,6 +221,10 @@ func stdinCommand(args []string) error {
 }
 
 func schemaCommand(args []string) error {
+	if len(args) == 0 || wantsHelp(args) {
+		printSchemaHelp()
+		return nil
+	}
 	if len(args) < 2 {
 		return fmt.Errorf("schema command requires validate, lint, or coverage plus a path")
 	}
@@ -271,6 +299,10 @@ func schemaCommand(args []string) error {
 }
 
 func testCommand(args []string) error {
+	if wantsHelp(args) {
+		printTestHelp()
+		return nil
+	}
 	if len(args) == 0 {
 		return fmt.Errorf("test command requires at least one fixture")
 	}
@@ -295,6 +327,10 @@ func testCommand(args []string) error {
 }
 
 func unknownsCommand(args []string) error {
+	if wantsHelp(args) {
+		printUnknownsHelp()
+		return nil
+	}
 	fs := flag.NewFlagSet("unknowns", flag.ContinueOnError)
 	schemaPath := fs.String("schema", "", "schema path")
 	if err := fs.Parse(normalizeFlagArgs(args, map[string]bool{"schema": true})); err != nil {
@@ -323,6 +359,72 @@ func unknownsCommand(args []string) error {
 		fmt.Printf("%d. %q count=%d\n", i+1, pattern.Pattern, pattern.Count)
 	}
 	return nil
+}
+
+func wantsHelp(args []string) bool {
+	for _, arg := range args {
+		if arg == "--help" || arg == "-h" || arg == "help" {
+			return true
+		}
+	}
+	return false
+}
+
+func printServeHelp() {
+	fmt.Println(`Usage:
+  seshat serve [--config ./seshat.yaml] [--listen 0.0.0.0:8080] [--schema ./events.yaml]
+
+Starts the Seshat HTTP runtime. Default port is 8080.`)
+}
+
+func printConfigHelp() {
+	fmt.Println(`Usage:
+  seshat config doctor ./seshat.yaml
+  seshat config print --config ./seshat.yaml
+
+Commands:
+  doctor   Validate runtime config and report operational warnings.
+  print    Print resolved config with secret values redacted.`)
+}
+
+func printSchemaHelp() {
+	fmt.Println(`Usage:
+  seshat schema validate ./events.yaml
+  seshat schema lint ./events.yaml
+  seshat schema coverage ./events.yaml
+
+Commands:
+  validate  Validate schema structure.
+  lint      Report schema quality issues.
+  coverage  Check deterministic example coverage.`)
+}
+
+func printFileHelp() {
+	fmt.Println(`Usage:
+  seshat file ./logs.txt [--service billing] [--schema ./events.yaml]
+
+Classifies a local log file and prints sanitized semantic events as JSON.`)
+}
+
+func printStdinHelp() {
+	fmt.Println(`Usage:
+  seshat stdin [--service billing] [--schema ./events.yaml]
+
+Reads log lines from stdin and prints sanitized semantic events as JSON.`)
+}
+
+func printTestHelp() {
+	fmt.Println(`Usage:
+  seshat test ./fixtures/payment.basic.yaml [more fixtures...]
+
+Runs deterministic regression fixtures.`)
+}
+
+func printUnknownsHelp() {
+	fmt.Println(`Usage:
+  seshat unknowns ./logs.txt --schema ./events.yaml
+
+Groups normalized UNKNOWN patterns without exposing raw sensitive values.`)
 }
 
 func normalizeFlagArgs(args []string, flagsWithValue map[string]bool) []string {

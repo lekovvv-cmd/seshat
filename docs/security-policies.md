@@ -1,6 +1,6 @@
 # Security Policies
 
-Stage 4 enforces practical baseline security controls without adding enterprise auth.
+Seshat enforces practical baseline security controls without adding enterprise auth.
 
 ## Current Baseline
 
@@ -73,7 +73,7 @@ source_id
 source_name
 ```
 
-Stage 4 also validates UI mode, CORS shape, request limits, token env availability, and safe metrics labels.
+The runtime also validates UI mode, CORS shape, request limits, token env availability, and safe metrics labels.
 
 ## Request Limits
 

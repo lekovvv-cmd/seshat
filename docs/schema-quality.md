@@ -5,19 +5,19 @@ Schema Quality combines validation, linting, example coverage, and deterministic
 ## CLI
 
 ```bash
-cd seshat-core-go
-go run ./cmd/seshat schema validate ../examples/events.yaml
-go run ./cmd/seshat schema lint ../examples/events.yaml
-go run ./cmd/seshat schema coverage ../examples/events.yaml
+npm run build:cli
+./bin/seshat schema validate ./examples/events.yaml
+./bin/seshat schema lint ./examples/events.yaml
+./bin/seshat schema coverage ./examples/events.yaml
 ```
 
 Example packs:
 
 ```bash
-cd seshat-core-go
-go run ./cmd/seshat schema validate ../examples/packs/payment/events.yaml
-go run ./cmd/seshat schema lint ../examples/packs/payment/events.yaml
-go run ./cmd/seshat schema coverage ../examples/packs/payment/events.yaml
+npm run build:cli
+./bin/seshat schema validate ./examples/packs/payment/events.yaml
+./bin/seshat schema lint ./examples/packs/payment/events.yaml
+./bin/seshat schema coverage ./examples/packs/payment/events.yaml
 ```
 
 ## API

@@ -54,7 +54,7 @@ Frontend builds must target:
 VITE_API_BASE_URL=http://localhost:8080
 ```
 
-Stage 3 config status endpoint:
+Runtime config status endpoint:
 
 ```txt
 GET /api/runtime/config
@@ -62,7 +62,7 @@ GET /api/runtime/config
 
 `/api/runtime/config` exposes safe runtime config status only. It must not expose secret values. `/api/config` remains available as a compatibility alias.
 
-Stage 4 security status endpoint:
+Security status endpoint:
 
 ```txt
 GET /api/security/status

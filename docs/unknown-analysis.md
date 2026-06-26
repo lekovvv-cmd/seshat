@@ -5,8 +5,8 @@ UNKNOWN is expected when Seshat cannot deterministically classify a log line fro
 Run UNKNOWN analysis:
 
 ```bash
-cd seshat-core-go
-go run ./cmd/seshat unknowns ../examples/logs.txt --schema ../examples/events.yaml
+npm run build:cli
+./bin/seshat unknowns ./examples/logs.txt --schema ./examples/events.yaml
 ```
 
 The command groups normalized, redacted UNKNOWN patterns. It does not expose raw sensitive values.
@@ -20,8 +20,8 @@ Recommended workflow:
 5. Run regression fixtures.
 
 ```bash
-cd seshat-core-go
-go run ./cmd/seshat schema lint ../examples/events.yaml
-go run ./cmd/seshat schema coverage ../examples/events.yaml
-go run ./cmd/seshat test ../fixtures/payment.basic.yaml ../fixtures/auth.basic.yaml ../fixtures/api-gateway.basic.yaml
+npm run build:cli
+./bin/seshat schema lint ./examples/events.yaml
+./bin/seshat schema coverage ./examples/events.yaml
+./bin/seshat test ./fixtures/payment.basic.yaml ./fixtures/auth.basic.yaml ./fixtures/api-gateway.basic.yaml
 ```

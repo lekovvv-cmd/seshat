@@ -23,11 +23,12 @@ http://localhost:8081
 ```bash
 cd seshat-core-go
 go test ./...
-go run ./cmd/seshat --help
-go run ./cmd/seshat serve --addr :8080
-go run ./cmd/seshat test ../fixtures/payment.basic.yaml ../fixtures/auth.basic.yaml ../fixtures/api-gateway.basic.yaml
-go run ./cmd/seshat schema coverage ../examples/events.yaml
-go run ./cmd/seshat unknowns ../examples/logs.txt --schema ../examples/events.yaml
+go build -o ../bin/seshat ./cmd/seshat
+../bin/seshat --help
+../bin/seshat serve --config ../configs/seshat.dev.yaml
+../bin/seshat test ../fixtures/payment.basic.yaml ../fixtures/auth.basic.yaml ../fixtures/api-gateway.basic.yaml
+../bin/seshat schema coverage ../examples/events.yaml
+../bin/seshat unknowns ../examples/logs.txt --schema ../examples/events.yaml
 ```
 
 Root wrapper:

@@ -1,6 +1,6 @@
 # Security Baseline
 
-Stage 4 adds practical baseline controls for local development and early open-source use.
+Seshat includes practical baseline controls for local development and early open-source use.
 
 This is not enterprise auth. Seshat still has no users, sessions, RBAC, OAuth, OIDC, SAML, database, or persistence.
 
@@ -127,7 +127,7 @@ Write actions are disabled in `read_only` mode or when a token is required but m
 
 ## Metrics
 
-Stage 4 adds bounded security metrics:
+Seshat exposes bounded security metrics:
 
 ```txt
 seshat_security_mode{mode}
@@ -140,4 +140,4 @@ Reasons and modes are bounded. Tokens, request IDs, paths, raw logs, and auth he
 
 ## Known Limitations
 
-This is a baseline, not production identity management. Put Seshat behind a trusted network boundary or reverse proxy before public exposure. Stage 5 will focus on public open-source readiness; enterprise auth remains out of scope.
+This is a baseline, not production identity management. Put Seshat behind a trusted network boundary or reverse proxy before public exposure. Enterprise auth remains out of scope.

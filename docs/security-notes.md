@@ -29,7 +29,7 @@ Forbidden labels include IDs, emails, IP addresses, token fields, raw messages, 
 
 `npm run smoke` parses metric label names and fails if forbidden labels are present.
 
-Stage 4 adds bounded security metrics:
+Seshat exposes bounded security metrics:
 
 ```txt
 seshat_security_mode{mode}

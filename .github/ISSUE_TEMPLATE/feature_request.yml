@@ -1,0 +1,48 @@
+name: Feature request
+description: Suggest a Seshat improvement.
+title: "feature: "
+labels:
+  - enhancement
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please keep requests aligned with Seshat's deterministic runtime model. Do not include secrets or raw sensitive logs.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What user or operator problem should this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: What should Seshat do?
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Ingestion
+        - Schema
+        - Diagnostics
+        - UNKNOWN workflow
+        - Metrics
+        - Security baseline
+        - Console UI
+        - CLI
+        - Documentation
+        - Packaging/release
+  - type: textarea
+    id: constraints
+    attributes:
+      label: Constraints
+      description: Note any determinism, redaction, label-cardinality, or security constraints.
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered

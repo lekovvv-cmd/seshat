@@ -7,17 +7,19 @@ Use this checklist before tagging or announcing a Seshat release.
 ```bash
 npm install
 npm run build
+npm run build:cli
 npm run test
 npm run test:go
 npm run test:all
 docker compose config
 cd seshat-core-go && go test ./...
-cd seshat-core-go && go run ./cmd/seshat --help
-cd seshat-core-go && go run ./cmd/seshat config doctor ../configs/seshat.dev.yaml
-cd seshat-core-go && go run ./cmd/seshat config print --config ../configs/seshat.dev.yaml
-cd seshat-core-go && go run ./cmd/seshat test ../fixtures/payment.basic.yaml ../fixtures/auth.basic.yaml ../fixtures/api-gateway.basic.yaml
-cd seshat-core-go && go run ./cmd/seshat schema coverage ../examples/events.yaml
-cd seshat-core-go && go run ./cmd/seshat unknowns ../examples/logs.txt --schema ../examples/events.yaml
+./bin/seshat --help
+./bin/seshat version
+./bin/seshat config doctor ./configs/seshat.dev.yaml
+./bin/seshat config print --config ./configs/seshat.dev.yaml
+./bin/seshat test ./fixtures/payment.basic.yaml ./fixtures/auth.basic.yaml ./fixtures/api-gateway.basic.yaml
+./bin/seshat schema coverage ./examples/events.yaml
+./bin/seshat unknowns ./examples/logs.txt --schema ./examples/events.yaml
 cd seshat-lab-fastapi && python -m compileall app
 ```
 
@@ -40,6 +42,9 @@ Verify:
 
 ## Security Checks
 
+- `LICENSE` has been replaced with the owner-approved license before any public open-source announcement.
+- `CHANGELOG.md` and `VERSION` match the intended release.
+- `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, issue templates, and PR template are present.
 - `security.ui.mode` is intentional for the target release config.
 - `security.ingest_token.enabled=true` fails config validation if the env var is missing.
 - Token-enabled protected endpoints reject missing/invalid tokens.
@@ -53,21 +58,21 @@ Verify:
 - Redaction runs before classification.
 - Prometheus labels stay limited to bounded labels.
 - No LLM, external AI API, API key, database, Loki, OpenTelemetry, Kubernetes, or Helm dependency was introduced.
-- `REPORT*.md` and `SESHAT_V0_*_PROMPT.md` are not staged.
+- `REPORT*.md`, `SESHAT_*_PROMPT.md`, `bin/`, `frontend/dist/`, `.cache/`, screenshots, and artifacts are not staged.
 
 Production-like doctor check:
 
 ```bash
-cd seshat-core-go
-SESHAT_INGEST_TOKEN=release-local-token go run ./cmd/seshat config doctor ../configs/seshat.production.example.yaml
+npm run build:cli
+SESHAT_INGEST_TOKEN=release-local-token ./bin/seshat config doctor ./configs/seshat.production.example.yaml
 ```
 
 PowerShell:
 
 ```powershell
 $env:SESHAT_INGEST_TOKEN = "release-local-token"
-cd seshat-core-go
-go run ./cmd/seshat config doctor ../configs/seshat.production.example.yaml
+npm run build:cli
+.\bin\seshat.exe config doctor .\configs\seshat.production.example.yaml
 ```
 
 ## Git Checks
@@ -75,7 +80,7 @@ go run ./cmd/seshat config doctor ../configs/seshat.production.example.yaml
 ```bash
 git status --short
 git ls-files backend
-git ls-files | grep -E '(^|/)REPORT.*\.md$|SESHAT_V0_.*PROMPT.*\.md$'
+git ls-files | grep -E '(^|/)REPORT.*\.md$|SESHAT_.*PROMPT.*\.md$|(^|/)bin/|frontend/dist|(^|/)\.cache/'
 ```
 
 After v0.9, `git ls-files backend` must return no files.

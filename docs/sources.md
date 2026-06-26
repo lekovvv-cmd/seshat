@@ -1,6 +1,6 @@
 # Sources
 
-Stage 2 introduces the first real ingestion layer for Seshat: an in-memory source registry, source lifecycle API, and `file_tail` adapter.
+Seshat includes an in-memory source registry, source lifecycle API, and `file_tail` adapter.
 
 Sources feed log lines into the existing deterministic pipeline:
 
@@ -58,7 +58,7 @@ POST   /api/sources/{id}/stop
 DELETE /api/sources/{id}
 ```
 
-These endpoints are runtime-mutating except GET. Stage 4 blocks mutations in `read_only` mode and requires an admin token when `security.ingest_token.enabled=true`.
+These endpoints are runtime-mutating except GET. The security baseline blocks mutations in `read_only` mode and requires an admin token when `security.ingest_token.enabled=true`.
 
 Create `file_tail` source:
 
@@ -76,7 +76,7 @@ curl http://localhost:8080/api/sources
 
 ## Source Origin
 
-Stage 3 adds source origin:
+Source origin:
 
 - `origin: config` means the source came from `seshat.yaml`.
 - `origin: api` means the source was created through the runtime API/UI.
@@ -130,7 +130,7 @@ Failure behavior:
 - Empty line: dropped and counted.
 - Overlong line: dropped and counted without crashing the backend.
 
-Rotation support is best-effort in Stage 2. If the current file size is smaller than the remembered offset, Seshat treats it as truncation/rotation and resumes from byte `0`.
+Rotation support is best-effort. If the current file size is smaller than the remembered offset, Seshat treats it as truncation/rotation and resumes from byte `0`.
 
 ## Service Detection
 
@@ -144,7 +144,7 @@ Prometheus source metrics use a bounded service label. If no explicit service is
 
 ## Planned Sources
 
-These are intentionally not implemented in Stage 2:
+These are intentionally not implemented yet:
 
 - `docker_logs`
 - `http_ingest`
