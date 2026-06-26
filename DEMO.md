@@ -1,6 +1,6 @@
 # Seshat Demo
 
-This demo shows the v0.9 Go-only runtime, Stage 3 runtime configuration through `seshat.yaml`, real file-tail ingestion, deterministic classification, diagnostics, schema quality tooling, Prometheus metrics, Grafana, and Docker smoke checks.
+This demo shows the v0.9 Go-only runtime, Stage 3 runtime configuration through `seshat.yaml`, Stage 4 Security Baseline controls, real file-tail ingestion, deterministic classification, diagnostics, schema quality tooling, Prometheus metrics, Grafana, and Docker smoke checks.
 
 ## Start
 
@@ -14,6 +14,7 @@ Open:
 - frontend: `http://localhost:5173`
 - backend health: `http://localhost:8080/health`
 - metrics: `http://localhost:8080/metrics`
+- security status: `http://localhost:8080/api/security/status`
 - Prometheus readiness: `http://localhost:9090/-/ready`
 - Grafana health: `http://localhost:3000/api/health`
 
@@ -94,9 +95,51 @@ Safe config status is exposed at:
 
 ```bash
 curl http://localhost:8080/api/runtime/config
+curl http://localhost:8080/api/security/status
 ```
 
 Open `Integrations` -> `Runtime Config` in the frontend to inspect config state without exposing secrets.
+
+## Security Baseline
+
+The default Docker/dev config uses `local_dev` mode with token enforcement disabled, so demo writes work without extra setup.
+
+Production-like admin mode uses an env-backed token reference. Do not put token values in YAML.
+
+PowerShell:
+
+```powershell
+$env:SESHAT_INGEST_TOKEN = "stage4-local-token"
+cd seshat-core-go
+go run ./cmd/seshat serve --config ../configs/seshat.production.example.yaml
+```
+
+Bash:
+
+```bash
+export SESHAT_INGEST_TOKEN=stage4-local-token
+cd seshat-core-go
+go run ./cmd/seshat serve --config ../configs/seshat.production.example.yaml
+```
+
+With token enforcement enabled, protected writes without a token are rejected:
+
+```bash
+curl -i -X POST http://localhost:8080/api/ingest \
+  -H "Content-Type: application/json" \
+  -d "{\"service\":\"billing\",\"lines\":[\"payment authorized order_id=123456\"]}"
+```
+
+The same request succeeds with either supported token header:
+
+```bash
+curl -X POST http://localhost:8080/api/ingest \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer stage4-local-token" \
+  -d "{\"service\":\"billing\",\"lines\":[\"payment authorized order_id=123456\"]}"
+```
+
+`read_only` mode keeps safe GET endpoints available and rejects runtime-mutating endpoints with `403`.
 
 ## API Classification
 
@@ -191,6 +234,10 @@ seshat_classifier_confidence_bucket
 seshat_sources_total
 seshat_source_lines_processed_total
 seshat_source_errors_total
+seshat_security_mode
+seshat_security_auth_failures_total
+seshat_security_write_rejections_total
+seshat_request_rejections_total
 ```
 
 ## Grafana

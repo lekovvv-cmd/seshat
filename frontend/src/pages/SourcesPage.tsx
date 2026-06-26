@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
-import { createSource, deleteSource, getSources, getStats, ingestLogs, startSource, stopSource } from "../api/client";
+import { createSource, deleteSource, getConfigStatus, getSources, getStats, ingestLogs, startSource, stopSource } from "../api/client";
 import { Button } from "../components/Button";
 import { EventTable } from "../components/EventTable";
 import { MetricsPanel } from "../components/MetricsPanel";
 import { StatCard } from "../components/StatCard";
 import { UnknownRatioBar } from "../components/UnknownRatioBar";
-import { IngestResponse, Source, SourceStatus, SourceSummary, Stats } from "../types";
+import { IngestResponse, RuntimeConfigStatus, Source, SourceStatus, SourceSummary, Stats } from "../types";
+import { writeBlockedReason } from "../security";
 import { formatRatio, unknownRatioTone } from "../utils/status";
 import { Alert } from "../components/ui/Alert";
 import { Badge } from "../components/ui/Badge";
@@ -95,6 +96,8 @@ export function SourcesPage() {
   const [stats, setStats] = useState<Stats>(emptyStats);
   const [sources, setSources] = useState<Source[]>([]);
   const [summary, setSummary] = useState<SourceSummary>(emptySummary);
+  const [configStatus, setConfigStatus] = useState<RuntimeConfigStatus | null>(null);
+  const [tokenSignal, setTokenSignal] = useState(0);
   const [lines, setLines] = useState(sampleLogs);
   const [service, setService] = useState("");
   const [advancedOpen, setAdvancedOpen] = useState(false);
@@ -114,14 +117,16 @@ export function SourcesPage() {
   });
 
   const inputLineCount = useMemo(() => nonEmptyLines(lines).length, [lines]);
+  const writeBlockReason = useMemo(() => writeBlockedReason(configStatus), [configStatus, tokenSignal]);
 
   async function refresh() {
     setError(null);
     try {
-      const [nextStats, nextSources] = await Promise.all([getStats(), getSources()]);
+      const [nextStats, nextSources, nextConfig] = await Promise.all([getStats(), getSources(), getConfigStatus()]);
       setStats(nextStats);
       setSources(nextSources.sources);
       setSummary(nextSources.summary);
+      setConfigStatus(nextConfig);
     } catch (nextError) {
       setError(nextError instanceof Error ? nextError.message : "Could not load source registry");
     }
@@ -149,6 +154,10 @@ export function SourcesPage() {
   }
 
   async function submitManualImport() {
+    if (writeBlockReason) {
+      setError(writeBlockReason);
+      return;
+    }
     setLoading(true);
     setError(null);
     setNotice(null);
@@ -164,6 +173,10 @@ export function SourcesPage() {
   }
 
   async function submitSource() {
+    if (writeBlockReason) {
+      setError(writeBlockReason);
+      return;
+    }
     setLoading(true);
     setError(null);
     setNotice(null);
@@ -190,6 +203,10 @@ export function SourcesPage() {
   }
 
   async function runSourceAction(action: "start" | "stop" | "delete", source: Source) {
+    if (writeBlockReason) {
+      setError(writeBlockReason);
+      return;
+    }
     setLoading(true);
     setError(null);
     setNotice(null);
@@ -214,6 +231,12 @@ export function SourcesPage() {
 
   useEffect(() => {
     void refresh();
+  }, []);
+
+  useEffect(() => {
+    const onTokenChange = () => setTokenSignal((value) => value + 1);
+    window.addEventListener("seshat-admin-token-changed", onTokenChange);
+    return () => window.removeEventListener("seshat-admin-token-changed", onTokenChange);
   }, []);
 
   return (
@@ -247,9 +270,15 @@ export function SourcesPage() {
         </Alert>
       ) : null}
 
-      <Alert title="Local/dev source management" tone="warning">
-        Source management can read local files from the backend runtime environment. Do not expose this admin API publicly before Stage 4 Security Baseline.
-      </Alert>
+      {writeBlockReason ? (
+        <Alert title={configStatus?.security.read_only ? "Read-only runtime" : "Admin token required"} tone="warning">
+          {writeBlockReason}
+        </Alert>
+      ) : (
+        <Alert title="Protected source management" tone="info">
+          Source management can read local files from the backend runtime environment. Stage 4 protects these write actions with read-only mode and optional admin token enforcement.
+        </Alert>
+      )}
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Active sources" value={String(summary.running)} tone={summary.running > 0 ? "success" : "neutral"} />
@@ -307,12 +336,12 @@ export function SourcesPage() {
                         <td className={tableCellClassName}>
                           <div className="flex flex-wrap gap-1.5">
                             {sourceCanStart(source) ? (
-                              <Button size="sm" onClick={() => void runSourceAction("start", source)} disabled={loading}>
+                              <Button size="sm" onClick={() => void runSourceAction("start", source)} disabled={loading || Boolean(writeBlockReason)}>
                                 Start
                               </Button>
                             ) : null}
                             {sourceCanStop(source) ? (
-                              <Button size="sm" onClick={() => void runSourceAction("stop", source)} disabled={loading}>
+                              <Button size="sm" onClick={() => void runSourceAction("stop", source)} disabled={loading || Boolean(writeBlockReason)}>
                                 Stop
                               </Button>
                             ) : null}
@@ -320,7 +349,7 @@ export function SourcesPage() {
                               size="sm"
                               variant="ghost"
                               onClick={() => void runSourceAction("delete", source)}
-                              disabled={loading || !sourceCanDelete(source)}
+                              disabled={loading || Boolean(writeBlockReason) || !sourceCanDelete(source)}
                               title={source.origin === "config" ? "Edit seshat.yaml and restart to remove this source." : undefined}
                             >
                               Delete
@@ -382,7 +411,7 @@ export function SourcesPage() {
               />
               Start immediately
             </label>
-            <Button variant="primary" onClick={submitSource} disabled={loading || !sourceForm.path.trim()}>
+            <Button variant="primary" onClick={submitSource} disabled={loading || Boolean(writeBlockReason) || !sourceForm.path.trim()}>
               Create file tail source
             </Button>
           </div>
@@ -445,7 +474,7 @@ export function SourcesPage() {
           </label>
 
           <div className="mt-4 flex flex-wrap items-center gap-2">
-            <Button variant="primary" onClick={submitManualImport} disabled={loading || inputLineCount === 0}>
+            <Button variant="primary" onClick={submitManualImport} disabled={loading || Boolean(writeBlockReason) || inputLineCount === 0}>
               {loading ? "Importing..." : "Ingest selected lines"}
             </Button>
             <Button variant="ghost" onClick={() => setAdvancedOpen((value) => !value)}>

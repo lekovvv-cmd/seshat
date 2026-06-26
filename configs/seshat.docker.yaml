@@ -49,6 +49,7 @@ metrics:
     - source_type
     - status
     - reason
+    - mode
   forbidden_labels:
     - email
     - token
@@ -67,6 +68,7 @@ storage:
     semantic_events: 500
 
 security:
+  # Demo-safe default. Set enabled=true and export SESHAT_INGEST_TOKEN for protected write APIs.
   ingest_token:
     enabled: false
     env: "SESHAT_INGEST_TOKEN"

@@ -89,6 +89,12 @@ type UIConfig struct {
 	Mode string `json:"mode" yaml:"mode"`
 }
 
+const (
+	UIModeLocalDev = "local_dev"
+	UIModeReadOnly = "read_only"
+	UIModeAdmin    = "admin"
+)
+
 type LimitsConfig struct {
 	MaxLineBytes            int `json:"max_line_bytes" yaml:"max_line_bytes"`
 	MaxBatchLines           int `json:"max_batch_lines" yaml:"max_batch_lines"`

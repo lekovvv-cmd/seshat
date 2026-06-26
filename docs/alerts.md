@@ -96,6 +96,10 @@ severity
 component
 service
 field_type
+source_type
+status
+reason
+mode
 ```
 
 High-cardinality labels can make Prometheus expensive, unstable, and hard to query. Sensitive labels can leak private data through metrics storage, dashboards, alerts, and exports.

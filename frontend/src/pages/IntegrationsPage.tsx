@@ -40,7 +40,11 @@ const expectedFamilies = [
   "seshat_source_last_seen_timestamp_seconds",
   "seshat_source_running",
   "seshat_config_loaded",
-  "seshat_config_last_reload_timestamp_seconds"
+  "seshat_config_last_reload_timestamp_seconds",
+  "seshat_security_mode",
+  "seshat_security_auth_failures_total",
+  "seshat_security_write_rejections_total",
+  "seshat_request_rejections_total"
 ];
 
 const forbiddenLabels = ["user_id", "order_id", "request_id", "email", "ip", "token", "raw_log", "path"];
@@ -204,14 +208,18 @@ export function IntegrationsPage() {
                 <RuntimeRow label="Redaction" value={configStatus.redaction.enabled ? `${configStatus.redaction.fields_count} fields` : "disabled"} tone={configStatus.redaction.enabled ? "success" : "danger"} />
                 <RuntimeRow label="Metrics" value={configStatus.metrics.enabled ? configStatus.metrics.path : "disabled"} tone={configStatus.metrics.enabled ? "success" : "danger"} />
                 <RuntimeRow label="UI mode" value={configStatus.security.ui_mode} tone={configStatus.security.ui_mode === "local_dev" ? "warning" : "info"} />
+                <RuntimeRow label="Write API" value={configStatus.security.write_api_protected ? "protected" : "local/dev open"} tone={configStatus.security.write_api_protected ? "success" : "warning"} />
+                <RuntimeRow label="Read-only" value={configStatus.security.read_only ? "enabled" : "disabled"} tone={configStatus.security.read_only ? "info" : "neutral"} />
                 <RuntimeRow
                   label="Ingest token"
                   value={configStatus.security.ingest_token_enabled ? `${configStatus.security.ingest_token_env} ${configStatus.security.ingest_token_value_set ? "[set]" : "[unset]"}` : "disabled"}
                   tone={configStatus.security.ingest_token_enabled && configStatus.security.ingest_token_value_set ? "success" : "warning"}
                 />
+                <RuntimeRow label="CORS" value={configStatus.security.cors_enabled ? `${configStatus.security.cors_allowed_origins_count} origins` : "disabled"} tone={configStatus.security.cors_enabled ? "info" : "neutral"} />
                 <RuntimeRow label="Config sources" value={`${configStatus.sources.enabled} enabled / ${configStatus.sources.disabled} disabled`} tone={configStatus.sources.enabled > 0 ? "success" : "neutral"} />
                 <RuntimeRow label="Max line bytes" value={String(configStatus.limits.max_line_bytes)} tone="neutral" />
                 <RuntimeRow label="Max batch lines" value={String(configStatus.limits.max_batch_lines)} tone="neutral" />
+                <RuntimeRow label="Max request bytes" value={String(configStatus.limits.max_request_bytes)} tone="neutral" />
               </div>
             ) : (
               <Alert title="Config status loading" tone="info">Refresh integrations to load runtime config status.</Alert>

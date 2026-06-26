@@ -3,7 +3,6 @@ package sources
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"os"
 	"strings"
@@ -175,7 +174,7 @@ func classifyFileError(err error) error {
 	if errors.Is(err, os.ErrPermission) {
 		return sourceFailure{reason: "permission_denied", message: "file_tail path is not readable"}
 	}
-	return sourceFailure{reason: "read_error", message: fmt.Sprintf("file_tail read failed: %s", err.Error())}
+	return sourceFailure{reason: "read_error", message: "file_tail read failed"}
 }
 
 func failureReason(err error) string {

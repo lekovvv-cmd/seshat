@@ -10,7 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/lekovvv-cmd/seshat/seshat-core-go/internal/api"
+	runtimeapi "github.com/lekovvv-cmd/seshat/seshat-core-go/internal/api"
 	runtimeconfig "github.com/lekovvv-cmd/seshat/seshat-core-go/internal/config"
 	"github.com/lekovvv-cmd/seshat/seshat-core-go/internal/ingestion"
 	"github.com/lekovvv-cmd/seshat/seshat-core-go/internal/parity"
@@ -87,7 +87,7 @@ func serve(args []string) error {
 	if err != nil {
 		return err
 	}
-	return api.ServeResolved(resolved)
+	return runtimeapi.ServeResolved(resolved)
 }
 
 func configCommand(args []string) error {

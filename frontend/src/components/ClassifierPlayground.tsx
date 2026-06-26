@@ -21,9 +21,10 @@ type ClassifierPlaygroundProps = {
   initialLogLine?: string;
   initialService?: string;
   focusKey?: number;
+  writeBlockedReason?: string | null;
 };
 
-export function ClassifierPlayground({ initialLogLine, initialService, focusKey }: ClassifierPlaygroundProps) {
+export function ClassifierPlayground({ initialLogLine, initialService, focusKey, writeBlockedReason }: ClassifierPlaygroundProps) {
   const [logLine, setLogLine] = useState(initialLogLine ?? examples[0]);
   const [service, setService] = useState(initialService ?? "");
   const [advancedOpen, setAdvancedOpen] = useState(Boolean(initialService));
@@ -34,6 +35,10 @@ export function ClassifierPlayground({ initialLogLine, initialService, focusKey 
   const diagnostic = response?.diagnostic ?? result?.diagnostic;
 
   async function runClassifier() {
+    if (writeBlockedReason) {
+      setError(writeBlockedReason);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -117,7 +122,7 @@ export function ClassifierPlayground({ initialLogLine, initialService, focusKey 
           </details>
 
           <div className="flex flex-wrap gap-2">
-            <Button variant="primary" onClick={runClassifier} disabled={loading || !logLine.trim()}>
+            <Button variant="primary" onClick={runClassifier} disabled={loading || Boolean(writeBlockedReason) || !logLine.trim()}>
               {loading ? "Evaluating..." : "Evaluate rule path"}
             </Button>
             <Button onClick={() => setResponse(null)} disabled={!response}>
@@ -128,6 +133,7 @@ export function ClassifierPlayground({ initialLogLine, initialService, focusKey 
             Logs are redacted before classification. UNKNOWN is returned when no deterministic rule matches.
           </div>
           {error ? <div className="rounded-lg border border-[#F1B7B7] bg-[#FDECEC] px-3 py-2 text-sm text-[#C53030]">{error}</div> : null}
+          {writeBlockedReason ? <div className="rounded-lg border border-[#F5D89B] bg-[#FFF7E6] px-3 py-2 text-sm text-[#B7791F]">{writeBlockedReason}</div> : null}
         </div>
       </Card>
 

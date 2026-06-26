@@ -48,6 +48,7 @@ metrics:
     - source_type
     - status
     - reason
+    - mode
   forbidden_labels:
     - email
     - token
@@ -70,7 +71,7 @@ security:
     enabled: true
     env: "SESHAT_INGEST_TOKEN"
   ui:
-    mode: "local_dev"
+    mode: "admin"
 
 limits:
   max_line_bytes: 16384

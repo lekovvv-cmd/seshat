@@ -42,6 +42,10 @@ Key Go-backed metrics:
 - `seshat_sources_total`
 - `seshat_config_loaded`
 - `seshat_config_last_reload_timestamp_seconds`
+- `seshat_security_mode`
+- `seshat_security_auth_failures_total`
+- `seshat_security_write_rejections_total`
+- `seshat_request_rejections_total`
 
 ## Verification
 

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { getConfigStatus, getEvents, getHealth, getMetrics, getSchemaQuality, getSources, getStats, loadDemo, resetDemo } from "../api/client";
 import { Button } from "../components/Button";
 import { EventTable } from "../components/EventTable";
@@ -7,6 +7,7 @@ import { StatCard } from "../components/StatCard";
 import { UnknownRatioBar } from "../components/UnknownRatioBar";
 import { ClassificationResult, HealthResponse, RuntimeConfigStatus, SchemaQualityReport, SourceSummary, Stats } from "../types";
 import { formatRatio, unknownRatioTone } from "../utils/status";
+import { writeBlockedReason } from "../security";
 import { Alert } from "../components/ui/Alert";
 import { Card, CardHeader } from "../components/ui/Card";
 import { SectionHeader } from "../components/ui/SectionHeader";
@@ -52,6 +53,9 @@ export function OverviewPage() {
   const [metricsReady, setMetricsReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [tokenSignal, setTokenSignal] = useState(0);
+
+  const writeBlockReason = useMemo(() => writeBlockedReason(configStatus), [configStatus, tokenSignal]);
 
   async function refresh() {
     setLoading(true);
@@ -81,6 +85,10 @@ export function OverviewPage() {
   }
 
   async function handleLoadDemo() {
+    if (writeBlockReason) {
+      setError(writeBlockReason);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -93,6 +101,10 @@ export function OverviewPage() {
   }
 
   async function handleResetDemo() {
+    if (writeBlockReason) {
+      setError(writeBlockReason);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -108,6 +120,12 @@ export function OverviewPage() {
     void refresh();
   }, []);
 
+  useEffect(() => {
+    const onTokenChange = () => setTokenSignal((value) => value + 1);
+    window.addEventListener("seshat-admin-token-changed", onTokenChange);
+    return () => window.removeEventListener("seshat-admin-token-changed", onTokenChange);
+  }, []);
+
   return (
     <div className="grid gap-5">
       <SectionHeader
@@ -118,10 +136,10 @@ export function OverviewPage() {
           <Button onClick={refresh} disabled={loading}>
             {loading ? "Refreshing..." : "Refresh"}
           </Button>
-          <Button variant="ghost" onClick={handleLoadDemo} disabled={loading}>
+          <Button variant="ghost" onClick={handleLoadDemo} disabled={loading || Boolean(writeBlockReason)}>
             Load local demo data
           </Button>
-          <Button variant="ghost" onClick={handleResetDemo} disabled={loading}>
+          <Button variant="ghost" onClick={handleResetDemo} disabled={loading || Boolean(writeBlockReason)}>
             Reset demo data
           </Button>
           </>
@@ -152,6 +170,12 @@ export function OverviewPage() {
       {error ? (
         <Alert title="Overview refresh failed" tone="danger">
           {error}
+        </Alert>
+      ) : null}
+
+      {writeBlockReason ? (
+        <Alert title={configStatus?.security.read_only ? "Read-only runtime" : "Admin token required"} tone="warning">
+          {writeBlockReason}
         </Alert>
       ) : null}
 

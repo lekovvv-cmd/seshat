@@ -1,17 +1,18 @@
 # Security Policies
 
-Stage 3 prepares security policy configuration but does not implement full auth/RBAC yet.
+Stage 4 enforces practical baseline security controls without adding enterprise auth.
 
 ## Current Baseline
 
-Seshat still runs as a deterministic local/dev runtime:
+Seshat still runs as a deterministic local/dev-first runtime:
 
-- no auth/RBAC/OIDC/SAML yet;
+- no users, accounts, sessions, RBAC, OAuth, OIDC, or SAML;
 - no database or persistence;
 - no external AI/LLM calls;
 - no raw sensitive log storage;
 - redaction happens before classification and storage;
 - Prometheus labels remain low-cardinality.
+- mutating runtime APIs can be protected by an env-backed admin token.
 
 ## Secrets Policy
 
@@ -28,7 +29,28 @@ security:
 
 `config print` and `/api/runtime/config` never expose the env var value. They only expose whether the referenced value is set.
 
-## Stage 3 Validation
+## Modes
+
+`security.ui.mode` supports:
+
+- `local_dev`: writes allowed unless token enforcement is enabled.
+- `read_only`: runtime mutations are rejected.
+- `admin`: explicit admin mode; use with token enforcement.
+
+## Token Enforcement
+
+When enabled, protected endpoints require either:
+
+```txt
+Authorization: Bearer <token>
+X-Seshat-Token: <token>
+```
+
+If `security.ingest_token.enabled=true` and the referenced env var is missing, startup fails safely.
+
+Protected endpoints include ingest, classify, demo load/reset, source mutations, and schema apply.
+
+## Validation
 
 Config validation rejects obvious literal secret patterns such as:
 
@@ -51,15 +73,12 @@ source_id
 source_name
 ```
 
-## Stage 4 Scope
+Stage 4 also validates UI mode, CORS shape, request limits, token env availability, and safe metrics labels.
 
-Stage 4 Security Baseline should add:
+## Request Limits
 
-- admin API protection;
-- ingest token enforcement;
-- stricter CORS defaults;
-- safer source path policy;
-- audit-friendly error responses;
-- deployment guidance for public exposure.
+Configured limits apply to API request bodies, manual ingest batches, classify input, schema apply, source creation payloads, and file-tail lines.
 
-Until Stage 4, do not expose the Seshat admin API publicly.
+## Public Exposure
+
+This is baseline security, not enterprise identity management. Do not expose the admin API publicly without a trusted network boundary or reverse proxy.

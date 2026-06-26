@@ -1,6 +1,6 @@
 # Runtime Configuration
 
-Stage 3 adds `seshat.yaml` as the runtime/system configuration file.
+Stage 3 added `seshat.yaml` as the runtime/system configuration file. Stage 4 enforces the baseline security and limit fields from that config.
 
 `events.yaml` and `seshat.yaml` are separate:
 
@@ -76,7 +76,7 @@ cd seshat-core-go
 go run ./cmd/seshat config doctor ../configs/seshat.dev.yaml
 ```
 
-Doctor reports validation errors plus operational warnings such as local-dev UI mode, disabled ingest token, missing file-tail paths, wildcard CORS, and very low poll intervals.
+Doctor reports validation errors plus operational warnings such as local-dev UI mode on non-loopback, disabled ingest token, admin without token, missing file-tail paths, wildcard CORS, high request limits, and very low poll intervals.
 
 ## Print
 
@@ -109,6 +109,8 @@ This endpoint returns safe status only:
 - metrics path and allowed labels;
 - UI mode;
 - ingest token env reference and value-set boolean;
+- read-only/admin/write-protection status;
+- CORS enabled state and allowed origin count;
 - limits;
 - config source counts;
 - warnings;
@@ -120,7 +122,7 @@ It does not expose secret values.
 
 ## Supported Fields
 
-Stage 3 supports a focused `seshat.io/v1alpha1` subset:
+Seshat supports a focused `seshat.io/v1alpha1` subset:
 
 - `server.listen`
 - `server.ui_enabled`
@@ -138,7 +140,58 @@ Stage 3 supports a focused `seshat.io/v1alpha1` subset:
 - `integrations.grafana`
 - `integrations.lab`
 
-Only `file_tail` is a real managed source in Stage 3. Docker logs, HTTP streaming ingest, and daemon stdin remain planned.
+Only `file_tail` is a real managed source. Docker logs, HTTP streaming ingest, and daemon stdin remain planned.
+
+## Security
+
+Modes:
+
+```yaml
+security:
+  ingest_token:
+    enabled: true
+    env: "SESHAT_INGEST_TOKEN"
+  ui:
+    mode: "admin"
+```
+
+Supported modes:
+
+- `local_dev`
+- `read_only`
+- `admin`
+
+If token enforcement is enabled, the referenced env var must be set before startup. Protected requests use:
+
+```txt
+Authorization: Bearer <token>
+X-Seshat-Token: <token>
+```
+
+`read_only` rejects runtime mutations even when a token is present.
+
+## CORS
+
+```yaml
+server:
+  cors:
+    enabled: true
+    allowed_origins:
+      - "http://localhost:5173"
+```
+
+If CORS is disabled, no permissive CORS headers are emitted. If enabled, only listed origins are allowed.
+
+## Limits
+
+```yaml
+limits:
+  max_line_bytes: 16384
+  max_batch_lines: 1000
+  max_request_bytes: 1048576
+```
+
+These are enforced for JSON body endpoints, manual ingest, classify input, schema apply, source creation payloads, demo load, and file-tail line processing.
 
 ## Source Config
 
@@ -174,7 +227,7 @@ Config-managed sources cannot be deleted through the runtime API. Edit `seshat.y
 
 ## Reload Policy
 
-Stage 3 does not implement hot reload for runtime config.
+Runtime config hot reload is not implemented.
 
 Current status:
 
@@ -211,4 +264,4 @@ security:
   ingest_token: "actual-secret"
 ```
 
-Stage 3 validates obvious secret literals. Stage 4 will add actual security enforcement.
+The runtime validates obvious secret literals and enforces the token policy when enabled.

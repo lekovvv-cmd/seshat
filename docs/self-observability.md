@@ -53,6 +53,22 @@ Allowed config metric labels are bounded:
 
 The config file path is not exposed as a metric label.
 
+## Security Metrics
+
+Stage 4 adds bounded baseline security metrics:
+
+- `seshat_security_mode{mode}`
+- `seshat_security_auth_failures_total{reason}`
+- `seshat_security_write_rejections_total{reason}`
+- `seshat_request_rejections_total{reason}`
+
+Allowed security metric labels are bounded:
+
+- `mode`: `local_dev`, `read_only`, or `admin`;
+- `reason`: bounded rejection/auth reason.
+
+Tokens, auth headers, request IDs, raw logs, file paths, and config paths are not exposed as labels.
+
 ## Safety
 
 Metrics must not expose raw logs, IDs, emails, IPs, tokens, or unbounded labels.
@@ -66,4 +82,5 @@ curl http://localhost:8080/metrics
 curl "http://localhost:9090/api/v1/query?query=seshat_go_runtime_info"
 curl "http://localhost:9090/api/v1/query?query=seshat_sources_total"
 curl "http://localhost:9090/api/v1/query?query=seshat_config_loaded"
+curl "http://localhost:9090/api/v1/query?query=seshat_security_mode"
 ```

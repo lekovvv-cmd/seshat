@@ -1,4 +1,4 @@
-package api
+package runtimeapi
 
 import (
 	"bytes"
@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -245,13 +246,193 @@ func TestDisabledConfigSourceStaysConfigured(t *testing.T) {
 	}
 }
 
+func TestTokenProtectedEndpointRequiresAndAcceptsTokens(t *testing.T) {
+	t.Setenv("SESHAT_INGEST_TOKEN", "stage-four-token")
+	handler := secureHandlerForTest(t, func(cfg *runtimeconfig.RuntimeConfig) {
+		cfg.Security.IngestToken.Enabled = true
+	})
+	payload := map[string]any{"service": "billing", "lines": []string{"[billing] ERROR payment failed: provider timeout"}}
+
+	postJSONForTest(t, handler, "/api/ingest", payload, http.StatusUnauthorized)
+	postJSONWithHeadersForTest(t, handler, "/api/ingest", payload, map[string]string{"Authorization": "Bearer wrong-token"}, http.StatusForbidden)
+	ok := postJSONWithHeadersForTest(t, handler, "/api/ingest", payload, map[string]string{"Authorization": "Bearer stage-four-token"}, http.StatusOK)
+	if ok["processed"].(float64) != 1 {
+		t.Fatalf("expected authorized ingest to process one line: %+v", ok)
+	}
+	ok = postJSONWithHeadersForTest(t, handler, "/api/ingest", payload, map[string]string{"X-Seshat-Token": "stage-four-token"}, http.StatusOK)
+	if ok["processed"].(float64) != 1 {
+		t.Fatalf("expected X-Seshat-Token ingest to process one line: %+v", ok)
+	}
+}
+
+func TestReadOnlyBlocksMutatingEndpoints(t *testing.T) {
+	handler := secureHandlerForTest(t, func(cfg *runtimeconfig.RuntimeConfig) {
+		cfg.Security.UI.Mode = runtimeconfig.UIModeReadOnly
+	})
+	postJSONForTest(t, handler, "/api/ingest", map[string]any{"lines": []string{"hello"}}, http.StatusForbidden)
+	postJSONForTest(t, handler, "/api/sources", map[string]any{
+		"name": "blocked",
+		"type": "file_tail",
+		"config": map[string]any{
+			"path":             filepath.Join(t.TempDir(), "app.log"),
+			"poll_interval_ms": 250,
+		},
+	}, http.StatusForbidden)
+	putJSONForTest(t, handler, "/api/schema", map[string]any{"yaml": "version: \"0.1.0\"\nevents: []\n"}, http.StatusForbidden)
+	getJSONForTest(t, handler, "/api/stats", http.StatusOK)
+}
+
+func TestClassifyIsProtectedWhenTokenEnabled(t *testing.T) {
+	t.Setenv("SESHAT_INGEST_TOKEN", "classify-token")
+	handler := secureHandlerForTest(t, func(cfg *runtimeconfig.RuntimeConfig) {
+		cfg.Security.IngestToken.Enabled = true
+	})
+	payload := map[string]any{"service": "billing", "logLine": "[billing] ERROR payment failed: provider timeout"}
+	postJSONForTest(t, handler, "/api/classify", payload, http.StatusUnauthorized)
+	postJSONWithHeadersForTest(t, handler, "/api/classify", payload, map[string]string{"Authorization": "Bearer classify-token"}, http.StatusOK)
+}
+
+func TestCORSBehavior(t *testing.T) {
+	disabled := secureHandlerForTest(t, func(cfg *runtimeconfig.RuntimeConfig) {
+		cfg.Server.CORS.Enabled = false
+	})
+	req := httptest.NewRequest(http.MethodGet, "/health", nil)
+	req.Header.Set("Origin", "http://localhost:5173")
+	rec := httptest.NewRecorder()
+	disabled.ServeHTTP(rec, req)
+	if rec.Header().Get("Access-Control-Allow-Origin") != "" {
+		t.Fatalf("CORS disabled should not emit allow origin header")
+	}
+
+	enabled := secureHandlerForTest(t, func(cfg *runtimeconfig.RuntimeConfig) {
+		cfg.Server.CORS.Enabled = true
+		cfg.Server.CORS.AllowedOrigins = []string{"http://allowed.example"}
+	})
+	preflight := httptest.NewRequest(http.MethodOptions, "/api/ingest", nil)
+	preflight.Header.Set("Origin", "http://allowed.example")
+	preflight.Header.Set("Access-Control-Request-Method", "POST")
+	preflightRecorder := httptest.NewRecorder()
+	enabled.ServeHTTP(preflightRecorder, preflight)
+	if preflightRecorder.Code != http.StatusNoContent || preflightRecorder.Header().Get("Access-Control-Allow-Origin") != "http://allowed.example" {
+		t.Fatalf("allowed preflight failed: code=%d headers=%v", preflightRecorder.Code, preflightRecorder.Header())
+	}
+	disallowed := httptest.NewRequest(http.MethodGet, "/health", nil)
+	disallowed.Header.Set("Origin", "http://blocked.example")
+	disallowedRecorder := httptest.NewRecorder()
+	enabled.ServeHTTP(disallowedRecorder, disallowed)
+	if disallowedRecorder.Code != http.StatusForbidden || disallowedRecorder.Header().Get("Access-Control-Allow-Origin") != "" {
+		t.Fatalf("disallowed origin should be rejected without allow header: code=%d headers=%v", disallowedRecorder.Code, disallowedRecorder.Header())
+	}
+}
+
+func TestRequestAndLineLimits(t *testing.T) {
+	handler := secureHandlerForTest(t, func(cfg *runtimeconfig.RuntimeConfig) {
+		cfg.Limits.MaxRequestBytes = 2048
+		cfg.Limits.MaxLineBytes = 64
+		cfg.Limits.MaxBatchLines = 2
+	})
+	postJSONForTest(t, handler, "/api/ingest", map[string]any{"lines": []string{"one", "two", "three"}}, http.StatusRequestEntityTooLarge)
+	postJSONForTest(t, handler, "/api/classify", map[string]any{"logLine": strings.Repeat("x", 65)}, http.StatusRequestEntityTooLarge)
+	postJSONForTest(t, handler, "/api/ingest", map[string]any{"lines": []string{strings.Repeat("x", 65)}}, http.StatusRequestEntityTooLarge)
+	putJSONForTest(t, handler, "/api/schema", map[string]any{"yaml": strings.Repeat("x", 3000)}, http.StatusRequestEntityTooLarge)
+	postJSONForTest(t, handler, "/api/sources", map[string]any{
+		"name": "oversized",
+		"type": "file_tail",
+		"config": map[string]any{
+			"path":             strings.Repeat("x", 3000),
+			"poll_interval_ms": 250,
+		},
+	}, http.StatusRequestEntityTooLarge)
+}
+
+func TestFileTailUsesConfiguredLineLimit(t *testing.T) {
+	logPath := filepath.Join(t.TempDir(), "app.log")
+	if err := os.WriteFile(logPath, []byte(""), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	handler := secureHandlerForTest(t, func(cfg *runtimeconfig.RuntimeConfig) {
+		cfg.Limits.MaxLineBytes = 32
+	})
+	create := postJSONForTest(t, handler, "/api/sources", map[string]any{
+		"name": "limited-tail",
+		"type": "file_tail",
+		"config": map[string]any{
+			"path":             logPath,
+			"start_at":         "end",
+			"poll_interval_ms": 250,
+		},
+		"start": true,
+	}, http.StatusCreated)
+	id := create["source"].(map[string]any)["id"].(string)
+	waitForAPIStatus(t, handler, id, "running")
+	appendTestLine(t, logPath, strings.Repeat("x", 40)+"\n")
+	waitForAPICounter(t, handler, id, "lines_dropped", 1)
+}
+
+func TestSecurityStatusAndMetricsAreSafe(t *testing.T) {
+	t.Setenv("SESHAT_INGEST_TOKEN", "do-not-leak")
+	handler := secureHandlerForTest(t, func(cfg *runtimeconfig.RuntimeConfig) {
+		cfg.Security.IngestToken.Enabled = true
+	})
+	postJSONForTest(t, handler, "/api/ingest", map[string]any{"lines": []string{"x"}}, http.StatusUnauthorized)
+	status := getJSONForTest(t, handler, "/api/security/status", http.StatusOK)
+	raw, _ := json.Marshal(status)
+	if bytes.Contains(raw, []byte("do-not-leak")) {
+		t.Fatalf("security status leaked token: %s", raw)
+	}
+	request := httptest.NewRequest(http.MethodGet, "/metrics", nil)
+	recorder := httptest.NewRecorder()
+	handler.ServeHTTP(recorder, request)
+	text := recorder.Body.String()
+	required := []string{"seshat_security_mode", "seshat_security_auth_failures_total", "seshat_security_write_rejections_total", "seshat_request_rejections_total"}
+	for _, name := range required {
+		if !strings.Contains(text, name) {
+			t.Fatalf("expected security metric %s in:\n%s", name, text)
+		}
+	}
+	forbidden := []string{"token=", "authorization=", "do-not-leak", "source_id=", "file_path="}
+	for _, value := range forbidden {
+		if strings.Contains(text, value) {
+			t.Fatalf("forbidden value %q in metrics:\n%s", value, text)
+		}
+	}
+}
+
 func postJSONForTest(t *testing.T, handler http.Handler, path string, payload any, expectedStatus int) map[string]any {
+	t.Helper()
+	return postJSONWithHeadersForTest(t, handler, path, payload, nil, expectedStatus)
+}
+
+func postJSONWithHeadersForTest(t *testing.T, handler http.Handler, path string, payload any, headers map[string]string, expectedStatus int) map[string]any {
 	t.Helper()
 	raw, err := json.Marshal(payload)
 	if err != nil {
 		t.Fatal(err)
 	}
 	request := httptest.NewRequest(http.MethodPost, path, bytes.NewReader(raw))
+	request.Header.Set("Content-Type", "application/json")
+	for key, value := range headers {
+		request.Header.Set(key, value)
+	}
+	recorder := httptest.NewRecorder()
+	handler.ServeHTTP(recorder, request)
+	if recorder.Code != expectedStatus {
+		t.Fatalf("expected status %d, got %d body=%s", expectedStatus, recorder.Code, recorder.Body.String())
+	}
+	var response map[string]any
+	if err := json.Unmarshal(recorder.Body.Bytes(), &response); err != nil {
+		t.Fatal(err)
+	}
+	return response
+}
+
+func putJSONForTest(t *testing.T, handler http.Handler, path string, payload any, expectedStatus int) map[string]any {
+	t.Helper()
+	raw, err := json.Marshal(payload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := httptest.NewRequest(http.MethodPut, path, bytes.NewReader(raw))
 	request.Header.Set("Content-Type", "application/json")
 	recorder := httptest.NewRecorder()
 	handler.ServeHTTP(recorder, request)
@@ -263,6 +444,21 @@ func postJSONForTest(t *testing.T, handler http.Handler, path string, payload an
 		t.Fatal(err)
 	}
 	return response
+}
+
+func secureHandlerForTest(t *testing.T, mutate func(*runtimeconfig.RuntimeConfig)) http.Handler {
+	t.Helper()
+	resolved := runtimeconfig.Resolved{
+		Config:   runtimeconfig.DefaultConfig(),
+		Source:   runtimeconfig.ConfigSource{Path: "test", Loaded: true, Explicit: true},
+		LoadedAt: time.Now(),
+	}
+	mutate(&resolved.Config)
+	handler, err := NewHandlerWithConfig(resolved)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return handler
 }
 
 func getJSONForTest(t *testing.T, handler http.Handler, path string, expectedStatus int) map[string]any {

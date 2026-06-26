@@ -36,6 +36,26 @@ docker compose down -v
 
 `npm run smoke` verifies the frontend, Go health endpoint, Go metrics endpoint, Prometheus readiness, Grafana health, demo ingest, required Go metrics, and forbidden Prometheus label names.
 
+Stage 4 smoke also verifies that `/api/runtime/config` exposes safe security posture fields without secret values, and that the Go metrics endpoint exposes bounded security metric families.
+
+Security-specific local checks to run before a release:
+
+```bash
+cd seshat-core-go
+go run ./cmd/seshat config doctor ../configs/seshat.dev.yaml
+SESHAT_INGEST_TOKEN=ci-local-token go run ./cmd/seshat config doctor ../configs/seshat.production.example.yaml
+```
+
+On Windows PowerShell, set the token first:
+
+```powershell
+$env:SESHAT_INGEST_TOKEN = "ci-local-token"
+cd seshat-core-go
+go run ./cmd/seshat config doctor ../configs/seshat.production.example.yaml
+```
+
+CI must never print token values. The production example uses only the env var name.
+
 ## Required Runtime Shape
 
 CI expects:

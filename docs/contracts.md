@@ -32,7 +32,17 @@ Source self-observability metrics may also use bounded labels:
 - `status`;
 - `reason`.
 
-Forbidden labels include IDs, email, IP, token, raw log text, message text, and unbounded paths.
+Config self-observability metrics may use bounded labels:
+
+- `source`;
+- `reason`.
+
+Security self-observability metrics may use bounded labels:
+
+- `mode`;
+- `reason`.
+
+Forbidden labels include IDs, email, IP, token, raw log text, message text, and unbounded paths. `source` is limited to config origin values such as `defaults` or `file`; source IDs, source names, file paths, and config paths remain forbidden.
 
 ## API Contract
 
@@ -51,6 +61,30 @@ GET /api/runtime/config
 ```
 
 `/api/runtime/config` exposes safe runtime config status only. It must not expose secret values. `/api/config` remains available as a compatibility alias.
+
+Stage 4 security status endpoint:
+
+```txt
+GET /api/security/status
+```
+
+It exposes safe mode/token/CORS/limit status only.
+
+Protected mutating endpoints:
+
+```txt
+POST   /api/classify
+POST   /api/ingest
+POST   /api/demo/load
+POST   /api/demo/reset
+POST   /api/sources
+POST   /api/sources/{id}/start
+POST   /api/sources/{id}/stop
+DELETE /api/sources/{id}
+PUT    /api/schema
+```
+
+When token enforcement is enabled, these require `Authorization: Bearer <token>` or `X-Seshat-Token`. In `read_only`, these return `403`.
 
 Source endpoints:
 
@@ -83,6 +117,8 @@ defaults -> seshat.yaml -> environment variables -> CLI flags
 ```
 
 Secrets must be referenced through env vars, not stored directly in YAML.
+
+Security modes are `local_dev`, `read_only`, and `admin`.
 
 ## Historical Contract
 

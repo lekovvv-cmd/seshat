@@ -1,6 +1,6 @@
 # Ingestion
 
-Seshat v0.9 + Stage 3 supports deterministic local ingestion through the Go backend, React UI, HTTP API, Go CLI, and the first real runtime source adapter: `file_tail`.
+Seshat supports deterministic local ingestion through the Go backend, React UI, HTTP API, Go CLI, and the first real runtime source adapter: `file_tail`.
 
 Raw input is redacted before classification or storage.
 
@@ -14,7 +14,7 @@ http://localhost:5173
 
 Use `Sources` -> `Manual import` to paste log lines or upload a local log file. Empty lines are skipped. Batch size is capped by the backend.
 
-Manual import remains useful for demos, schema debugging, and small local batches. It is not a managed source and does not have lifecycle state.
+Manual import remains useful for demos, schema debugging, and small local batches. It is not a managed source and does not have lifecycle state. In Stage 4 it is a protected write action when token enforcement is enabled, and it is disabled in `read_only` mode.
 
 ## Real Sources
 
@@ -92,6 +92,15 @@ curl -X POST http://localhost:8080/api/ingest \
   -d "{\"service\":\"billing\",\"lines\":[\"payment authorized order_id=123456\",\"unknown worker completed\"]}"
 ```
 
+With token enforcement enabled:
+
+```bash
+curl -X POST http://localhost:8080/api/ingest \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer $SESHAT_INGEST_TOKEN" \
+  -d "{\"service\":\"billing\",\"lines\":[\"payment authorized order_id=123456\"]}"
+```
+
 ## Go CLI File Ingest
 
 ```bash
@@ -141,6 +150,6 @@ go run ./cmd/seshat unknowns ../examples/logs.txt --schema ../examples/events.ya
 
 UNKNOWN is a valid deterministic output when no schema rule matches with enough certainty.
 
-## Security Caveat
+## Security
 
-Source management is intended for local/dev usage until Stage 4 Security Baseline. Do not expose the admin API publicly. Stage 3 may show a local file path in API/UI config summaries for operator clarity, but paths are never used as Prometheus labels.
+Stage 4 protects mutating ingestion endpoints with optional env-backed token enforcement and blocks them in `read_only` mode. Stage 4 also enforces request body, batch, and line limits. Paths may appear in API/UI config summaries for operator clarity, but paths are never used as Prometheus labels.

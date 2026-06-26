@@ -181,10 +181,16 @@ export type RuntimeConfigStatus = {
     allowed_labels: string[];
   };
   security: {
+    mode: string;
     ui_mode: string;
+    read_only: boolean;
+    admin: boolean;
+    write_api_protected: boolean;
     ingest_token_enabled: boolean;
     ingest_token_env: string;
     ingest_token_value_set: boolean;
+    cors_enabled: boolean;
+    cors_allowed_origins_count: number;
   };
   limits: {
     max_line_bytes: number;

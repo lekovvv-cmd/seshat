@@ -34,13 +34,8 @@ func ProcessLine(line string, service string, eventSchema schema.EventSchema, ev
 }
 
 func IngestLines(lines []string, service string, eventSchema schema.EventSchema, eventStore *store.EventStore) Result {
-	extraSkipped := 0
-	if len(lines) > 1000 {
-		extraSkipped = len(lines) - 1000
-		lines = lines[:1000]
-	}
 	results := []classifier.Result{}
-	skipped := extraSkipped
+	skipped := 0
 	for _, line := range lines {
 		output, ok := ProcessLine(line, service, eventSchema, eventStore)
 		if !ok {

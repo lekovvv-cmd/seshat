@@ -1,8 +1,10 @@
-package api
+package runtimeapi
 
 import (
+	"crypto/subtle"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -31,7 +33,15 @@ type server struct {
 	store          *store.EventStore
 	sourceRegistry *sources.Registry
 	config         runtimeconfig.Resolved
+	security       *securityCounters
 	startedAt      time.Time
+}
+
+type securityCounters struct {
+	mu                sync.Mutex
+	authFailures      map[string]int
+	writeRejections   map[string]int
+	requestRejections map[string]int
 }
 
 func Serve(addr string, schemaPath string) error {
@@ -65,6 +75,10 @@ func NewHandler(schemaPath string) (http.Handler, error) {
 }
 
 func NewHandlerWithConfig(resolved runtimeconfig.Resolved) (http.Handler, error) {
+	runtimeconfig.Normalize(&resolved.Config)
+	if issues := runtimeconfig.Validate(resolved.Config); len(issues) > 0 {
+		return nil, fmt.Errorf("config validation failed: %s", formatValidationIssues(issues))
+	}
 	loaded, err := schema.LoadSchemaFromFile(resolved.Config.Schema.Path)
 	if err != nil {
 		return nil, err
@@ -77,6 +91,7 @@ func NewHandlerWithConfig(resolved runtimeconfig.Resolved) (http.Handler, error)
 		},
 		store:     eventStore,
 		config:    resolved,
+		security:  newSecurityCounters(),
 		startedAt: time.Now(),
 	}
 	s.sourceRegistry = sources.NewRegistryWithOptions(func(line string, service string) (sources.ProcessResult, error) {
@@ -106,6 +121,7 @@ func NewHandlerWithConfig(resolved runtimeconfig.Resolved) (http.Handler, error)
 	}
 	mux.HandleFunc("/api/config", s.configStatus)
 	mux.HandleFunc("/api/runtime/config", s.configStatus)
+	mux.HandleFunc("/api/security/status", s.securityStatus)
 	mux.HandleFunc("/api/schema", s.schemaHandler)
 	mux.HandleFunc("/api/schema/raw", s.schemaRaw)
 	mux.HandleFunc("/api/schema/quality", s.schemaQuality)
@@ -117,7 +133,7 @@ func NewHandlerWithConfig(resolved runtimeconfig.Resolved) (http.Handler, error)
 	mux.HandleFunc("/api/demo/reset", s.demoReset)
 	mux.HandleFunc("/api/sources", s.sources)
 	mux.HandleFunc("/api/sources/", s.sourceByID)
-	return withCORS(mux, resolved.Config.Server.CORS), nil
+	return s.withHTTPPolicy(mux), nil
 }
 
 func (s *server) health(w http.ResponseWriter, r *http.Request) {
@@ -134,7 +150,7 @@ func (s *server) health(w http.ResponseWriter, r *http.Request) {
 func (s *server) metrics(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
 	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write([]byte(metrics.Render(s.store.MetricsSnapshot(), s.sourceRegistry.MetricsSnapshot(), metrics.ConfigSnapshotFromResolved(s.config), s.startedAt)))
+	_, _ = w.Write([]byte(metrics.Render(s.store.MetricsSnapshot(), s.sourceRegistry.MetricsSnapshot(), metrics.ConfigSnapshotFromResolved(s.config), s.securitySnapshot(), s.startedAt)))
 }
 
 func (s *server) configStatus(w http.ResponseWriter, r *http.Request) {
@@ -145,6 +161,28 @@ func (s *server) configStatus(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, runtimeconfig.SafeStatus(s.config))
 }
 
+func (s *server) securityStatus(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		w.WriteHeader(http.StatusMethodNotAllowed)
+		return
+	}
+	status := runtimeconfig.SafeStatus(s.config)
+	writeJSON(w, http.StatusOK, map[string]any{
+		"mode":                       status.Security.Mode,
+		"ui_mode":                    status.Security.UIMode,
+		"read_only":                  status.Security.ReadOnly,
+		"admin":                      status.Security.Admin,
+		"write_api_protected":        status.Security.WriteAPIProtected,
+		"ingest_token_enabled":       status.Security.IngestTokenEnabled,
+		"ingest_token_env":           status.Security.IngestTokenEnv,
+		"ingest_token_value_set":     status.Security.IngestTokenValueSet,
+		"cors_enabled":               status.Security.CORSEnabled,
+		"cors_allowed_origins_count": status.Security.CORSAllowedOrigins,
+		"limits":                     status.Limits,
+		"warnings":                   status.Warnings,
+	})
+}
+
 func (s *server) schemaHandler(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodGet:
@@ -152,11 +190,22 @@ func (s *server) schemaHandler(w http.ResponseWriter, r *http.Request) {
 		defer s.state.mu.RUnlock()
 		writeJSON(w, http.StatusOK, s.state.schema)
 	case http.MethodPut:
+		if !s.authorizeWrite(w, r) {
+			return
+		}
 		var body struct {
 			YAML string `json:"yaml"`
 		}
-		if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.YAML == "" {
-			writeJSON(w, http.StatusBadRequest, errorResponse("Schema validation failed"))
+		if !s.decodeJSON(w, r, &body) {
+			return
+		}
+		if body.YAML == "" {
+			writeSafeError(w, http.StatusBadRequest, "invalid_request", "schema yaml is required")
+			return
+		}
+		if len(body.YAML) > s.config.Config.Limits.MaxRequestBytes {
+			s.recordRequestRejection("request_too_large")
+			writeSafeError(w, http.StatusRequestEntityTooLarge, "request_too_large", "schema payload exceeds configured limit")
 			return
 		}
 		parsed, err := schema.ParseEventSchemaFromYAML(body.YAML)
@@ -202,12 +251,23 @@ func (s *server) classify(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusMethodNotAllowed)
 		return
 	}
+	if !s.authorizeWrite(w, r) {
+		return
+	}
 	var body struct {
 		LogLine string `json:"logLine"`
 		Service string `json:"service"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.LogLine == "" {
-		writeJSON(w, http.StatusBadRequest, errorResponse("Invalid classify request"))
+	if !s.decodeJSON(w, r, &body) {
+		return
+	}
+	if body.LogLine == "" {
+		writeSafeError(w, http.StatusBadRequest, "invalid_request", "logLine is required")
+		return
+	}
+	if len(body.LogLine) > s.config.Config.Limits.MaxLineBytes {
+		s.recordRequestRejection("line_too_long")
+		writeSafeError(w, http.StatusRequestEntityTooLarge, "line_too_long", "log line exceeds configured limit")
 		return
 	}
 	s.state.mu.RLock()
@@ -226,16 +286,28 @@ func (s *server) ingest(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusMethodNotAllowed)
 		return
 	}
+	if !s.authorizeWrite(w, r) {
+		return
+	}
 	var body struct {
 		Service string   `json:"service"`
 		Lines   []string `json:"lines"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || len(body.Lines) == 0 {
-		writeJSON(w, http.StatusBadRequest, errorResponse("Invalid ingest request"))
+	if !s.decodeJSON(w, r, &body) {
+		return
+	}
+	if len(body.Lines) == 0 {
+		writeSafeError(w, http.StatusBadRequest, "invalid_request", "ingest request requires at least one line")
 		return
 	}
 	if len(body.Lines) > s.config.Config.Limits.MaxBatchLines {
-		writeJSON(w, http.StatusBadRequest, errorResponse(fmt.Sprintf("Batch too large: maximum %d lines are allowed", s.config.Config.Limits.MaxBatchLines)))
+		s.recordRequestRejection("batch_too_large")
+		writeSafeError(w, http.StatusRequestEntityTooLarge, "batch_too_large", fmt.Sprintf("batch exceeds configured limit of %d lines", s.config.Config.Limits.MaxBatchLines))
+		return
+	}
+	if tooLongLine(body.Lines, s.config.Config.Limits.MaxLineBytes) {
+		s.recordRequestRejection("line_too_long")
+		writeSafeError(w, http.StatusRequestEntityTooLarge, "line_too_long", "one or more log lines exceed configured limit")
 		return
 	}
 	s.state.mu.RLock()
@@ -265,6 +337,9 @@ func (s *server) demoLoad(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusMethodNotAllowed)
 		return
 	}
+	if !s.authorizeWrite(w, r) {
+		return
+	}
 	root, err := schema.ResolveProjectRoot()
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, errorResponse("Could not locate project root"))
@@ -272,10 +347,20 @@ func (s *server) demoLoad(w http.ResponseWriter, r *http.Request) {
 	}
 	raw, err := os.ReadFile(filepath.Join(root, "examples", "logs.txt"))
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, errorResponse(err.Error()))
+		writeSafeError(w, http.StatusInternalServerError, "demo_logs_unavailable", "could not read demo logs")
 		return
 	}
 	lines := splitLines(string(raw))
+	if len(lines) > s.config.Config.Limits.MaxBatchLines {
+		s.recordRequestRejection("batch_too_large")
+		writeSafeError(w, http.StatusRequestEntityTooLarge, "batch_too_large", fmt.Sprintf("demo log batch exceeds configured limit of %d lines", s.config.Config.Limits.MaxBatchLines))
+		return
+	}
+	if tooLongLine(lines, s.config.Config.Limits.MaxLineBytes) {
+		s.recordRequestRejection("line_too_long")
+		writeSafeError(w, http.StatusRequestEntityTooLarge, "line_too_long", "demo log line exceeds configured limit")
+		return
+	}
 	s.state.mu.RLock()
 	eventSchema := s.state.schema
 	s.state.mu.RUnlock()
@@ -288,6 +373,9 @@ func (s *server) demoReset(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusMethodNotAllowed)
 		return
 	}
+	if !s.authorizeWrite(w, r) {
+		return
+	}
 	s.store.Reset()
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "message": "Demo reset", "stats": s.store.Stats()})
 }
@@ -297,9 +385,11 @@ func (s *server) sources(w http.ResponseWriter, r *http.Request) {
 	case http.MethodGet:
 		writeJSON(w, http.StatusOK, map[string]any{"sources": s.sourceRegistry.List(), "summary": s.sourceRegistry.Summary()})
 	case http.MethodPost:
+		if !s.authorizeWrite(w, r) {
+			return
+		}
 		var request sources.CreateRequest
-		if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
-			writeJSON(w, http.StatusBadRequest, errorResponse("Invalid source create request"))
+		if !s.decodeJSON(w, r, &request) {
 			return
 		}
 		source, err := s.sourceRegistry.Create(request)
@@ -328,6 +418,9 @@ func (s *server) sourceByID(w http.ResponseWriter, r *http.Request) {
 		}
 		writeJSON(w, http.StatusOK, map[string]any{"source": source})
 	case r.Method == http.MethodPost && action == "start":
+		if !s.authorizeWrite(w, r) {
+			return
+		}
 		source, err := s.sourceRegistry.Start(id)
 		if err != nil {
 			writeJSON(w, statusFromSourceError(err), errorResponse(err.Error()))
@@ -335,6 +428,9 @@ func (s *server) sourceByID(w http.ResponseWriter, r *http.Request) {
 		}
 		writeJSON(w, http.StatusOK, map[string]any{"source": source})
 	case r.Method == http.MethodPost && action == "stop":
+		if !s.authorizeWrite(w, r) {
+			return
+		}
 		source, err := s.sourceRegistry.Stop(id)
 		if err != nil {
 			writeJSON(w, statusFromSourceError(err), errorResponse(err.Error()))
@@ -342,6 +438,9 @@ func (s *server) sourceByID(w http.ResponseWriter, r *http.Request) {
 		}
 		writeJSON(w, http.StatusOK, map[string]any{"source": source})
 	case r.Method == http.MethodDelete && action == "":
+		if !s.authorizeWrite(w, r) {
+			return
+		}
 		if err := s.sourceRegistry.Delete(id); err != nil {
 			writeJSON(w, statusFromSourceError(err), errorResponse(err.Error()))
 			return
@@ -374,41 +473,6 @@ func (s *server) createConfiguredSources() error {
 	return nil
 }
 
-func withCORS(next http.Handler, cors runtimeconfig.CORSConfig) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if cors.Enabled {
-			origin := r.Header.Get("Origin")
-			allowedOrigin := allowedCORSOrigin(origin, cors.AllowedOrigins)
-			if allowedOrigin != "" {
-				w.Header().Set("Access-Control-Allow-Origin", allowedOrigin)
-				w.Header().Set("Vary", "Origin")
-			}
-			w.Header().Set("Access-Control-Allow-Methods", "GET,POST,PUT,DELETE,OPTIONS")
-			w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
-			if r.Method == http.MethodOptions {
-				w.WriteHeader(http.StatusNoContent)
-				return
-			}
-		}
-		next.ServeHTTP(w, r)
-	})
-}
-
-func allowedCORSOrigin(origin string, allowed []string) string {
-	for _, candidate := range allowed {
-		if candidate == "*" {
-			if origin == "" {
-				return "*"
-			}
-			return origin
-		}
-		if origin != "" && origin == candidate {
-			return origin
-		}
-	}
-	return ""
-}
-
 func writeJSON(w http.ResponseWriter, status int, payload any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
@@ -417,6 +481,227 @@ func writeJSON(w http.ResponseWriter, status int, payload any) {
 
 func errorResponse(message string) map[string]any {
 	return map[string]any{"ok": false, "message": message}
+}
+
+func writeSafeError(w http.ResponseWriter, status int, code string, message string) {
+	writeJSON(w, status, map[string]any{
+		"ok":      false,
+		"message": message,
+		"error": map[string]string{
+			"code":    code,
+			"message": message,
+		},
+	})
+}
+
+func newSecurityCounters() *securityCounters {
+	return &securityCounters{
+		authFailures:      map[string]int{},
+		writeRejections:   map[string]int{},
+		requestRejections: map[string]int{},
+	}
+}
+
+func (s *server) authorizeWrite(w http.ResponseWriter, r *http.Request) bool {
+	mode := s.config.Config.Security.UI.Mode
+	if mode == runtimeconfig.UIModeReadOnly {
+		s.recordWriteRejection("read_only")
+		writeSafeError(w, http.StatusForbidden, "read_only", "runtime is in read-only mode")
+		return false
+	}
+	if !s.config.Config.Security.IngestToken.Enabled {
+		return true
+	}
+	expected := os.Getenv(s.config.Config.Security.IngestToken.Env)
+	provided, ok := tokenFromRequest(r)
+	if !ok {
+		s.recordAuthFailure("missing_token")
+		writeSafeError(w, http.StatusUnauthorized, "unauthorized", "authentication required")
+		return false
+	}
+	if !constantTimeTokenEqual(provided, expected) {
+		s.recordAuthFailure("invalid_token")
+		writeSafeError(w, http.StatusForbidden, "forbidden", "invalid authentication token")
+		return false
+	}
+	return true
+}
+
+func tokenFromRequest(r *http.Request) (string, bool) {
+	if header := strings.TrimSpace(r.Header.Get("Authorization")); header != "" {
+		prefix := "Bearer "
+		if len(header) > len(prefix) && strings.EqualFold(header[:len(prefix)], prefix) {
+			token := strings.TrimSpace(header[len(prefix):])
+			return token, token != ""
+		}
+		return "", false
+	}
+	token := strings.TrimSpace(r.Header.Get("X-Seshat-Token"))
+	return token, token != ""
+}
+
+func constantTimeTokenEqual(provided string, expected string) bool {
+	if expected == "" || provided == "" {
+		return false
+	}
+	if len(provided) != len(expected) {
+		subtle.ConstantTimeCompare([]byte(provided), []byte(provided))
+		return false
+	}
+	return subtle.ConstantTimeCompare([]byte(provided), []byte(expected)) == 1
+}
+
+func (s *server) decodeJSON(w http.ResponseWriter, r *http.Request, target any) bool {
+	limit := int64(s.config.Config.Limits.MaxRequestBytes)
+	r.Body = http.MaxBytesReader(w, r.Body, limit)
+	decoder := json.NewDecoder(r.Body)
+	if err := decoder.Decode(target); err != nil {
+		if strings.Contains(err.Error(), "http: request body too large") {
+			s.recordRequestRejection("request_too_large")
+			writeSafeError(w, http.StatusRequestEntityTooLarge, "request_too_large", "request body exceeds configured limit")
+			return false
+		}
+		if err == io.EOF {
+			writeSafeError(w, http.StatusBadRequest, "invalid_json", "request body is required")
+			return false
+		}
+		writeSafeError(w, http.StatusBadRequest, "invalid_json", "request body must be valid JSON")
+		return false
+	}
+	return true
+}
+
+func (s *server) withHTTPPolicy(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Referrer-Policy", "no-referrer")
+		if r.URL.Path == "/api/runtime/config" || r.URL.Path == "/api/config" || r.URL.Path == "/api/security/status" {
+			w.Header().Set("Cache-Control", "no-store")
+		}
+		if !s.applyCORS(w, r) {
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func (s *server) applyCORS(w http.ResponseWriter, r *http.Request) bool {
+	cors := s.config.Config.Server.CORS
+	origin := r.Header.Get("Origin")
+	if !cors.Enabled {
+		return true
+	}
+	if origin == "" {
+		if r.Method == http.MethodOptions {
+			w.WriteHeader(http.StatusNoContent)
+			return false
+		}
+		return true
+	}
+	allowedOrigin := allowedCORSOrigin(origin, cors.AllowedOrigins)
+	if allowedOrigin == "" {
+		s.recordRequestRejection("cors_origin_denied")
+		writeSafeError(w, http.StatusForbidden, "cors_origin_denied", "origin is not allowed")
+		return false
+	}
+	w.Header().Set("Access-Control-Allow-Origin", allowedOrigin)
+	w.Header().Set("Vary", "Origin")
+	w.Header().Set("Access-Control-Allow-Methods", "GET,POST,PUT,DELETE,OPTIONS")
+	w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Seshat-Token")
+	if r.Method == http.MethodOptions {
+		w.WriteHeader(http.StatusNoContent)
+		return false
+	}
+	return true
+}
+
+func allowedCORSOrigin(origin string, allowed []string) string {
+	for _, candidate := range allowed {
+		if candidate == "*" {
+			return origin
+		}
+		if origin == candidate {
+			return origin
+		}
+	}
+	return ""
+}
+
+func (s *server) recordAuthFailure(reason string) {
+	s.security.mu.Lock()
+	defer s.security.mu.Unlock()
+	s.security.authFailures[safeReason(reason)]++
+}
+
+func (s *server) recordWriteRejection(reason string) {
+	s.security.mu.Lock()
+	defer s.security.mu.Unlock()
+	s.security.writeRejections[safeReason(reason)]++
+}
+
+func (s *server) recordRequestRejection(reason string) {
+	s.security.mu.Lock()
+	defer s.security.mu.Unlock()
+	s.security.requestRejections[safeReason(reason)]++
+}
+
+func (s *server) securitySnapshot() metrics.SecuritySnapshot {
+	s.security.mu.Lock()
+	defer s.security.mu.Unlock()
+	return metrics.SecuritySnapshot{
+		Mode:              s.config.Config.Security.UI.Mode,
+		AuthFailures:      cloneIntMap(s.security.authFailures),
+		WriteRejections:   cloneIntMap(s.security.writeRejections),
+		RequestRejections: cloneIntMap(s.security.requestRejections),
+	}
+}
+
+func cloneIntMap(input map[string]int) map[string]int {
+	out := map[string]int{}
+	for key, value := range input {
+		out[key] = value
+	}
+	return out
+}
+
+func safeReason(input string) string {
+	value := strings.ToLower(strings.TrimSpace(input))
+	if value == "" {
+		return "unknown"
+	}
+	builder := strings.Builder{}
+	for _, ch := range value {
+		if (ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') || ch == '_' {
+			builder.WriteRune(ch)
+		} else if builder.Len() == 0 || builder.String()[builder.Len()-1] != '_' {
+			builder.WriteRune('_')
+		}
+		if builder.Len() >= 64 {
+			break
+		}
+	}
+	return strings.Trim(builder.String(), "_")
+}
+
+func tooLongLine(lines []string, maxBytes int) bool {
+	for _, line := range lines {
+		if len(line) > maxBytes {
+			return true
+		}
+	}
+	return false
+}
+
+func formatValidationIssues(issues []runtimeconfig.ValidationIssue) string {
+	messages := make([]string, 0, len(issues))
+	for _, issue := range issues {
+		if issue.Path == "" {
+			messages = append(messages, issue.Message)
+		} else {
+			messages = append(messages, issue.Path+": "+issue.Message)
+		}
+	}
+	return strings.Join(messages, "; ")
 }
 
 func splitLines(input string) []string {

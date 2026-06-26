@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
-import { getRawSchema, getSchema, getSchemaQuality, getStats, updateSchema } from "../api/client";
+import { getConfigStatus, getRawSchema, getSchema, getSchemaQuality, getStats, updateSchema } from "../api/client";
 import type { SchemaFocus } from "../App";
 import { Button } from "../components/Button";
 import { ClassifierPlayground } from "../components/ClassifierPlayground";
 import { SchemaEditor } from "../components/SchemaEditor";
 import { StatCard } from "../components/StatCard";
-import { EventSchema, SchemaQualityReport, Stats } from "../types";
+import { EventSchema, RuntimeConfigStatus, SchemaQualityReport, Stats } from "../types";
 import { formatRatio, lintTone, unknownRatioTone } from "../utils/status";
+import { writeBlockedReason } from "../security";
 import { Alert } from "../components/ui/Alert";
 import { Badge } from "../components/ui/Badge";
 import { Card, CardHeader } from "../components/ui/Card";
@@ -60,26 +61,34 @@ export function SchemaPage({ focus }: SchemaPageProps) {
   const [schema, setSchema] = useState<EventSchema | null>(null);
   const [quality, setQuality] = useState<SchemaQualityReport | null>(null);
   const [stats, setStats] = useState<Stats>(emptyStats);
+  const [configStatus, setConfigStatus] = useState<RuntimeConfigStatus | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [tokenSignal, setTokenSignal] = useState(0);
   const [lastAppliedRawSchema, setLastAppliedRawSchema] = useState("");
   const [highlightEventType, setHighlightEventType] = useState<string | undefined>();
 
   async function refreshSchema() {
     setError(null);
     try {
-      const [raw, parsed, nextQuality, nextStats] = await Promise.all([getRawSchema(), getSchema(), getSchemaQuality(), getStats()]);
+      const [raw, parsed, nextQuality, nextStats, nextConfig] = await Promise.all([getRawSchema(), getSchema(), getSchemaQuality(), getStats(), getConfigStatus()]);
       setRawSchema(raw);
       setLastAppliedRawSchema(raw);
       setSchema(parsed);
       setQuality(nextQuality);
       setStats(nextStats);
+      setConfigStatus(nextConfig);
     } catch (nextError) {
       setError(nextError instanceof Error ? nextError.message : "Could not load schema");
     }
   }
 
   async function applySchema() {
+    const blocked = writeBlockedReason(configStatus);
+    if (blocked) {
+      setError(blocked);
+      return;
+    }
     setStatus(null);
     setError(null);
     try {
@@ -123,6 +132,12 @@ export function SchemaPage({ focus }: SchemaPageProps) {
   }, []);
 
   useEffect(() => {
+    const onTokenChange = () => setTokenSignal((value) => value + 1);
+    window.addEventListener("seshat-admin-token-changed", onTokenChange);
+    return () => window.removeEventListener("seshat-admin-token-changed", onTokenChange);
+  }, []);
+
+  useEffect(() => {
     if (!focus) return;
 
     setActiveTab(focus.tab);
@@ -130,6 +145,7 @@ export function SchemaPage({ focus }: SchemaPageProps) {
   }, [focus?.key]);
 
   const hasUnappliedChanges = rawSchema !== lastAppliedRawSchema;
+  const writeBlockReason = useMemo(() => writeBlockedReason(configStatus), [configStatus, tokenSignal]);
   const lintIssues = quality?.lint.issues ?? [];
   const lintErrors = lintIssues.filter((issue) => issue.severity === "error").length;
   const lintWarnings = lintIssues.filter((issue) => issue.severity === "warning").length;
@@ -187,8 +203,14 @@ export function SchemaPage({ focus }: SchemaPageProps) {
       </div>
 
       {hasUnappliedChanges ? (
-        <Alert title="Unapplied schema changes" tone="warning" actions={<Button variant="primary" onClick={applySchema}>Validate & Apply Schema</Button>}>
+        <Alert title="Unapplied schema changes" tone="warning" actions={<Button variant="primary" onClick={applySchema} disabled={Boolean(writeBlockReason)}>Validate & Apply Schema</Button>}>
           The editor content differs from the active runtime schema. Apply only after reviewing quality checks and intended rule impact.
+        </Alert>
+      ) : null}
+
+      {writeBlockReason ? (
+        <Alert title={configStatus?.security.read_only ? "Read-only runtime" : "Admin token required"} tone="warning">
+          {writeBlockReason}
         </Alert>
       ) : null}
 
@@ -226,6 +248,7 @@ export function SchemaPage({ focus }: SchemaPageProps) {
             onDownload={downloadSchema}
             onImportFile={importSchema}
             highlightEventType={highlightEventType}
+            writeBlockedReason={writeBlockReason}
           />
         </div>
       ) : null}
@@ -237,6 +260,7 @@ export function SchemaPage({ focus }: SchemaPageProps) {
           initialLogLine={focus?.debuggerSeed?.logLine}
           initialService={focus?.debuggerSeed?.service}
           focusKey={focus?.key}
+          writeBlockedReason={writeBlockReason}
         />
       ) : null}
 

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net"
 	"net/url"
+	"os"
 	"regexp"
 	"strconv"
 	"strings"
@@ -41,16 +42,22 @@ func Validate(cfg RuntimeConfig) []ValidationIssue {
 	if strings.TrimSpace(cfg.Schema.Path) == "" {
 		issues = append(issues, ValidationIssue{Path: "schema.path", Message: "schema path is required"})
 	}
+	issues = append(issues, validateCORS(cfg.Server.CORS)...)
 	issues = append(issues, validateSources(cfg)...)
 	issues = append(issues, validateMetrics(cfg.Metrics)...)
 	if cfg.Storage.Mode != "memory" {
-		issues = append(issues, ValidationIssue{Path: "storage.mode", Message: "only memory storage is supported in Stage 3"})
+		issues = append(issues, ValidationIssue{Path: "storage.mode", Message: "only memory storage is supported"})
+	}
+	if cfg.Security.UI.Mode != UIModeLocalDev && cfg.Security.UI.Mode != UIModeReadOnly && cfg.Security.UI.Mode != UIModeAdmin {
+		issues = append(issues, ValidationIssue{Path: "security.ui.mode", Message: "must be local_dev, read_only, or admin"})
 	}
 	if cfg.Security.IngestToken.Enabled {
 		if strings.TrimSpace(cfg.Security.IngestToken.Env) == "" {
 			issues = append(issues, ValidationIssue{Path: "security.ingest_token.env", Message: "enabled ingest token must reference an env var"})
 		} else if !envNamePattern.MatchString(cfg.Security.IngestToken.Env) {
 			issues = append(issues, ValidationIssue{Path: "security.ingest_token.env", Message: "env var name must be uppercase snake case"})
+		} else if strings.TrimSpace(os.Getenv(cfg.Security.IngestToken.Env)) == "" {
+			issues = append(issues, ValidationIssue{Path: "security.ingest_token.env", Message: "enabled ingest token env var is not set"})
 		}
 	}
 	issues = append(issues, validateLimits(cfg.Limits)...)
@@ -114,6 +121,36 @@ func validateSources(cfg RuntimeConfig) []ValidationIssue {
 	return issues
 }
 
+func validateCORS(cors CORSConfig) []ValidationIssue {
+	issues := []ValidationIssue{}
+	if !cors.Enabled {
+		return issues
+	}
+	if len(cors.AllowedOrigins) == 0 {
+		return []ValidationIssue{{Path: "server.cors.allowed_origins", Message: "CORS enabled requires at least one allowed origin"}}
+	}
+	for index, origin := range cors.AllowedOrigins {
+		path := fmt.Sprintf("server.cors.allowed_origins.%d", index)
+		origin = strings.TrimSpace(origin)
+		if origin == "" {
+			issues = append(issues, ValidationIssue{Path: path, Message: "origin cannot be empty"})
+			continue
+		}
+		if origin == "*" {
+			continue
+		}
+		parsed, err := url.ParseRequestURI(origin)
+		if err != nil || parsed.Scheme == "" || parsed.Host == "" {
+			issues = append(issues, ValidationIssue{Path: path, Message: "origin must be * or an absolute http(s) URL"})
+			continue
+		}
+		if parsed.Scheme != "http" && parsed.Scheme != "https" {
+			issues = append(issues, ValidationIssue{Path: path, Message: "origin scheme must be http or https"})
+		}
+	}
+	return issues
+}
+
 func validateMetrics(metrics MetricsConfig) []ValidationIssue {
 	issues := []ValidationIssue{}
 	if strings.TrimSpace(metrics.Path) == "" || !strings.HasPrefix(metrics.Path, "/") {
@@ -132,6 +169,7 @@ func validateMetrics(metrics MetricsConfig) []ValidationIssue {
 		"status":      true,
 		"reason":      true,
 		"source":      true,
+		"mode":        true,
 	}
 	required := map[string]bool{
 		"event_type": true,
@@ -157,12 +195,16 @@ func validateLimits(limits LimitsConfig) []ValidationIssue {
 	issues := []ValidationIssue{}
 	if limits.MaxLineBytes <= 0 {
 		issues = append(issues, ValidationIssue{Path: "limits.max_line_bytes", Message: "must be positive"})
+	} else if limits.MaxLineBytes > limits.MaxRequestBytes {
+		issues = append(issues, ValidationIssue{Path: "limits.max_line_bytes", Message: "must not exceed max_request_bytes"})
 	}
 	if limits.MaxBatchLines <= 0 {
 		issues = append(issues, ValidationIssue{Path: "limits.max_batch_lines", Message: "must be positive"})
 	}
 	if limits.MaxRequestBytes <= 0 {
 		issues = append(issues, ValidationIssue{Path: "limits.max_request_bytes", Message: "must be positive"})
+	} else if limits.MaxRequestBytes < 1024 {
+		issues = append(issues, ValidationIssue{Path: "limits.max_request_bytes", Message: "must be at least 1024 bytes"})
 	}
 	if limits.SourcePollIntervalMinMS <= 0 {
 		issues = append(issues, ValidationIssue{Path: "limits.source_poll_interval_min_ms", Message: "must be positive"})

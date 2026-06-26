@@ -17,7 +17,7 @@ Seshat is not a chatbot, not an LLM wrapper, not a generic AI log analyzer, and 
 
 Seshat v0.9 uses the Go runtime as the only default backend. The legacy Node backend was removed after the pre-removal Node-vs-Go parity gate passed.
 
-Stage 3 adds runtime configuration and policy through `seshat.yaml`. The semantic event schema remains separate in `events.yaml`.
+Stage 4 adds practical Security Baseline controls on top of runtime configuration: security modes, optional env-backed admin token, CORS enforcement, request limits, safe errors, and safe security status.
 
 Default services:
 
@@ -125,6 +125,7 @@ The Go backend exposes:
 - `GET /metrics`
 - `GET /api/runtime/config`
 - `GET /api/config` as a compatibility alias
+- `GET /api/security/status`
 - `GET /api/schema`
 - `PUT /api/schema`
 - `GET /api/schema/raw`
@@ -163,7 +164,7 @@ Supported ingestion paths:
 
 The runtime redacts sensitive values before classification and storage.
 
-Source management is intended for local/dev use until Stage 4 Security Baseline. The source registry remains in-memory, but Stage 3 allows `file_tail` sources to be declared in `seshat.yaml` and created at startup. API-created sources remain available for local/dev workflows.
+Source management is protected by Stage 4 read-only/token policy. The source registry remains in-memory, and `file_tail` sources can be declared in `seshat.yaml` and created at startup. API-created sources remain available for local/dev workflows.
 
 Source docs:
 
@@ -205,6 +206,29 @@ Example configs:
 Do not put secrets directly in `seshat.yaml`; use env references such as `SESHAT_INGEST_TOKEN`.
 
 See `docs/configuration.md` and `docs/security-policies.md`.
+
+## Security Baseline
+
+Seshat supports three baseline modes:
+
+- `local_dev`: local demos and development; writes are open unless token enforcement is enabled.
+- `read_only`: safe viewing; runtime-mutating endpoints return `403`.
+- `admin`: explicit administrative mode; use with token enforcement.
+
+Protected write endpoints accept:
+
+```txt
+Authorization: Bearer <token>
+X-Seshat-Token: <token>
+```
+
+Token values are env-only and are never returned by API, UI, doctor/print, logs, or metrics.
+
+Docs:
+
+- `docs/security-baseline.md`
+- `docs/security-policies.md`
+- `SECURITY.md`
 
 ## Schema Quality
 
@@ -248,6 +272,10 @@ Key metric families:
 - `seshat_config_loaded`
 - `seshat_config_warnings_total`
 - `seshat_config_last_reload_timestamp_seconds`
+- `seshat_security_mode`
+- `seshat_security_auth_failures_total`
+- `seshat_security_write_rejections_total`
+- `seshat_request_rejections_total`
 
 Allowed Prometheus labels:
 
@@ -260,6 +288,7 @@ Allowed Prometheus labels:
 - `status`
 - `reason`
 - `source`
+- `mode`
 
 High-cardinality labels such as IDs, emails, IP addresses, tokens, raw messages, and dynamic paths are forbidden.
 

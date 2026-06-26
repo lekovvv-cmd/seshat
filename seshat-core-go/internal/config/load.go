@@ -93,8 +93,9 @@ func Normalize(cfg *RuntimeConfig) {
 		cfg.Security.IngestToken.Env = "SESHAT_INGEST_TOKEN"
 	}
 	if strings.TrimSpace(cfg.Security.UI.Mode) == "" {
-		cfg.Security.UI.Mode = "local_dev"
+		cfg.Security.UI.Mode = UIModeLocalDev
 	}
+	cfg.Security.UI.Mode = strings.ToLower(strings.TrimSpace(cfg.Security.UI.Mode))
 	if cfg.Limits.MaxLineBytes <= 0 {
 		cfg.Limits.MaxLineBytes = 16384
 	}

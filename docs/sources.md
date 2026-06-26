@@ -58,6 +58,8 @@ POST   /api/sources/{id}/stop
 DELETE /api/sources/{id}
 ```
 
+These endpoints are runtime-mutating except GET. Stage 4 blocks mutations in `read_only` mode and requires an admin token when `security.ingest_token.enabled=true`.
+
 Create `file_tail` source:
 
 ```bash
@@ -150,6 +152,6 @@ These are intentionally not implemented in Stage 2:
 
 They may be displayed as planned UI cards, but they must not appear as fake running sources.
 
-## Security Caveat
+## Security
 
-Source management is local/dev-only until Stage 4 Security Baseline. Do not expose the source admin API publicly. File paths may appear in API/UI config summaries in Stage 2, but file paths are never Prometheus labels.
+Source management can read files visible to the backend runtime. Keep it local, use `read_only` for view-only deployments, or enable the env-backed admin token. File paths may appear in API/UI config summaries for operator clarity, but file paths are never Prometheus labels.

@@ -23,6 +23,7 @@ type SchemaEditorProps = {
   onDownload: () => void;
   onImportFile: (file: File) => void;
   highlightEventType?: string;
+  writeBlockedReason?: string | null;
 };
 
 export function SchemaEditor({
@@ -34,7 +35,8 @@ export function SchemaEditor({
   onApply,
   onDownload,
   onImportFile,
-  highlightEventType
+  highlightEventType,
+  writeBlockedReason
 }: SchemaEditorProps) {
   const [eventFilter, setEventFilter] = useState(highlightEventType ?? "");
   const events = useMemo(() => {
@@ -75,7 +77,7 @@ export function SchemaEditor({
               />
             </label>
             <Button onClick={onDownload}>Download schema</Button>
-            <Button variant="primary" onClick={onApply}>
+            <Button variant="primary" onClick={onApply} disabled={Boolean(writeBlockedReason)}>
               Validate & Apply Schema
             </Button>
             </>

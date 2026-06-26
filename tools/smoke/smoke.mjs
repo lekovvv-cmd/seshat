@@ -21,7 +21,11 @@ const requiredMetricNames = [
   "seshat_source_last_seen_timestamp_seconds",
   "seshat_source_running",
   "seshat_config_loaded",
-  "seshat_config_last_reload_timestamp_seconds"
+  "seshat_config_last_reload_timestamp_seconds",
+  "seshat_security_mode",
+  "seshat_security_auth_failures_total",
+  "seshat_security_write_rejections_total",
+  "seshat_request_rejections_total"
 ];
 
 const forbiddenLabels = new Set([
@@ -44,6 +48,7 @@ async function main() {
   const checks = [];
   checks.push(await retry(() => checkJSON("Go health", `${config.apiUrl}/health`, validateGoHealth)));
   checks.push(await retry(() => checkJSON("Runtime config", `${config.apiUrl}/api/runtime/config`, validateRuntimeConfig)));
+  checks.push(await retry(() => checkJSON("Security status", `${config.apiUrl}/api/security/status`, validateSecurityStatus)));
   checks.push(await retry(() => checkJSON("Source registry", `${config.apiUrl}/api/sources`, validateSources)));
   checks.push(await retry(() => postJSON("Load demo logs", `${config.apiUrl}/api/demo/load`, {}, validateDemoLoad)));
   checks.push(await retry(() => checkText("Go metrics", `${config.apiUrl}/metrics`, validateMetrics)));
@@ -161,10 +166,25 @@ function validateRuntimeConfig(payload) {
     payload.version === "seshat.io/v1alpha1" &&
     typeof payload.source === "object" &&
     typeof payload.security === "object" &&
+    typeof payload.security.write_api_protected === "boolean" &&
+    typeof payload.security.cors_allowed_origins_count === "number" &&
     !JSON.stringify(payload).includes("secret-token-value");
   const loaded = payload.source?.loaded === true;
   const warnings = Array.isArray(payload.warnings) ? payload.warnings.length : 0;
   return { ok, detail: `loaded=${loaded} warnings=${warnings}` };
+}
+
+function validateSecurityStatus(payload) {
+  const raw = JSON.stringify(payload);
+  const ok =
+    ["local_dev", "read_only", "admin"].includes(payload.mode) &&
+    typeof payload.ingest_token_enabled === "boolean" &&
+    typeof payload.ingest_token_value_set === "boolean" &&
+    typeof payload.write_api_protected === "boolean" &&
+    typeof payload.cors_allowed_origins_count === "number" &&
+    !raw.includes("secret-token-value") &&
+    !raw.includes("stage4-local-token");
+  return { ok, detail: `mode=${payload.mode ?? "missing"} protected=${payload.write_api_protected ?? "missing"}` };
 }
 
 function validateMetrics(text) {

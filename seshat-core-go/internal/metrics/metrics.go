@@ -18,6 +18,13 @@ type ConfigSnapshot struct {
 	LoadedAt       time.Time
 }
 
+type SecuritySnapshot struct {
+	Mode              string
+	AuthFailures      map[string]int
+	WriteRejections   map[string]int
+	RequestRejections map[string]int
+}
+
 func ConfigSnapshotFromResolved(resolved runtimeconfig.Resolved) ConfigSnapshot {
 	source := "defaults"
 	if resolved.Source.Loaded {
@@ -35,7 +42,7 @@ func ConfigSnapshotFromResolved(resolved runtimeconfig.Resolved) ConfigSnapshot 
 	}
 }
 
-func Render(snapshot store.MetricsSnapshot, sourceSnapshot sources.MetricsSnapshot, configSnapshot ConfigSnapshot, startedAt time.Time) string {
+func Render(snapshot store.MetricsSnapshot, sourceSnapshot sources.MetricsSnapshot, configSnapshot ConfigSnapshot, securitySnapshot SecuritySnapshot, startedAt time.Time) string {
 	var b strings.Builder
 	b.WriteString("# HELP seshat_processed_logs_total Total processed log lines by service.\n")
 	b.WriteString("# TYPE seshat_processed_logs_total counter\n")
@@ -82,6 +89,7 @@ func Render(snapshot store.MetricsSnapshot, sourceSnapshot sources.MetricsSnapsh
 	b.WriteString("# TYPE seshat_go_uptime_seconds gauge\n")
 	fmt.Fprintf(&b, "seshat_go_uptime_seconds %.0f\n", time.Since(startedAt).Seconds())
 	renderConfigMetrics(&b, configSnapshot)
+	renderSecurityMetrics(&b, securitySnapshot)
 	renderSourceMetrics(&b, sourceSnapshot)
 	return b.String()
 }
@@ -109,6 +117,37 @@ func renderConfigMetrics(b *strings.Builder, snapshot ConfigSnapshot) {
 		fmt.Fprintf(b, "seshat_config_last_reload_timestamp_seconds 0\n")
 	} else {
 		fmt.Fprintf(b, "seshat_config_last_reload_timestamp_seconds %.0f\n", float64(snapshot.LoadedAt.Unix()))
+	}
+}
+
+func renderSecurityMetrics(b *strings.Builder, snapshot SecuritySnapshot) {
+	mode := snapshot.Mode
+	if mode == "" {
+		mode = "local_dev"
+	}
+	b.WriteString("# HELP seshat_security_mode Current bounded security mode.\n")
+	b.WriteString("# TYPE seshat_security_mode gauge\n")
+	for _, candidate := range []string{"local_dev", "read_only", "admin"} {
+		value := 0
+		if candidate == mode {
+			value = 1
+		}
+		fmt.Fprintf(b, "seshat_security_mode{mode=%q} %d\n", candidate, value)
+	}
+	b.WriteString("# HELP seshat_security_auth_failures_total Authentication failures by bounded reason.\n")
+	b.WriteString("# TYPE seshat_security_auth_failures_total counter\n")
+	for _, reason := range sortedKeys(snapshot.AuthFailures) {
+		fmt.Fprintf(b, "seshat_security_auth_failures_total{reason=%q} %d\n", reason, snapshot.AuthFailures[reason])
+	}
+	b.WriteString("# HELP seshat_security_write_rejections_total Runtime write rejections by bounded reason.\n")
+	b.WriteString("# TYPE seshat_security_write_rejections_total counter\n")
+	for _, reason := range sortedKeys(snapshot.WriteRejections) {
+		fmt.Fprintf(b, "seshat_security_write_rejections_total{reason=%q} %d\n", reason, snapshot.WriteRejections[reason])
+	}
+	b.WriteString("# HELP seshat_request_rejections_total Request rejections by bounded reason.\n")
+	b.WriteString("# TYPE seshat_request_rejections_total counter\n")
+	for _, reason := range sortedKeys(snapshot.RequestRejections) {
+		fmt.Fprintf(b, "seshat_request_rejections_total{reason=%q} %d\n", reason, snapshot.RequestRejections[reason])
 	}
 }
 

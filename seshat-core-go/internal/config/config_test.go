@@ -141,8 +141,65 @@ security:
     enabled: true
     env: "SESHAT_INGEST_TOKEN"
 `)
+	t.Setenv("SESHAT_INGEST_TOKEN", "test-token")
 	if _, err := LoadWithOverrides(Overrides{ConfigPath: path}); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestEnabledTokenMissingEnvFails(t *testing.T) {
+	path := writeConfig(t, `
+version: "seshat.io/v1alpha1"
+security:
+  ingest_token:
+    enabled: true
+    env: "SESHAT_INGEST_TOKEN"
+`)
+	expectConfigError(t, path, "enabled ingest token env var is not set")
+}
+
+func TestUnsupportedUIModeFails(t *testing.T) {
+	path := writeConfig(t, `
+version: "seshat.io/v1alpha1"
+security:
+  ui:
+    mode: "super_admin"
+`)
+	expectConfigError(t, path, "must be local_dev, read_only, or admin")
+}
+
+func TestInvalidCORSConfigFails(t *testing.T) {
+	path := writeConfig(t, `
+version: "seshat.io/v1alpha1"
+server:
+  cors:
+    enabled: true
+    allowed_origins:
+      - "ftp://example.com"
+`)
+	expectConfigError(t, path, "origin scheme must be http or https")
+}
+
+func TestAdminNonLoopbackWithoutTokenDoctorError(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.Server.Listen = "0.0.0.0:8080"
+	cfg.Security.UI.Mode = UIModeAdmin
+	cfg.Security.IngestToken.Enabled = false
+	Normalize(&cfg)
+	checks := Doctor(cfg, ConfigSource{Loaded: true, Explicit: true, Path: "test"})
+	if !hasDoctorCheck(checks, DoctorError, "admin_without_token_non_loopback") {
+		t.Fatalf("expected admin non-loopback doctor error, got %+v", checks)
+	}
+}
+
+func TestWildcardCORSDoctorWarns(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.Server.CORS.Enabled = true
+	cfg.Server.CORS.AllowedOrigins = []string{"*"}
+	Normalize(&cfg)
+	checks := Doctor(cfg, ConfigSource{Loaded: true, Explicit: true, Path: "test"})
+	if !hasDoctorCheck(checks, DoctorWarn, "cors_wildcard") {
+		t.Fatalf("expected wildcard CORS warning, got %+v", checks)
 	}
 }
 
@@ -200,4 +257,13 @@ func expectConfigError(t *testing.T, path string, want string) {
 	if !strings.Contains(err.Error(), want) {
 		t.Fatalf("expected error containing %q, got %s", want, err.Error())
 	}
+}
+
+func hasDoctorCheck(checks []DoctorCheck, level DoctorLevel, code string) bool {
+	for _, check := range checks {
+		if check.Level == level && check.Code == code {
+			return true
+		}
+	}
+	return false
 }
