@@ -1,0 +1,91 @@
+version: "seshat.io/v1alpha1"
+
+server:
+  listen: "0.0.0.0:8080"
+  ui_enabled: true
+  cors:
+    enabled: true
+    allowed_origins:
+      - "http://localhost:5173"
+      - "http://127.0.0.1:5173"
+
+schema:
+  path: "./examples/events.yaml"
+  reload:
+    enabled: false
+    validate_before_apply: true
+
+sources:
+  - name: "mounted-app-log"
+    type: "file_tail"
+    service: "app"
+    enabled: false
+    config:
+      path: "/logs/app.log"
+      start_at: "end"
+      poll_interval_ms: 1000
+
+redaction:
+  enabled: true
+  fail_on_leak: false
+  fields:
+    - email
+    - ip
+    - token
+    - user_id
+    - order_id
+    - request_id
+
+metrics:
+  enabled: true
+  path: "/metrics"
+  prefix: "seshat"
+  allowed_labels:
+    - event_type
+    - severity
+    - component
+    - service
+    - field_type
+    - source_type
+    - status
+    - reason
+  forbidden_labels:
+    - email
+    - token
+    - user_id
+    - order_id
+    - request_id
+    - trace_id
+    - raw_log
+    - file_path
+    - source_id
+    - source_name
+
+storage:
+  mode: "memory"
+  retention:
+    semantic_events: 500
+
+security:
+  ingest_token:
+    enabled: false
+    env: "SESHAT_INGEST_TOKEN"
+  ui:
+    mode: "local_dev"
+
+limits:
+  max_line_bytes: 16384
+  max_batch_lines: 1000
+  max_request_bytes: 1048576
+  source_poll_interval_min_ms: 250
+  source_poll_interval_max_ms: 60000
+
+integrations:
+  prometheus:
+    enabled: true
+  grafana:
+    enabled: true
+    url: "http://localhost:3000"
+  lab:
+    enabled: false
+    url: "http://localhost:8090"

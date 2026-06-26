@@ -5,6 +5,8 @@
 The script checks:
 
 - Go backend health at `http://localhost:8080/health`;
+- runtime config status at `http://localhost:8080/api/runtime/config`;
+- source registry status at `http://localhost:8080/api/sources`;
 - demo ingest through `POST /api/demo/load`;
 - Go metrics at `http://localhost:8080/metrics`;
 - frontend availability at `http://localhost:5173`;

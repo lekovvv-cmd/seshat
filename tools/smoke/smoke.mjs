@@ -19,7 +19,9 @@ const requiredMetricNames = [
   "seshat_source_lines_dropped_total",
   "seshat_source_errors_total",
   "seshat_source_last_seen_timestamp_seconds",
-  "seshat_source_running"
+  "seshat_source_running",
+  "seshat_config_loaded",
+  "seshat_config_last_reload_timestamp_seconds"
 ];
 
 const forbiddenLabels = new Set([
@@ -41,6 +43,7 @@ const forbiddenLabels = new Set([
 async function main() {
   const checks = [];
   checks.push(await retry(() => checkJSON("Go health", `${config.apiUrl}/health`, validateGoHealth)));
+  checks.push(await retry(() => checkJSON("Runtime config", `${config.apiUrl}/api/runtime/config`, validateRuntimeConfig)));
   checks.push(await retry(() => checkJSON("Source registry", `${config.apiUrl}/api/sources`, validateSources)));
   checks.push(await retry(() => postJSON("Load demo logs", `${config.apiUrl}/api/demo/load`, {}, validateDemoLoad)));
   checks.push(await retry(() => checkText("Go metrics", `${config.apiUrl}/metrics`, validateMetrics)));
@@ -151,6 +154,17 @@ function validateSources(payload) {
   const total = Number(payload.summary?.total ?? 0);
   const running = Number(payload.summary?.running ?? 0);
   return { ok, detail: `total=${total} running=${running}` };
+}
+
+function validateRuntimeConfig(payload) {
+  const ok =
+    payload.version === "seshat.io/v1alpha1" &&
+    typeof payload.source === "object" &&
+    typeof payload.security === "object" &&
+    !JSON.stringify(payload).includes("secret-token-value");
+  const loaded = payload.source?.loaded === true;
+  const warnings = Array.isArray(payload.warnings) ? payload.warnings.length : 0;
+  return { ok, detail: `loaded=${loaded} warnings=${warnings}` };
 }
 
 function validateMetrics(text) {

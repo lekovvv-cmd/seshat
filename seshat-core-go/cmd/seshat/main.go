@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/lekovvv-cmd/seshat/seshat-core-go/internal/api"
+	runtimeconfig "github.com/lekovvv-cmd/seshat/seshat-core-go/internal/config"
 	"github.com/lekovvv-cmd/seshat/seshat-core-go/internal/ingestion"
 	"github.com/lekovvv-cmd/seshat/seshat-core-go/internal/parity"
 	"github.com/lekovvv-cmd/seshat/seshat-core-go/internal/schema"
@@ -28,6 +29,8 @@ func main() {
 	switch os.Args[1] {
 	case "serve":
 		err = serve(os.Args[2:])
+	case "config":
+		err = configCommand(os.Args[2:])
 	case "file":
 		err = fileCommand(os.Args[2:])
 	case "stdin":
@@ -52,7 +55,9 @@ func printHelp() {
 	fmt.Println(`Seshat Go runtime
 
 Usage:
-  seshat serve [--addr :8080] [--schema ../examples/events.yaml]
+  seshat serve [--config ./seshat.yaml] [--listen 0.0.0.0:8080] [--schema ../examples/events.yaml]
+  seshat config doctor [--config ./seshat.yaml]
+  seshat config print [--config ./seshat.yaml]
   seshat file <path> [--service billing] [--schema ../examples/events.yaml]
   seshat stdin [--service billing] [--schema ../examples/events.yaml]
   seshat schema validate <path>
@@ -64,12 +69,90 @@ Usage:
 
 func serve(args []string) error {
 	fs := flag.NewFlagSet("serve", flag.ContinueOnError)
-	addr := fs.String("addr", ":8080", "HTTP address")
+	addr := fs.String("addr", "", "HTTP address alias for --listen")
+	listen := fs.String("listen", "", "HTTP listen address")
+	configPath := fs.String("config", "", "runtime config path")
 	schemaPath := fs.String("schema", "", "schema path")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	return api.Serve(*addr, *schemaPath)
+	if *listen == "" {
+		*listen = *addr
+	}
+	resolved, err := runtimeconfig.LoadWithOverrides(runtimeconfig.Overrides{
+		ConfigPath: *configPath,
+		Listen:     *listen,
+		SchemaPath: *schemaPath,
+	})
+	if err != nil {
+		return err
+	}
+	return api.ServeResolved(resolved)
+}
+
+func configCommand(args []string) error {
+	if len(args) == 0 {
+		return fmt.Errorf("config command requires doctor or print")
+	}
+	switch args[0] {
+	case "doctor":
+		return configDoctor(args[1:])
+	case "print":
+		return configPrint(args[1:])
+	default:
+		return fmt.Errorf("unknown config command %q", args[0])
+	}
+}
+
+func configDoctor(args []string) error {
+	fs := flag.NewFlagSet("config doctor", flag.ContinueOnError)
+	configPath := fs.String("config", "", "runtime config path")
+	if err := fs.Parse(normalizeFlagArgs(args, map[string]bool{"config": true})); err != nil {
+		return err
+	}
+	if fs.NArg() > 0 && *configPath == "" {
+		*configPath = fs.Arg(0)
+	}
+	resolved, err := runtimeconfig.LoadWithOverrides(runtimeconfig.Overrides{ConfigPath: *configPath})
+	if err != nil {
+		fmt.Printf("ERROR: %s\n", err.Error())
+		return err
+	}
+	checks := runtimeconfig.Doctor(resolved.Config, resolved.Source)
+	hasErrors := false
+	for _, check := range checks {
+		fmt.Printf("%s: %s\n", check.Level, check.Message)
+		if check.Level == runtimeconfig.DoctorError {
+			hasErrors = true
+		}
+	}
+	if hasErrors {
+		return fmt.Errorf("config doctor found errors")
+	}
+	return nil
+}
+
+func configPrint(args []string) error {
+	fs := flag.NewFlagSet("config print", flag.ContinueOnError)
+	configPath := fs.String("config", "", "runtime config path")
+	listen := fs.String("listen", "", "HTTP listen address")
+	schemaPath := fs.String("schema", "", "schema path")
+	if err := fs.Parse(normalizeFlagArgs(args, map[string]bool{"config": true, "listen": true, "schema": true})); err != nil {
+		return err
+	}
+	if fs.NArg() > 0 && *configPath == "" {
+		*configPath = fs.Arg(0)
+	}
+	resolved, err := runtimeconfig.LoadWithOverrides(runtimeconfig.Overrides{ConfigPath: *configPath, Listen: *listen, SchemaPath: *schemaPath})
+	if err != nil {
+		return err
+	}
+	out, err := runtimeconfig.PrintResolved(resolved)
+	if err != nil {
+		return err
+	}
+	fmt.Print(out)
+	return nil
 }
 
 func fileCommand(args []string) error {

@@ -39,6 +39,9 @@ Key Go-backed metrics:
 - `seshat_unknown_events_total`
 - `seshat_redacted_fields_total`
 - `seshat_classifier_confidence_bucket`
+- `seshat_sources_total`
+- `seshat_config_loaded`
+- `seshat_config_last_reload_timestamp_seconds`
 
 ## Verification
 

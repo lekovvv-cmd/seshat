@@ -1,6 +1,6 @@
 # Seshat Demo
 
-This demo shows the v0.9 Go-only runtime, Stage 2 real file-tail ingestion, deterministic classification, diagnostics, schema quality tooling, Prometheus metrics, Grafana, and Docker smoke checks.
+This demo shows the v0.9 Go-only runtime, Stage 3 runtime configuration through `seshat.yaml`, real file-tail ingestion, deterministic classification, diagnostics, schema quality tooling, Prometheus metrics, Grafana, and Docker smoke checks.
 
 ## Start
 
@@ -72,6 +72,31 @@ Stop the source when done:
 ```bash
 curl -X POST http://localhost:8080/api/sources/src_000001/stop
 ```
+
+## Runtime Config
+
+Inspect the example config:
+
+```bash
+cd seshat-core-go
+go run ./cmd/seshat config doctor ../configs/seshat.dev.yaml
+go run ./cmd/seshat config print --config ../configs/seshat.dev.yaml
+```
+
+Run with explicit config:
+
+```bash
+cd seshat-core-go
+go run ./cmd/seshat serve --config ../configs/seshat.dev.yaml
+```
+
+Safe config status is exposed at:
+
+```bash
+curl http://localhost:8080/api/runtime/config
+```
+
+Open `Integrations` -> `Runtime Config` in the frontend to inspect config state without exposing secrets.
 
 ## API Classification
 

@@ -7,12 +7,14 @@ import { fileURLToPath } from "node:url";
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const goDir = path.join(rootDir, "seshat-core-go");
 const goCache = path.join(rootDir, ".cache", "go-build");
+const goTmp = path.join(rootDir, ".cache", "go-tmp");
 
 fs.mkdirSync(goCache, { recursive: true });
+fs.mkdirSync(goTmp, { recursive: true });
 
 const result = spawnSync("go", process.argv.slice(2), {
   cwd: goDir,
-  env: { ...process.env, GOCACHE: process.env.GOCACHE ?? goCache },
+  env: { ...process.env, GOCACHE: process.env.GOCACHE ?? goCache, GOTMPDIR: process.env.GOTMPDIR ?? goTmp },
   stdio: "inherit"
 });
 

@@ -13,6 +13,8 @@ npm run test:all
 docker compose config
 cd seshat-core-go && go test ./...
 cd seshat-core-go && go run ./cmd/seshat --help
+cd seshat-core-go && go run ./cmd/seshat config doctor ../configs/seshat.dev.yaml
+cd seshat-core-go && go run ./cmd/seshat config print --config ../configs/seshat.dev.yaml
 cd seshat-core-go && go run ./cmd/seshat test ../fixtures/payment.basic.yaml ../fixtures/auth.basic.yaml ../fixtures/api-gateway.basic.yaml
 cd seshat-core-go && go run ./cmd/seshat schema coverage ../examples/events.yaml
 cd seshat-core-go && go run ./cmd/seshat unknowns ../examples/logs.txt --schema ../examples/events.yaml
@@ -31,6 +33,7 @@ Verify:
 - frontend: `http://localhost:5173`;
 - Go health: `http://localhost:8080/health`;
 - Go metrics: `http://localhost:8080/metrics`;
+- config status: `http://localhost:8080/api/runtime/config`;
 - Prometheus readiness: `http://localhost:9090/-/ready`;
 - Grafana health: `http://localhost:3000/api/health`.
 

@@ -88,7 +88,7 @@ function sourceCanStop(source: Source): boolean {
 }
 
 function sourceCanDelete(source: Source): boolean {
-  return ["configured", "stopped", "error"].includes(source.status);
+  return source.origin !== "config" && ["configured", "stopped", "error"].includes(source.status);
 }
 
 export function SourcesPage() {
@@ -284,8 +284,12 @@ export function SourcesPage() {
                     {sources.map((source) => (
                       <tr key={source.id} className="align-top hover:bg-[#FAFBFC]">
                         <td className={`${tableCellClassName} min-w-48`}>
-                          <div className="font-semibold text-[#111827]">{source.name}</div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-semibold text-[#111827]">{source.name}</span>
+                            <Badge tone={source.origin === "config" ? "info" : "neutral"} uppercase>{source.origin === "config" ? "seshat.yaml" : "api"}</Badge>
+                          </div>
                           <div className="mt-1 max-w-[340px] truncate font-mono text-xs text-[#526071]">{source.config_summary.path ?? source.id}</div>
+                          {source.origin === "config" ? <div className="mt-1 text-xs text-[#7A8699]">Managed by runtime config</div> : null}
                         </td>
                         <td className={tableCellClassName}>
                           <Badge tone={source.type === "file_tail" ? "info" : "neutral"} mono>{source.type}</Badge>
@@ -312,7 +316,13 @@ export function SourcesPage() {
                                 Stop
                               </Button>
                             ) : null}
-                            <Button size="sm" variant="ghost" onClick={() => void runSourceAction("delete", source)} disabled={loading || !sourceCanDelete(source)}>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => void runSourceAction("delete", source)}
+                              disabled={loading || !sourceCanDelete(source)}
+                              title={source.origin === "config" ? "Edit seshat.yaml and restart to remove this source." : undefined}
+                            >
                               Delete
                             </Button>
                           </div>

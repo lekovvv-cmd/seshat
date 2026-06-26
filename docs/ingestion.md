@@ -1,6 +1,6 @@
 # Ingestion
 
-Seshat v0.9 + Stage 2 supports deterministic local ingestion through the Go backend, React UI, HTTP API, Go CLI, and the first real runtime source adapter: `file_tail`.
+Seshat v0.9 + Stage 3 supports deterministic local ingestion through the Go backend, React UI, HTTP API, Go CLI, and the first real runtime source adapter: `file_tail`.
 
 Raw input is redacted before classification or storage.
 
@@ -36,7 +36,25 @@ Planned-only source types:
 
 These planned source types are visible as roadmap items in the UI, but they are not active adapters in Stage 2.
 
+Stage 3 adds `seshat.yaml` runtime configuration. File-tail sources can now be declared in config and created at startup.
+
 ## File Tail Source
+
+Runtime config example:
+
+```yaml
+sources:
+  - name: "local-app-log"
+    type: "file_tail"
+    service: "app"
+    enabled: true
+    config:
+      path: "./tmp/app.log"
+      start_at: "end"
+      poll_interval_ms: 1000
+```
+
+API-created source example:
 
 Create a source without starting it:
 
@@ -125,4 +143,4 @@ UNKNOWN is a valid deterministic output when no schema rule matches with enough 
 
 ## Security Caveat
 
-Source management is intended for local/dev usage until Stage 4 Security Baseline. Do not expose the admin API publicly. Stage 2 may show a local file path in API/UI config summaries for operator clarity, but paths are never used as Prometheus labels.
+Source management is intended for local/dev usage until Stage 4 Security Baseline. Do not expose the admin API publicly. Stage 3 may show a local file path in API/UI config summaries for operator clarity, but paths are never used as Prometheus labels.

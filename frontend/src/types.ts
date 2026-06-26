@@ -131,6 +131,7 @@ export type Source = {
   id: string;
   name: string;
   type: SourceType;
+  origin: "api" | "config";
   status: SourceStatus;
   service: string;
   created_at: string;
@@ -146,6 +147,64 @@ export type Source = {
     poll_interval_ms?: number;
     [key: string]: unknown;
   };
+};
+
+export type ConfigWarning = {
+  code: string;
+  message: string;
+};
+
+export type RuntimeConfigStatus = {
+  version: string;
+  source: {
+    path: string;
+    loaded: boolean;
+    explicit: boolean;
+  };
+  server: {
+    listen: string;
+  };
+  schema: {
+    path: string;
+    reload_enabled: boolean;
+  };
+  storage: {
+    mode: string;
+  };
+  redaction: {
+    enabled: boolean;
+    fields_count: number;
+  };
+  metrics: {
+    enabled: boolean;
+    path: string;
+    allowed_labels: string[];
+  };
+  security: {
+    ui_mode: string;
+    ingest_token_enabled: boolean;
+    ingest_token_env: string;
+    ingest_token_value_set: boolean;
+  };
+  limits: {
+    max_line_bytes: number;
+    max_batch_lines: number;
+    max_request_bytes: number;
+  };
+  sources: {
+    configured: number;
+    enabled: number;
+    disabled: number;
+  };
+  reload: {
+    schema: string;
+    sources: string;
+    server_listen: string;
+    metrics: string;
+    redaction: string;
+    security: string;
+  };
+  warnings: ConfigWarning[];
 };
 
 export type SourceSummary = {

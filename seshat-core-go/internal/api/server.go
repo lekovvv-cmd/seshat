@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	runtimeconfig "github.com/lekovvv-cmd/seshat/seshat-core-go/internal/config"
 	"github.com/lekovvv-cmd/seshat/seshat-core-go/internal/ingestion"
 	"github.com/lekovvv-cmd/seshat/seshat-core-go/internal/metrics"
 	"github.com/lekovvv-cmd/seshat/seshat-core-go/internal/schema"
@@ -29,20 +30,42 @@ type server struct {
 	state          *schemaState
 	store          *store.EventStore
 	sourceRegistry *sources.Registry
+	config         runtimeconfig.Resolved
 	startedAt      time.Time
 }
 
 func Serve(addr string, schemaPath string) error {
-	handler, err := NewHandler(schemaPath)
+	resolved, err := runtimeconfig.LoadWithOverrides(runtimeconfig.Overrides{Listen: addr, SchemaPath: schemaPath})
 	if err != nil {
 		return err
 	}
-	fmt.Printf("Seshat Go runtime listening on %s\n", addr)
-	return http.ListenAndServe(addr, handler)
+	return ServeResolved(resolved)
+}
+
+func ServeResolved(resolved runtimeconfig.Resolved) error {
+	handler, err := NewHandlerWithConfig(resolved)
+	if err != nil {
+		return err
+	}
+	fmt.Printf("Seshat Go runtime listening on %s\n", resolved.Config.Server.Listen)
+	if resolved.Source.Loaded {
+		fmt.Printf("Loaded runtime config: %s\n", resolved.Source.Path)
+	} else {
+		fmt.Println("No seshat.yaml loaded; using built-in defaults")
+	}
+	return http.ListenAndServe(resolved.Config.Server.Listen, handler)
 }
 
 func NewHandler(schemaPath string) (http.Handler, error) {
-	loaded, err := schema.LoadSchemaFromFile(schemaPath)
+	resolved, err := runtimeconfig.LoadWithOverrides(runtimeconfig.Overrides{SchemaPath: schemaPath})
+	if err != nil {
+		return nil, err
+	}
+	return NewHandlerWithConfig(resolved)
+}
+
+func NewHandlerWithConfig(resolved runtimeconfig.Resolved) (http.Handler, error) {
+	loaded, err := schema.LoadSchemaFromFile(resolved.Config.Schema.Path)
 	if err != nil {
 		return nil, err
 	}
@@ -53,9 +76,10 @@ func NewHandler(schemaPath string) (http.Handler, error) {
 			schema: loaded.Schema,
 		},
 		store:     eventStore,
+		config:    resolved,
 		startedAt: time.Now(),
 	}
-	s.sourceRegistry = sources.NewRegistry(func(line string, service string) (sources.ProcessResult, error) {
+	s.sourceRegistry = sources.NewRegistryWithOptions(func(line string, service string) (sources.ProcessResult, error) {
 		s.state.mu.RLock()
 		eventSchema := s.state.schema
 		s.state.mu.RUnlock()
@@ -67,10 +91,21 @@ func NewHandler(schemaPath string) (http.Handler, error) {
 			EventType:  output.Result.EventType,
 			Redactions: output.RedactionCounts.Email + output.RedactionCounts.Token + output.RedactionCounts.UUID + output.RedactionCounts.ID + output.RedactionCounts.IP + output.RedactionCounts.Secret,
 		}, nil
+	}, sources.RegistryOptions{
+		MinPollInterval: time.Duration(resolved.Config.Limits.SourcePollIntervalMinMS) * time.Millisecond,
+		MaxPollInterval: time.Duration(resolved.Config.Limits.SourcePollIntervalMaxMS) * time.Millisecond,
+		MaxLineBytes:    resolved.Config.Limits.MaxLineBytes,
 	})
+	if err := s.createConfiguredSources(); err != nil {
+		return nil, err
+	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/health", s.health)
-	mux.HandleFunc("/metrics", s.metrics)
+	if resolved.Config.Metrics.Enabled {
+		mux.HandleFunc(resolved.Config.Metrics.Path, s.metrics)
+	}
+	mux.HandleFunc("/api/config", s.configStatus)
+	mux.HandleFunc("/api/runtime/config", s.configStatus)
 	mux.HandleFunc("/api/schema", s.schemaHandler)
 	mux.HandleFunc("/api/schema/raw", s.schemaRaw)
 	mux.HandleFunc("/api/schema/quality", s.schemaQuality)
@@ -82,7 +117,7 @@ func NewHandler(schemaPath string) (http.Handler, error) {
 	mux.HandleFunc("/api/demo/reset", s.demoReset)
 	mux.HandleFunc("/api/sources", s.sources)
 	mux.HandleFunc("/api/sources/", s.sourceByID)
-	return withCORS(mux), nil
+	return withCORS(mux, resolved.Config.Server.CORS), nil
 }
 
 func (s *server) health(w http.ResponseWriter, r *http.Request) {
@@ -92,13 +127,22 @@ func (s *server) health(w http.ResponseWriter, r *http.Request) {
 		"version": "0.9.0",
 		"mode":    "default",
 		"sources": s.sourceRegistry.Summary(),
+		"config":  runtimeconfig.SafeStatus(s.config).Source,
 	})
 }
 
 func (s *server) metrics(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
 	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write([]byte(metrics.Render(s.store.MetricsSnapshot(), s.sourceRegistry.MetricsSnapshot(), s.startedAt)))
+	_, _ = w.Write([]byte(metrics.Render(s.store.MetricsSnapshot(), s.sourceRegistry.MetricsSnapshot(), metrics.ConfigSnapshotFromResolved(s.config), s.startedAt)))
+}
+
+func (s *server) configStatus(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		w.WriteHeader(http.StatusMethodNotAllowed)
+		return
+	}
+	writeJSON(w, http.StatusOK, runtimeconfig.SafeStatus(s.config))
 }
 
 func (s *server) schemaHandler(w http.ResponseWriter, r *http.Request) {
@@ -190,8 +234,8 @@ func (s *server) ingest(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, errorResponse("Invalid ingest request"))
 		return
 	}
-	if len(body.Lines) > 1000 {
-		writeJSON(w, http.StatusBadRequest, errorResponse("Batch too large: maximum 1000 lines are allowed"))
+	if len(body.Lines) > s.config.Config.Limits.MaxBatchLines {
+		writeJSON(w, http.StatusBadRequest, errorResponse(fmt.Sprintf("Batch too large: maximum %d lines are allowed", s.config.Config.Limits.MaxBatchLines)))
 		return
 	}
 	s.state.mu.RLock()
@@ -308,17 +352,61 @@ func (s *server) sourceByID(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func withCORS(next http.Handler) http.Handler {
+func (s *server) createConfiguredSources() error {
+	for _, sourceConfig := range s.config.Config.Sources {
+		configMap := map[string]any{
+			"path":             sourceConfig.Config.Path,
+			"start_at":         sourceConfig.Config.StartAt,
+			"poll_interval_ms": sourceConfig.Config.PollIntervalMS,
+		}
+		_, err := s.sourceRegistry.Create(sources.CreateRequest{
+			Name:    sourceConfig.Name,
+			Type:    sources.SourceType(sourceConfig.Type),
+			Service: sourceConfig.Service,
+			Config:  configMap,
+			Start:   sourceConfig.Enabled,
+			Origin:  sources.OriginConfig,
+		})
+		if err != nil {
+			return fmt.Errorf("could not create configured source %q: %w", sourceConfig.Name, err)
+		}
+	}
+	return nil
+}
+
+func withCORS(next http.Handler, cors runtimeconfig.CORSConfig) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Access-Control-Allow-Origin", "*")
-		w.Header().Set("Access-Control-Allow-Methods", "GET,POST,PUT,DELETE,OPTIONS")
-		w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
-		if r.Method == http.MethodOptions {
-			w.WriteHeader(http.StatusNoContent)
-			return
+		if cors.Enabled {
+			origin := r.Header.Get("Origin")
+			allowedOrigin := allowedCORSOrigin(origin, cors.AllowedOrigins)
+			if allowedOrigin != "" {
+				w.Header().Set("Access-Control-Allow-Origin", allowedOrigin)
+				w.Header().Set("Vary", "Origin")
+			}
+			w.Header().Set("Access-Control-Allow-Methods", "GET,POST,PUT,DELETE,OPTIONS")
+			w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
+			if r.Method == http.MethodOptions {
+				w.WriteHeader(http.StatusNoContent)
+				return
+			}
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+func allowedCORSOrigin(origin string, allowed []string) string {
+	for _, candidate := range allowed {
+		if candidate == "*" {
+			if origin == "" {
+				return "*"
+			}
+			return origin
+		}
+		if origin != "" && origin == candidate {
+			return origin
+		}
+	}
+	return ""
 }
 
 func writeJSON(w http.ResponseWriter, status int, payload any) {

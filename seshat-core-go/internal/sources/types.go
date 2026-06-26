@@ -24,6 +24,13 @@ const (
 	StatusError      SourceStatus = "error"
 )
 
+type SourceOrigin string
+
+const (
+	OriginAPI    SourceOrigin = "api"
+	OriginConfig SourceOrigin = "config"
+)
+
 type FileTailStartAt string
 
 const (
@@ -44,6 +51,7 @@ type Source struct {
 	ID                 string         `json:"id"`
 	Name               string         `json:"name"`
 	Type               SourceType     `json:"type"`
+	Origin             SourceOrigin   `json:"origin"`
 	Status             SourceStatus   `json:"status"`
 	Service            string         `json:"service"`
 	CreatedAt          string         `json:"created_at"`
@@ -72,6 +80,7 @@ type CreateRequest struct {
 	Service string         `json:"service"`
 	Config  map[string]any `json:"config"`
 	Start   bool           `json:"start"`
+	Origin  SourceOrigin   `json:"-"`
 }
 
 type ProcessResult struct {
@@ -86,6 +95,12 @@ type FileTailConfig struct {
 	StartAt        FileTailStartAt
 	PollInterval   time.Duration
 	PollIntervalMS int
+}
+
+type RegistryOptions struct {
+	MinPollInterval time.Duration
+	MaxPollInterval time.Duration
+	MaxLineBytes    int
 }
 
 type MetricStatusCounter struct {

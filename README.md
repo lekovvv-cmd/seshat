@@ -17,6 +17,8 @@ Seshat is not a chatbot, not an LLM wrapper, not a generic AI log analyzer, and 
 
 Seshat v0.9 uses the Go runtime as the only default backend. The legacy Node backend was removed after the pre-removal Node-vs-Go parity gate passed.
 
+Stage 3 adds runtime configuration and policy through `seshat.yaml`. The semantic event schema remains separate in `events.yaml`.
+
 Default services:
 
 - Go backend: `http://localhost:8080`
@@ -91,6 +93,9 @@ Use the Go CLI directly from `seshat-core-go`:
 ```bash
 cd seshat-core-go
 go run ./cmd/seshat --help
+go run ./cmd/seshat config doctor ../configs/seshat.dev.yaml
+go run ./cmd/seshat config print --config ../configs/seshat.dev.yaml
+go run ./cmd/seshat serve --config ../configs/seshat.dev.yaml
 go run ./cmd/seshat file ../examples/logs.txt
 go run ./cmd/seshat file ../examples/logs.txt --service billing
 go run ./cmd/seshat schema validate ../examples/events.yaml
@@ -118,6 +123,8 @@ The Go backend exposes:
 
 - `GET /health`
 - `GET /metrics`
+- `GET /api/runtime/config`
+- `GET /api/config` as a compatibility alias
 - `GET /api/schema`
 - `PUT /api/schema`
 - `GET /api/schema/raw`
@@ -156,12 +163,48 @@ Supported ingestion paths:
 
 The runtime redacts sensitive values before classification and storage.
 
-Stage 2 source management is intended for local/dev use until Stage 4 Security Baseline. The source registry is in-memory; Stage 3 will add runtime configuration and policy through `seshat.yaml`.
+Source management is intended for local/dev use until Stage 4 Security Baseline. The source registry remains in-memory, but Stage 3 allows `file_tail` sources to be declared in `seshat.yaml` and created at startup. API-created sources remain available for local/dev workflows.
 
 Source docs:
 
 - `docs/ingestion.md`
 - `docs/sources.md`
+
+## Runtime Configuration
+
+Runtime/system config uses `seshat.yaml`.
+
+Semantic schema uses `events.yaml`.
+
+```txt
+events.yaml  -> what logs mean semantically
+seshat.yaml  -> how the Seshat runtime operates
+```
+
+Config precedence:
+
+```txt
+defaults -> seshat.yaml -> environment variables -> CLI flags
+```
+
+Useful commands:
+
+```bash
+cd seshat-core-go
+go run ./cmd/seshat config doctor ../configs/seshat.dev.yaml
+go run ./cmd/seshat config print --config ../configs/seshat.dev.yaml
+go run ./cmd/seshat serve --config ../configs/seshat.dev.yaml
+```
+
+Example configs:
+
+- `configs/seshat.dev.yaml`
+- `configs/seshat.docker.yaml`
+- `configs/seshat.production.example.yaml`
+
+Do not put secrets directly in `seshat.yaml`; use env references such as `SESHAT_INGEST_TOKEN`.
+
+See `docs/configuration.md` and `docs/security-policies.md`.
 
 ## Schema Quality
 
@@ -202,6 +245,9 @@ Key metric families:
 - `seshat_source_errors_total`
 - `seshat_source_last_seen_timestamp_seconds`
 - `seshat_source_running`
+- `seshat_config_loaded`
+- `seshat_config_warnings_total`
+- `seshat_config_last_reload_timestamp_seconds`
 
 Allowed Prometheus labels:
 
@@ -213,6 +259,7 @@ Allowed Prometheus labels:
 - `source_type`
 - `status`
 - `reason`
+- `source`
 
 High-cardinality labels such as IDs, emails, IP addresses, tokens, raw messages, and dynamic paths are forbidden.
 
@@ -246,6 +293,7 @@ Release hardening docs:
 - `docs/ci.md`
 - `docs/release-checklist.md`
 - `docs/security-notes.md`
+- `docs/security-policies.md`
 - `docs/versioning.md`
 - `docs/releases/v0.8.md`
 - `docs/releases/v0.9.md`

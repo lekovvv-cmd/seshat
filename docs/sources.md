@@ -15,6 +15,7 @@ Each source exposes:
 - `id`
 - `name`
 - `type`
+- `origin`
 - `status`
 - `service`
 - `created_at`
@@ -70,6 +71,40 @@ List sources:
 ```bash
 curl http://localhost:8080/api/sources
 ```
+
+## Source Origin
+
+Stage 3 adds source origin:
+
+- `origin: config` means the source came from `seshat.yaml`.
+- `origin: api` means the source was created through the runtime API/UI.
+
+Config-managed sources cannot be deleted through the runtime API. Edit `seshat.yaml` and restart the runtime.
+
+API-created sources are still in-memory and can be started, stopped, and deleted through `/api/sources`.
+
+## Config-Managed Sources
+
+Declare file-tail sources in `seshat.yaml`:
+
+```yaml
+sources:
+  - name: "local-app-log"
+    type: "file_tail"
+    service: "app"
+    enabled: true
+    config:
+      path: "./tmp/app.log"
+      start_at: "end"
+      poll_interval_ms: 1000
+```
+
+At startup:
+
+- all configured sources are created in the registry;
+- `enabled: true` sources are started;
+- `enabled: false` sources remain configured;
+- source state is visible in `/api/sources` and the Sources page.
 
 ## File Tail Adapter
 

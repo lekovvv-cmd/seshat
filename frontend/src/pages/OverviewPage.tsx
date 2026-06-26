@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
-import { getEvents, getHealth, getMetrics, getSchemaQuality, getSources, getStats, loadDemo, resetDemo } from "../api/client";
+import { getConfigStatus, getEvents, getHealth, getMetrics, getSchemaQuality, getSources, getStats, loadDemo, resetDemo } from "../api/client";
 import { Button } from "../components/Button";
 import { EventTable } from "../components/EventTable";
 import { MetricsPanel } from "../components/MetricsPanel";
 import { StatCard } from "../components/StatCard";
 import { UnknownRatioBar } from "../components/UnknownRatioBar";
-import { ClassificationResult, HealthResponse, SchemaQualityReport, SourceSummary, Stats } from "../types";
+import { ClassificationResult, HealthResponse, RuntimeConfigStatus, SchemaQualityReport, SourceSummary, Stats } from "../types";
 import { formatRatio, unknownRatioTone } from "../utils/status";
 import { Alert } from "../components/ui/Alert";
 import { Card, CardHeader } from "../components/ui/Card";
@@ -46,6 +46,7 @@ export function OverviewPage() {
   const [stats, setStats] = useState<Stats>(emptyStats);
   const [events, setEvents] = useState<ClassificationResult[]>([]);
   const [health, setHealth] = useState<HealthResponse | null>(null);
+  const [configStatus, setConfigStatus] = useState<RuntimeConfigStatus | null>(null);
   const [sources, setSources] = useState<SourceSummary>(emptySourceSummary);
   const [quality, setQuality] = useState<SchemaQualityReport | null>(null);
   const [metricsReady, setMetricsReady] = useState(false);
@@ -56,17 +57,19 @@ export function OverviewPage() {
     setLoading(true);
     setError(null);
     try {
-      const [nextStats, nextEvents, nextHealth, nextQuality, nextSources, metrics] = await Promise.all([
+      const [nextStats, nextEvents, nextHealth, nextQuality, nextSources, nextConfigStatus, metrics] = await Promise.all([
         getStats(),
         getEvents({ limit: 12 }),
         getHealth(),
         getSchemaQuality(),
         getSources(),
+        getConfigStatus(),
         getMetrics()
       ]);
       setStats(nextStats);
       setEvents(nextEvents);
       setHealth(nextHealth);
+      setConfigStatus(nextConfigStatus);
       setQuality(nextQuality);
       setSources(nextSources.summary);
       setMetricsReady(metrics.includes("seshat_log_events_total"));
@@ -131,6 +134,11 @@ export function OverviewPage() {
           label="Schema"
           detail={quality?.validationStatus ?? "loading"}
           tone={quality ? (quality.validationStatus === "valid" ? "success" : "danger") : "unknown"}
+        />
+        <StatusPill
+          label="Config"
+          detail={configStatus ? (configStatus.source.loaded ? "seshat.yaml loaded" : "defaults") : "loading"}
+          tone={configStatus ? (configStatus.warnings.length > 0 ? "warning" : configStatus.source.loaded ? "success" : "neutral") : "unknown"}
         />
         <StatusPill label="Metrics export" detail={metricsReady ? "emitting" : "waiting for samples"} tone={metricsReady ? "success" : "warning"} />
         <StatusPill

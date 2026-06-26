@@ -25,22 +25,39 @@ type sourceRecord struct {
 }
 
 type Registry struct {
-	mu           sync.RWMutex
-	processor    Processor
-	sources      map[string]*sourceRecord
-	nextID       int
-	maxLineBytes int
-	errors       map[string]MetricReasonCounter
-	dropped      map[string]MetricReasonCounter
+	mu              sync.RWMutex
+	processor       Processor
+	sources         map[string]*sourceRecord
+	nextID          int
+	maxLineBytes    int
+	minPollInterval time.Duration
+	maxPollInterval time.Duration
+	errors          map[string]MetricReasonCounter
+	dropped         map[string]MetricReasonCounter
 }
 
 func NewRegistry(processor Processor) *Registry {
+	return NewRegistryWithOptions(processor, RegistryOptions{})
+}
+
+func NewRegistryWithOptions(processor Processor, options RegistryOptions) *Registry {
+	if options.MinPollInterval <= 0 {
+		options.MinPollInterval = minPollInterval
+	}
+	if options.MaxPollInterval <= 0 {
+		options.MaxPollInterval = maxPollInterval
+	}
+	if options.MaxLineBytes <= 0 {
+		options.MaxLineBytes = defaultMaxLineBytes
+	}
 	return &Registry{
-		processor:    processor,
-		sources:      map[string]*sourceRecord{},
-		maxLineBytes: defaultMaxLineBytes,
-		errors:       map[string]MetricReasonCounter{},
-		dropped:      map[string]MetricReasonCounter{},
+		processor:       processor,
+		sources:         map[string]*sourceRecord{},
+		maxLineBytes:    options.MaxLineBytes,
+		minPollInterval: options.MinPollInterval,
+		maxPollInterval: options.MaxPollInterval,
+		errors:          map[string]MetricReasonCounter{},
+		dropped:         map[string]MetricReasonCounter{},
 	}
 }
 
@@ -51,7 +68,7 @@ func (r *Registry) Create(request CreateRequest) (Source, error) {
 	if request.Type != SourceTypeFileTail {
 		return Source{}, fmt.Errorf("source type %q is planned but not implemented in Stage 2", request.Type)
 	}
-	config, err := parseFileTailConfig(request.Config)
+	config, err := r.parseFileTailConfig(request.Config)
 	if err != nil {
 		return Source{}, err
 	}
@@ -60,6 +77,10 @@ func (r *Registry) Create(request CreateRequest) (Source, error) {
 		name = "file-tail"
 	}
 	service := safeLabelValue(request.Service)
+	origin := request.Origin
+	if origin == "" {
+		origin = OriginAPI
+	}
 	now := time.Now().UTC().Format(time.RFC3339Nano)
 
 	r.mu.Lock()
@@ -70,6 +91,7 @@ func (r *Registry) Create(request CreateRequest) (Source, error) {
 			ID:            id,
 			Name:          name,
 			Type:          request.Type,
+			Origin:        origin,
 			Status:        StatusConfigured,
 			Service:       service,
 			CreatedAt:     now,
@@ -188,6 +210,9 @@ func (r *Registry) Delete(id string) error {
 	}
 	if record.cancel != nil || record.source.Status == StatusRunning || record.source.Status == StatusStarting || record.source.Status == StatusStopping || record.source.Status == StatusDegraded {
 		return errors.New("stop source before deleting it")
+	}
+	if record.source.Origin == OriginConfig {
+		return errors.New("config-managed source cannot be deleted from runtime API; edit seshat.yaml and restart")
 	}
 	delete(r.sources, id)
 	return nil
@@ -387,7 +412,7 @@ func (r *Registry) incrementDroppedLocked(sourceType SourceType, reason string) 
 	r.dropped[key] = counter
 }
 
-func parseFileTailConfig(config map[string]any) (FileTailConfig, error) {
+func (r *Registry) parseFileTailConfig(config map[string]any) (FileTailConfig, error) {
 	out := FileTailConfig{
 		StartAt:        StartAtEnd,
 		PollInterval:   defaultPollInterval,
@@ -413,8 +438,8 @@ func parseFileTailConfig(config map[string]any) (FileTailConfig, error) {
 	}
 	if interval, ok := intValue(config["poll_interval_ms"]); ok {
 		duration := time.Duration(interval) * time.Millisecond
-		if duration < minPollInterval || duration > maxPollInterval {
-			return out, fmt.Errorf("file_tail config.poll_interval_ms must be between %d and %d", int(minPollInterval/time.Millisecond), int(maxPollInterval/time.Millisecond))
+		if duration < r.minPollInterval || duration > r.maxPollInterval {
+			return out, fmt.Errorf("file_tail config.poll_interval_ms must be between %d and %d", int(r.minPollInterval/time.Millisecond), int(r.maxPollInterval/time.Millisecond))
 		}
 		out.PollInterval = duration
 		out.PollIntervalMS = interval

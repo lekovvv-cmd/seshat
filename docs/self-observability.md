@@ -38,6 +38,21 @@ Allowed source metric labels are bounded:
 
 Forbidden source labels include source id, source name, file path, raw error, raw line, container id, request id, trace id, user id, and order id.
 
+## Config Metrics
+
+Stage 3 adds runtime config self-observability:
+
+- `seshat_config_loaded{source}`
+- `seshat_config_warnings_total{reason}`
+- `seshat_config_last_reload_timestamp_seconds`
+
+Allowed config metric labels are bounded:
+
+- `source`: `defaults` or `file`;
+- `reason`: bounded doctor warning code.
+
+The config file path is not exposed as a metric label.
+
 ## Safety
 
 Metrics must not expose raw logs, IDs, emails, IPs, tokens, or unbounded labels.
@@ -50,4 +65,5 @@ Metrics must not expose raw logs, IDs, emails, IPs, tokens, or unbounded labels.
 curl http://localhost:8080/metrics
 curl "http://localhost:9090/api/v1/query?query=seshat_go_runtime_info"
 curl "http://localhost:9090/api/v1/query?query=seshat_sources_total"
+curl "http://localhost:9090/api/v1/query?query=seshat_config_loaded"
 ```

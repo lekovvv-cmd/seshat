@@ -8,6 +8,7 @@ import {
   SchemaQualityReport,
   SchemaUpdateResponse,
   CreateSourceRequest,
+  RuntimeConfigStatus,
   Source,
   SourcesResponse,
   Stats
@@ -100,6 +101,10 @@ export function ingestLogs(lines: string[], service?: string): Promise<IngestRes
 
 export function getSources(): Promise<SourcesResponse> {
   return request<SourcesResponse>("/api/sources");
+}
+
+export function getConfigStatus(): Promise<RuntimeConfigStatus> {
+  return request<RuntimeConfigStatus>("/api/runtime/config");
 }
 
 export async function createSource(payload: CreateSourceRequest): Promise<Source> {

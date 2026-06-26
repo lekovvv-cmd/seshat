@@ -44,7 +44,15 @@ Frontend builds must target:
 VITE_API_BASE_URL=http://localhost:8080
 ```
 
-Stage 2 source endpoints:
+Stage 3 config status endpoint:
+
+```txt
+GET /api/runtime/config
+```
+
+`/api/runtime/config` exposes safe runtime config status only. It must not expose secret values. `/api/config` remains available as a compatibility alias.
+
+Source endpoints:
 
 ```txt
 GET    /api/sources
@@ -55,7 +63,26 @@ POST   /api/sources/{id}/stop
 DELETE /api/sources/{id}
 ```
 
-The source registry is in-memory in Stage 2. Source config is intentionally not persisted until Stage 3 introduces `seshat.yaml`.
+The source registry remains in-memory. Sources declared in `seshat.yaml` are recreated at startup with `origin: config`. Sources created through the API/UI have `origin: api`.
+
+Config-managed sources cannot be deleted through the runtime API. Edit `seshat.yaml` and restart.
+
+## Configuration Contract
+
+`events.yaml` and `seshat.yaml` are separate contracts:
+
+```txt
+events.yaml  -> semantic event schema
+seshat.yaml  -> runtime/system configuration
+```
+
+Config precedence:
+
+```txt
+defaults -> seshat.yaml -> environment variables -> CLI flags
+```
+
+Secrets must be referenced through env vars, not stored directly in YAML.
 
 ## Historical Contract
 

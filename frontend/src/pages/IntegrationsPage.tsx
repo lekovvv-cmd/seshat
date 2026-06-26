@@ -1,19 +1,21 @@
 import { useEffect, useMemo, useState } from "react";
-import { getMetrics } from "../api/client";
+import { getConfigStatus, getMetrics } from "../api/client";
 import { Button } from "../components/Button";
 import { CodeBlock } from "../components/CodeBlock";
 import { RawMetricsViewer } from "../components/RawMetricsViewer";
+import { RuntimeConfigStatus } from "../types";
 import { Alert } from "../components/ui/Alert";
 import { Badge } from "../components/ui/Badge";
 import { Card, CardHeader } from "../components/ui/Card";
 import { SectionHeader } from "../components/ui/SectionHeader";
 import { Tabs } from "../components/ui/Tabs";
 
-type IntegrationsTab = "prometheus" | "grafana" | "raw";
+type IntegrationsTab = "prometheus" | "grafana" | "runtime" | "raw";
 
 const tabs = [
   { key: "prometheus", label: "Prometheus Export" },
   { key: "grafana", label: "Grafana" },
+  { key: "runtime", label: "Runtime Config" },
   { key: "raw", label: "Raw metrics" }
 ] satisfies Array<{ key: IntegrationsTab; label: string }>;
 
@@ -36,7 +38,9 @@ const expectedFamilies = [
   "seshat_source_lines_dropped_total",
   "seshat_source_errors_total",
   "seshat_source_last_seen_timestamp_seconds",
-  "seshat_source_running"
+  "seshat_source_running",
+  "seshat_config_loaded",
+  "seshat_config_last_reload_timestamp_seconds"
 ];
 
 const forbiddenLabels = ["user_id", "order_id", "request_id", "email", "ip", "token", "raw_log", "path"];
@@ -52,6 +56,7 @@ function hasForbiddenLabels(metrics: string): boolean {
 export function IntegrationsPage() {
   const [activeTab, setActiveTab] = useState<IntegrationsTab>("prometheus");
   const [metrics, setMetrics] = useState("");
+  const [configStatus, setConfigStatus] = useState<RuntimeConfigStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -66,7 +71,9 @@ export function IntegrationsPage() {
     setLoading(true);
     setError(null);
     try {
-      setMetrics(await getMetrics());
+      const [nextMetrics, nextConfigStatus] = await Promise.all([getMetrics(), getConfigStatus()]);
+      setMetrics(nextMetrics);
+      setConfigStatus(nextConfigStatus);
     } catch (nextError) {
       setError(nextError instanceof Error ? nextError.message : "Could not load metrics");
     } finally {
@@ -91,7 +98,7 @@ export function IntegrationsPage() {
         description="Prometheus and Grafana integration surface for Seshat's low-cardinality semantic metrics."
         actions={
           <Button onClick={refreshMetrics} disabled={loading}>
-            {loading ? "Refreshing..." : "Refresh metrics"}
+            {loading ? "Refreshing..." : "Refresh integrations"}
           </Button>
         }
       />
@@ -183,7 +190,76 @@ export function IntegrationsPage() {
         </div>
       ) : null}
 
+      {activeTab === "runtime" ? (
+        <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_420px]">
+          <Card padding="md">
+            <CardHeader title="Runtime configuration" description="Safe resolved config status from /api/runtime/config. Secret values are never exposed." />
+            {configStatus ? (
+              <div className="mt-4 grid gap-3 md:grid-cols-2">
+                <RuntimeRow label="Config source" value={configStatus.source.loaded ? configStatus.source.path : "built-in defaults"} tone={configStatus.source.loaded ? "success" : "neutral"} />
+                <RuntimeRow label="Version" value={configStatus.version} tone="info" />
+                <RuntimeRow label="Listen" value={configStatus.server.listen} tone="neutral" />
+                <RuntimeRow label="Schema path" value={configStatus.schema.path} tone="neutral" />
+                <RuntimeRow label="Storage" value={configStatus.storage.mode} tone="info" />
+                <RuntimeRow label="Redaction" value={configStatus.redaction.enabled ? `${configStatus.redaction.fields_count} fields` : "disabled"} tone={configStatus.redaction.enabled ? "success" : "danger"} />
+                <RuntimeRow label="Metrics" value={configStatus.metrics.enabled ? configStatus.metrics.path : "disabled"} tone={configStatus.metrics.enabled ? "success" : "danger"} />
+                <RuntimeRow label="UI mode" value={configStatus.security.ui_mode} tone={configStatus.security.ui_mode === "local_dev" ? "warning" : "info"} />
+                <RuntimeRow
+                  label="Ingest token"
+                  value={configStatus.security.ingest_token_enabled ? `${configStatus.security.ingest_token_env} ${configStatus.security.ingest_token_value_set ? "[set]" : "[unset]"}` : "disabled"}
+                  tone={configStatus.security.ingest_token_enabled && configStatus.security.ingest_token_value_set ? "success" : "warning"}
+                />
+                <RuntimeRow label="Config sources" value={`${configStatus.sources.enabled} enabled / ${configStatus.sources.disabled} disabled`} tone={configStatus.sources.enabled > 0 ? "success" : "neutral"} />
+                <RuntimeRow label="Max line bytes" value={String(configStatus.limits.max_line_bytes)} tone="neutral" />
+                <RuntimeRow label="Max batch lines" value={String(configStatus.limits.max_batch_lines)} tone="neutral" />
+              </div>
+            ) : (
+              <Alert title="Config status loading" tone="info">Refresh integrations to load runtime config status.</Alert>
+            )}
+          </Card>
+
+          <Card padding="md">
+            <CardHeader title="Warnings and reload policy" description="Stage 3 exposes policy status but does not implement hot source reload." />
+            {configStatus ? (
+              <div className="mt-4 grid gap-3">
+                {configStatus.warnings.length > 0 ? (
+                  configStatus.warnings.map((warning) => (
+                    <Alert key={warning.code} title={warning.code} tone="warning">
+                      {warning.message}
+                    </Alert>
+                  ))
+                ) : (
+                  <Alert title="No config warnings" tone="success">Resolved runtime config has no doctor warnings.</Alert>
+                )}
+                <div className="grid gap-2 rounded-lg border border-[#D9DEE5] bg-[#FAFBFC] p-3 text-sm">
+                  {Object.entries(configStatus.reload).map(([key, value]) => (
+                    <div key={key} className="flex items-center justify-between gap-3">
+                      <span className="font-semibold text-[#526071]">{key}</span>
+                      <Badge tone={value === "reloadable" ? "success" : "neutral"} mono>{value}</Badge>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+          </Card>
+        </div>
+      ) : null}
+
       {activeTab === "raw" ? <RawMetricsViewer /> : null}
+    </div>
+  );
+}
+
+type RuntimeRowTone = "success" | "warning" | "danger" | "info" | "neutral";
+
+function RuntimeRow({ label, value, tone }: { label: string; value: string; tone: RuntimeRowTone }) {
+  return (
+    <div className="rounded-lg border border-[#D9DEE5] bg-[#FAFBFC] p-3">
+      <div className="text-xs font-bold uppercase text-[#7A8699]">{label}</div>
+      <div className="mt-1 flex items-center justify-between gap-3">
+        <span className="min-w-0 truncate font-mono text-sm font-bold text-[#111827]">{value}</span>
+        <Badge tone={tone} uppercase>{tone}</Badge>
+      </div>
     </div>
   );
 }

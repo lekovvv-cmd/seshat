@@ -6,11 +6,36 @@ import (
 	"strings"
 	"time"
 
+	runtimeconfig "github.com/lekovvv-cmd/seshat/seshat-core-go/internal/config"
 	"github.com/lekovvv-cmd/seshat/seshat-core-go/internal/sources"
 	"github.com/lekovvv-cmd/seshat/seshat-core-go/internal/store"
 )
 
-func Render(snapshot store.MetricsSnapshot, sourceSnapshot sources.MetricsSnapshot, startedAt time.Time) string {
+type ConfigSnapshot struct {
+	Loaded         bool
+	Source         string
+	WarningReasons []string
+	LoadedAt       time.Time
+}
+
+func ConfigSnapshotFromResolved(resolved runtimeconfig.Resolved) ConfigSnapshot {
+	source := "defaults"
+	if resolved.Source.Loaded {
+		source = "file"
+	}
+	reasons := make([]string, 0, len(resolved.Warnings))
+	for _, warning := range resolved.Warnings {
+		reasons = append(reasons, warning.Code)
+	}
+	return ConfigSnapshot{
+		Loaded:         resolved.Source.Loaded,
+		Source:         source,
+		WarningReasons: reasons,
+		LoadedAt:       resolved.LoadedAt,
+	}
+}
+
+func Render(snapshot store.MetricsSnapshot, sourceSnapshot sources.MetricsSnapshot, configSnapshot ConfigSnapshot, startedAt time.Time) string {
 	var b strings.Builder
 	b.WriteString("# HELP seshat_processed_logs_total Total processed log lines by service.\n")
 	b.WriteString("# TYPE seshat_processed_logs_total counter\n")
@@ -56,8 +81,35 @@ func Render(snapshot store.MetricsSnapshot, sourceSnapshot sources.MetricsSnapsh
 	b.WriteString("# HELP seshat_go_uptime_seconds Go runtime uptime in seconds.\n")
 	b.WriteString("# TYPE seshat_go_uptime_seconds gauge\n")
 	fmt.Fprintf(&b, "seshat_go_uptime_seconds %.0f\n", time.Since(startedAt).Seconds())
+	renderConfigMetrics(&b, configSnapshot)
 	renderSourceMetrics(&b, sourceSnapshot)
 	return b.String()
+}
+
+func renderConfigMetrics(b *strings.Builder, snapshot ConfigSnapshot) {
+	loadedValue := 0
+	if snapshot.Loaded {
+		loadedValue = 1
+	}
+	b.WriteString("# HELP seshat_config_loaded Runtime config file loaded state by bounded source.\n")
+	b.WriteString("# TYPE seshat_config_loaded gauge\n")
+	fmt.Fprintf(b, "seshat_config_loaded{source=%q} %d\n", snapshot.Source, loadedValue)
+	b.WriteString("# HELP seshat_config_warnings_total Runtime config warning count by bounded reason.\n")
+	b.WriteString("# TYPE seshat_config_warnings_total gauge\n")
+	warnings := map[string]int{}
+	for _, reason := range snapshot.WarningReasons {
+		warnings[reason]++
+	}
+	for _, reason := range sortedKeys(warnings) {
+		fmt.Fprintf(b, "seshat_config_warnings_total{reason=%q} %d\n", reason, warnings[reason])
+	}
+	b.WriteString("# HELP seshat_config_last_reload_timestamp_seconds Unix timestamp for the last resolved runtime config load.\n")
+	b.WriteString("# TYPE seshat_config_last_reload_timestamp_seconds gauge\n")
+	if snapshot.LoadedAt.IsZero() {
+		fmt.Fprintf(b, "seshat_config_last_reload_timestamp_seconds 0\n")
+	} else {
+		fmt.Fprintf(b, "seshat_config_last_reload_timestamp_seconds %.0f\n", float64(snapshot.LoadedAt.Unix()))
+	}
 }
 
 func renderSourceMetrics(b *strings.Builder, snapshot sources.MetricsSnapshot) {
