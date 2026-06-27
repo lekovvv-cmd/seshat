@@ -12,6 +12,7 @@ Seshat is cloud-native inspired and Prometheus/Grafana compatible. It is not cla
 - Stage 3: Runtime Configuration and Policy through `seshat.yaml`
 - Stage 4: Security Baseline
 - Stage 5: Public Open-Source Readiness
+- Stage 5.1: Finalize Apache License 2.0
 
 ## Next
 

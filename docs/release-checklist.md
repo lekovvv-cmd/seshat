@@ -42,7 +42,7 @@ Verify:
 
 ## Security Checks
 
-- `LICENSE` has been replaced with the owner-approved license before any public open-source announcement.
+- `LICENSE` contains the Apache License 2.0 text and package metadata uses `Apache-2.0`.
 - `CHANGELOG.md` and `VERSION` match the intended release.
 - `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, issue templates, and PR template are present.
 - `security.ui.mode` is intentional for the target release config.

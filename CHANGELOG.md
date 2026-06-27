@@ -6,6 +6,7 @@ Seshat is pre-1.0. Breaking changes may happen before a stable release, but they
 
 ### Added
 
+- Apache License 2.0 project license with SPDX identifier `Apache-2.0`.
 - Public open-source readiness docs.
 - Local CLI build story through `npm run build:cli` and `bin/seshat`.
 - Makefile wrappers for common development commands.

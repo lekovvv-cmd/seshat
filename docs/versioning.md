@@ -21,7 +21,7 @@ Breaking changes before `1.0.0` require an explicit migration note and updated r
 
 ## Release Hygiene
 
-`CHANGELOG.md` records public-facing changes. Stage 15 will add release binaries, checksums, SBOM policy, Docker image tag policy, and install scripts.
+`CHANGELOG.md` records public-facing changes. Project licensing is Apache License 2.0 with SPDX identifier `Apache-2.0`. Stage 15 will add release binaries, checksums, SBOM policy, Docker image tag policy, and install scripts.
 
 ## Node Removal
 

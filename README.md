@@ -4,7 +4,7 @@
 ![Go](https://img.shields.io/badge/Go-1.22+-00ADD8)
 ![React](https://img.shields.io/badge/React-Vite-61DAFB)
 ![Prometheus](https://img.shields.io/badge/Prometheus-compatible-E6522C)
-![License](https://img.shields.io/badge/license-pending-lightgrey)
+![License](https://img.shields.io/badge/license-Apache--2.0-blue)
 
 Deterministic semantic metrics from logs.
 
@@ -409,6 +409,6 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.
 
 ## License
 
-No open-source license has been selected yet. See [LICENSE](LICENSE).
+Licensed under the Apache License 2.0.
 
-Before public release, the project owner should replace the placeholder license with the selected license text.
+SPDX identifier: `Apache-2.0`. See [LICENSE](LICENSE).
