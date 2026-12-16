@@ -56,7 +56,7 @@ async function request<T>(path: string, init?: RequestInit, options?: RequestOpt
   const response = await fetch(`${API_BASE_URL}${path}`, {
     ...init,
     headers: {
-      "Content-Type": "application/json",
+      ...(init?.body ? { "Content-Type": "application/json" } : {}),
       ...authHeaders(options?.auth),
       ...(init?.headers ?? {})
     }
@@ -88,12 +88,12 @@ function queryString(filters: EventFilters): string {
   return serialized ? `?${serialized}` : "";
 }
 
-export function getHealth(): Promise<HealthResponse> {
-  return request<HealthResponse>("/health");
+export function getHealth(signal?: AbortSignal): Promise<HealthResponse> {
+  return request<HealthResponse>("/health", { signal });
 }
 
-export function getStats(): Promise<Stats> {
-  return request<Stats>("/api/stats");
+export function getStats(signal?: AbortSignal): Promise<Stats> {
+  return request<Stats>("/api/stats", { signal });
 }
 
 export async function getEvents(filters: EventFilters = {}): Promise<ClassificationResult[]> {
@@ -138,12 +138,12 @@ export function ingestLogs(lines: string[], service?: string): Promise<IngestRes
   }, { auth: true });
 }
 
-export function getSources(): Promise<SourcesResponse> {
-  return request<SourcesResponse>("/api/sources");
+export function getSources(signal?: AbortSignal): Promise<SourcesResponse> {
+  return request<SourcesResponse>("/api/sources", { signal });
 }
 
-export function getConfigStatus(): Promise<RuntimeConfigStatus> {
-  return request<RuntimeConfigStatus>("/api/runtime/config");
+export function getConfigStatus(signal?: AbortSignal): Promise<RuntimeConfigStatus> {
+  return request<RuntimeConfigStatus>("/api/runtime/config", { signal });
 }
 
 export async function createSource(payload: CreateSourceRequest): Promise<Source> {
@@ -184,8 +184,8 @@ export function resetDemo(): Promise<{ ok: true; message: string; stats: Stats }
   return request("/api/demo/reset", { method: "POST", body: JSON.stringify({}) }, { auth: true });
 }
 
-export async function getMetrics(): Promise<string> {
-  const response = await fetch(`${API_BASE_URL}/metrics`);
+export async function getMetrics(path: string, signal?: AbortSignal): Promise<string> {
+  const response = await fetch(`${API_BASE_URL}${path}`, { signal });
   if (!response.ok) {
     throw new Error(`Request failed with HTTP ${response.status}`);
   }

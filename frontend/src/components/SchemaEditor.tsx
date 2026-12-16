@@ -1,23 +1,13 @@
-import { useEffect, useMemo, useState } from "react";
-import { EventSchema } from "../types";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Download, FileCode2, Search, Upload, X } from "lucide-react";
+import type { EventSchema } from "../types";
 import { Button } from "./Button";
 import { SeverityBadge } from "./SeverityBadge";
-import { Badge } from "./ui/Badge";
 import { Card, CardHeader } from "./ui/Card";
-import {
-  DataTable,
-  tableBodyClassName,
-  tableCellClassName,
-  tableClassName,
-  tableHeadClassName,
-  tableHeaderCellClassName
-} from "./ui/DataTable";
 
 type SchemaEditorProps = {
   value: string;
   schema: EventSchema | null;
-  status: string | null;
-  error: string | null;
   onChange: (value: string) => void;
   onApply: () => void;
   onDownload: () => void;
@@ -26,127 +16,95 @@ type SchemaEditorProps = {
   writeBlockedReason?: string | null;
 };
 
-export function SchemaEditor({
-  value,
-  schema,
-  status,
-  error,
-  onChange,
-  onApply,
-  onDownload,
-  onImportFile,
-  highlightEventType,
-  writeBlockedReason
-}: SchemaEditorProps) {
-  const [eventFilter, setEventFilter] = useState(highlightEventType ?? "");
+export function SchemaEditor({ value, schema, onChange, onApply, onDownload, onImportFile, highlightEventType, writeBlockedReason }: SchemaEditorProps) {
+  const [eventFilter, setEventFilter] = useState("");
+  const [selected, setSelected] = useState<string>();
+  const [missing, setMissing] = useState("");
+  const editor = useRef<HTMLTextAreaElement>(null);
+  const gutter = useRef<HTMLPreElement>(null);
+  const lines = useMemo(() => Array.from({ length: value.split("\n").length }, (_, i) => i + 1).join("\n"), [value]);
   const events = useMemo(() => {
     const normalized = eventFilter.trim().toLowerCase();
-    if (!normalized) return schema?.events ?? [];
-    return (schema?.events ?? []).filter((event) =>
-      [event.name, event.component, event.severity, event.description].some((value) => value.toLowerCase().includes(normalized))
+    return (schema?.events ?? []).filter(event =>
+      [event.name, event.component, event.severity, event.description].some(text => text.toLowerCase().includes(normalized))
     );
   }, [schema, eventFilter]);
 
-  useEffect(() => {
-    if (highlightEventType) {
-      setEventFilter(highlightEventType);
+  function jumpToRule(name: string) {
+    const input = editor.current;
+    if (!input) return;
+    const match = Array.from(input.value.matchAll(/^[ \t]*(?:-\s*)?name:\s*["']?([^\s"'#]+)/gm)).find(m => m[1] === name);
+    if (!match) {
+      setMissing(name);
+      return;
     }
-  }, [highlightEventType]);
+    setMissing("");
+    setSelected(name);
+    const start = match.index! + match[0].lastIndexOf(name);
+    const line = input.value.slice(0, start).split("\n").length - 1;
+    input.focus({ preventScroll: true });
+    input.setSelectionRange(start, start + name.length);
+    input.scrollTop = Math.max(0, (line - 2) * parseFloat(getComputedStyle(input).lineHeight));
+    input.scrollLeft = 0;
+    if (input.getBoundingClientRect().bottom < 100) input.scrollIntoView({ block: "center" });
+  }
+
+  useEffect(() => {
+    if (highlightEventType && schema) jumpToRule(highlightEventType);
+  }, [highlightEventType, schema]);
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_520px]">
-      <Card padding="md">
-        <CardHeader
-          title="Runtime YAML schema"
-          description="UNKNOWN is mandatory. Imported packs change runtime classification only after validation and apply."
-          actions={
-            <>
-            <label className="inline-flex min-h-9 cursor-pointer items-center justify-center rounded-md border border-[#D9DEE5] bg-white px-3.5 py-1.5 text-sm font-semibold text-[#111827] transition hover:border-[#AEB7C4] hover:bg-[#F7F8FA] focus-within:ring-2 focus-within:ring-[#E6532E] focus-within:ring-offset-2">
-              Import YAML
-              <input
-                accept=".yaml,.yml,text/yaml,application/x-yaml"
-                className="sr-only"
-                type="file"
-                onChange={(event) => {
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(340px,1fr)]">
+      <Card padding="none" className="flex flex-col overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-3 p-4">
+          <h2 className="flex items-center gap-2"><FileCode2 size={17} className="text-orange" />Runtime YAML</h2>
+          <div className="flex flex-wrap gap-2">
+            <label className="btn btn-secondary btn-sm cursor-pointer focus-within:ring-2 focus-within:ring-orange">
+              <Upload size={14} />Import YAML
+              <input accept=".yaml,.yml,text/yaml,application/x-yaml" className="sr-only" type="file"
+                onChange={event => {
                   const file = event.target.files?.[0];
-                  if (file) {
-                    onImportFile(file);
-                  }
+                  if (file) onImportFile(file);
                   event.target.value = "";
-                }}
-              />
+                }} />
             </label>
-            <Button onClick={onDownload}>Download schema</Button>
-            <Button variant="primary" onClick={onApply} disabled={Boolean(writeBlockedReason)}>
-              Validate & Apply Schema
-            </Button>
-            </>
-          }
-        />
-        <div className="mt-4 rounded-lg border border-[#F5D89B] bg-[#FFF7E6] px-3 py-2 text-sm leading-5 text-[#B7791F]">
-          Applying a schema affects classification immediately. Run schema quality checks after changes.
-        </div>
-        <textarea
-          className="mt-4 min-h-[560px] w-full rounded-lg border border-[#D9DEE5] bg-[#FAFBFC] p-3 font-mono text-xs leading-6 outline-none"
-          value={value}
-          onChange={(event) => onChange(event.target.value)}
-          spellCheck={false}
-        />
-        {status ? <div className="mt-3 rounded-lg border border-[#BFE7D1] bg-[#EAF7F0] px-3 py-2 text-sm text-[#16875A]">{status}</div> : null}
-        {error ? <div className="mt-3 rounded-lg border border-[#F1B7B7] bg-[#FDECEC] px-3 py-2 text-sm text-[#C53030]">{error}</div> : null}
-      </Card>
-
-      <Card padding="none">
-        <div className="p-4">
-          <CardHeader title="Parsed events" description="Current runtime event inventory from the YAML schema." />
-          <div className="mt-4">
-            <label className="grid gap-1">
-              <span className="text-xs font-bold uppercase text-[#7A8699]">Search rules</span>
-              <input
-                className="rounded-md border border-[#D9DEE5] px-3 py-2 font-mono text-sm"
-                placeholder="PAYMENT_FAILED"
-                value={eventFilter}
-                onChange={(event) => setEventFilter(event.target.value)}
-              />
-            </label>
+            <Button size="sm" onClick={onDownload} disabled={!value} title="Download schema"><Download size={14} />Download</Button>
+            <Button size="sm" variant="primary" onClick={onApply} disabled={!!writeBlockedReason || !value.trim()}>Validate &amp; apply</Button>
           </div>
         </div>
-        <DataTable className="rounded-none border-x-0 border-b-0">
-          <table className={tableClassName}>
-            <thead className={tableHeadClassName}>
-              <tr>
-                <th className={tableHeaderCellClassName}>Event type</th>
-                <th className={tableHeaderCellClassName}>Severity</th>
-                <th className={tableHeaderCellClassName}>Component</th>
-                <th className={tableHeaderCellClassName}>Patterns</th>
-                <th className={tableHeaderCellClassName}>Keywords</th>
-                <th className={tableHeaderCellClassName}>Examples</th>
-              </tr>
-            </thead>
-            <tbody className={tableBodyClassName}>
-              {events.map((event) => (
-                <tr
-                  key={event.name}
-                  className={event.name === highlightEventType ? "bg-[#EFF6FF] hover:bg-[#EFF6FF]" : "hover:bg-[#FAFBFC]"}
-                >
-                  <td className={`${tableCellClassName} font-mono text-xs font-bold text-[#111827]`}>{event.name}</td>
-                  <td className={tableCellClassName}>
-                    <SeverityBadge severity={event.severity} />
-                  </td>
-                  <td className={`${tableCellClassName} font-mono text-xs text-[#111827]`}>{event.component}</td>
-                  <td className={`${tableCellClassName} font-mono text-xs text-[#526071]`}>{event.patterns.length}</td>
-                  <td className={`${tableCellClassName} font-mono text-xs text-[#526071]`}>{event.keywords.length}</td>
-                  <td className={tableCellClassName}>
-                    <div className="flex flex-wrap gap-1">
-                      <Badge tone="success" mono>+{event.examples?.positive.length ?? 0}</Badge>
-                      <Badge tone="warning" mono>-{event.examples?.negative.length ?? 0}</Badge>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </DataTable>
+        {missing && <p className="px-4 pb-3 text-xs text-amber">{missing} is absent from the current YAML.</p>}
+        <div className="yaml-editor">
+          <pre aria-hidden="true" ref={gutter}>{lines}</pre>
+          <textarea aria-label="Runtime YAML schema" value={value} ref={editor} spellCheck={false} wrap="off"
+            onScroll={event => { if (gutter.current) gutter.current.scrollTop = event.currentTarget.scrollTop; }}
+            onChange={event => { onChange(event.target.value); setMissing(""); }} />
+        </div>
+        <p className="px-4 py-3 text-xs text-muted">Keep the UNKNOWN rule. Applying a valid schema changes classification immediately.</p>
+      </Card>
+      <Card padding="none">
+        <div className="grid gap-3 p-4">
+          <CardHeader title="Active rules" />
+          <label className="search-field">
+            <Search size={16} /><input placeholder="Search rules" aria-label="Search rules" value={eventFilter} onChange={e => setEventFilter(e.target.value)} />
+            {eventFilter && <button aria-label="Clear rule search" onClick={() => setEventFilter("")}><X size={15} /></button>}
+          </label>
+        </div>
+        <div className="max-h-[560px] overflow-y-auto">
+          {events.map(event => (
+            <button type="button" key={event.name} className="rule-row" onClick={() => jumpToRule(event.name)}
+              aria-pressed={event.name === selected} title={event.description}>
+              <span className="flex items-center justify-between gap-3">
+                <strong className="truncate font-mono text-xs font-medium">{event.name}</strong>
+                <SeverityBadge severity={event.severity} />
+              </span>
+              <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted">
+                <span>{event.component}</span>·<span>{event.patterns.length} patterns</span>·<span>{event.keywords.length} keywords</span>
+                <span className="ml-auto">Examples <span className="text-green">+{event.examples?.positive?.length ?? 0}</span> / <span className="text-amber">−{event.examples?.negative?.length ?? 0}</span></span>
+              </span>
+            </button>
+          ))}
+          {!events.length && <div className="px-4 pb-5 text-sm text-muted">No matching rules</div>}
+        </div>
       </Card>
     </div>
   );

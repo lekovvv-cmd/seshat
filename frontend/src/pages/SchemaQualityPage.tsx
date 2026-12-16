@@ -84,7 +84,7 @@ export function SchemaQualityPage({ embedded = false }: SchemaQualityPageProps) 
         <Card padding="md" tone={lintCardTone}>
           <CardHeader
             title="Quality verdict"
-            description="Errors block trustworthy rule changes; warnings point to maintainability or coverage drift."
+            description="Review lint findings and example coverage for the active schema."
             actions={
               <Button onClick={refresh} disabled={loading}>
                 {loading ? "Refreshing..." : "Refresh quality"}
@@ -104,9 +104,9 @@ export function SchemaQualityPage({ embedded = false }: SchemaQualityPageProps) 
         />
       )}
 
-      {error ? <div className="rounded-lg border border-[#F1B7B7] bg-[#FDECEC] px-3 py-2 text-sm text-[#C53030]">{error}</div> : null}
+      {error ? <div className="rounded-lg border border-red/30 bg-red/10 px-3 py-2 text-sm text-red">{error}</div> : null}
 
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <div className="metric-grid">
         <StatCard label="Schema status" value={report?.validationStatus ?? "loading"} tone={schemaStatusTone(report?.validationStatus)} />
         <StatCard
           label="Lint errors"
@@ -131,25 +131,25 @@ export function SchemaQualityPage({ embedded = false }: SchemaQualityPageProps) 
         <Card padding="md">
           <CardHeader title="Schema inventory" description="Compact count of deterministic matching material in the active schema." />
           <div className="grid gap-3 text-sm md:grid-cols-2 xl:grid-cols-5">
-            <div className="mt-3 rounded-lg border border-[#D9DEE5] bg-[#FAFBFC] p-3">
-              <div className="text-xs font-bold uppercase text-[#7A8699]">Events</div>
-              <div className="mt-1 font-mono text-lg font-bold text-[#111827]">{summary.eventCount}</div>
+            <div className="mt-3 rounded-lg border border-line bg-inset p-3">
+              <div className="text-xs font-medium text-muted">Events</div>
+              <div className="mt-1 font-mono text-lg font-bold text-ink">{summary.eventCount}</div>
             </div>
-            <div className="rounded-lg border border-[#D9DEE5] bg-[#FAFBFC] p-3 xl:mt-3">
-              <div className="text-xs font-bold uppercase text-[#7A8699]">Patterns</div>
-              <div className="mt-1 font-mono text-lg font-bold text-[#111827]">{summary.patternCount}</div>
+            <div className="rounded-lg border border-line bg-inset p-3 xl:mt-3">
+              <div className="text-xs font-medium text-muted">Patterns</div>
+              <div className="mt-1 font-mono text-lg font-bold text-ink">{summary.patternCount}</div>
             </div>
-            <div className="rounded-lg border border-[#D9DEE5] bg-[#FAFBFC] p-3 xl:mt-3">
-              <div className="text-xs font-bold uppercase text-[#7A8699]">Keywords</div>
-              <div className="mt-1 font-mono text-lg font-bold text-[#111827]">{summary.keywordCount}</div>
+            <div className="rounded-lg border border-line bg-inset p-3 xl:mt-3">
+              <div className="text-xs font-medium text-muted">Keywords</div>
+              <div className="mt-1 font-mono text-lg font-bold text-ink">{summary.keywordCount}</div>
             </div>
-            <div className="rounded-lg border border-[#D9DEE5] bg-[#FAFBFC] p-3 xl:mt-3">
-              <div className="text-xs font-bold uppercase text-[#7A8699]">Positive examples</div>
-              <div className="mt-1 font-mono text-lg font-bold text-[#111827]">{summary.eventsWithPositiveExamples}</div>
+            <div className="rounded-lg border border-line bg-inset p-3 xl:mt-3">
+              <div className="text-xs font-medium text-muted">Positive examples</div>
+              <div className="mt-1 font-mono text-lg font-bold text-ink">{summary.eventsWithPositiveExamples}</div>
             </div>
-            <div className="rounded-lg border border-[#D9DEE5] bg-[#FAFBFC] p-3 xl:mt-3">
-              <div className="text-xs font-bold uppercase text-[#7A8699]">Negative examples</div>
-              <div className="mt-1 font-mono text-lg font-bold text-[#111827]">{summary.eventsWithNegativeExamples}</div>
+            <div className="rounded-lg border border-line bg-inset p-3 xl:mt-3">
+              <div className="text-xs font-medium text-muted">Negative examples</div>
+              <div className="mt-1 font-mono text-lg font-bold text-ink">{summary.eventsWithNegativeExamples}</div>
             </div>
           </div>
         </Card>
@@ -160,7 +160,7 @@ export function SchemaQualityPage({ embedded = false }: SchemaQualityPageProps) 
         <div className="grid gap-3">
           {(["error", "warning", "info"] as const).map((severity) => (
             <div key={severity} className="mt-3 grid gap-2">
-              <div className="flex items-center gap-2 text-xs font-bold uppercase text-[#7A8699]">
+              <div className="flex items-center gap-2 text-xs font-medium text-muted">
                 <span>{severity}</span>
                 <Badge tone={lintTone(severity)} mono>{groupedIssues[severity].length}</Badge>
               </div>
@@ -170,15 +170,15 @@ export function SchemaQualityPage({ embedded = false }: SchemaQualityPageProps) 
                 groupedIssues[severity].map((issue, index) => (
                   <div
                     key={`${issue.code}-${issue.path ?? ""}-${index}`}
-                    className="rounded-lg border border-[#D9DEE5] bg-[#FAFBFC] p-3 text-sm"
+                    className="rounded-lg border border-line bg-inset p-3 text-sm"
                   >
                     <div className="mb-2 flex flex-wrap items-center gap-2">
                       <Badge tone={lintTone(issue.severity)} uppercase>{issue.severity}</Badge>
                       <Badge tone="neutral" mono>{issue.code}</Badge>
                     </div>
-                    <div className="font-semibold text-[#111827]">{issue.message}</div>
+                    <div className="font-semibold text-ink">{issue.message}</div>
                     {issue.eventType || issue.path ? (
-                      <div className="mt-2 font-mono text-xs text-[#526071]">
+                      <div className="mt-2 font-mono text-xs text-muted">
                         {[issue.eventType, issue.path].filter(Boolean).join(" / ")}
                       </div>
                     ) : null}
@@ -199,7 +199,7 @@ export function SchemaQualityPage({ embedded = false }: SchemaQualityPageProps) 
           {coverage.failures.length > 0 ? (
             <div className="mt-4 grid gap-2">
               {coverage.failures.map((failure, index) => (
-                <div key={`${failure.eventType}-${failure.kind}-${index}`} className="rounded-lg border border-[#F1B7B7] bg-[#FDECEC] px-3 py-2 text-sm text-[#C53030]">
+                <div key={`${failure.eventType}-${failure.kind}-${index}`} className="rounded-lg border border-red/30 bg-red/10 px-3 py-2 text-sm text-red">
                   <div className="font-bold">
                     {failure.eventType} {failure.kind}: expected {failure.expected}, got {failure.actual}
                   </div>
@@ -228,18 +228,18 @@ export function SchemaQualityPage({ embedded = false }: SchemaQualityPageProps) 
               </thead>
               <tbody className={tableBodyClassName}>
                 {coverage.checks.map((check, index) => (
-                  <tr key={`${check.eventType}-${check.kind}-${index}`} className={check.passed ? "hover:bg-[#FAFBFC]" : "bg-[#FFFAFA]"}>
-                    <td className={`${tableCellClassName} font-mono text-xs font-bold text-[#111827]`}>{check.eventType}</td>
+                  <tr key={`${check.eventType}-${check.kind}-${index}`} className={check.passed ? "hover:bg-inset" : "bg-red/10"}>
+                    <td className={`${tableCellClassName} font-mono text-xs font-bold text-ink`}>{check.eventType}</td>
                     <td className={tableCellClassName}>
                       <Badge tone={check.kind === "positive" ? "success" : "warning"} mono>{check.kind}</Badge>
                     </td>
-                    <td className={`${tableCellClassName} font-mono text-xs text-[#526071]`}>{check.expected}</td>
-                    <td className={`${tableCellClassName} font-mono text-xs text-[#526071]`}>{check.actual}</td>
+                    <td className={`${tableCellClassName} font-mono text-xs text-muted`}>{check.expected}</td>
+                    <td className={`${tableCellClassName} font-mono text-xs text-muted`}>{check.actual}</td>
                     <td className={tableCellClassName}>
                       <Badge tone={check.passed ? "success" : "danger"} uppercase>{check.passed ? "passed" : "failed"}</Badge>
                     </td>
-                    <td className={`${tableCellClassName} font-mono text-xs text-[#526071]`}>{check.strategy}</td>
-                    <td className={`${tableCellClassName} max-w-[460px] whitespace-pre-wrap break-words font-mono text-xs leading-5 text-[#111827]`}>{check.sanitizedPreview}</td>
+                    <td className={`${tableCellClassName} font-mono text-xs text-muted`}>{check.strategy}</td>
+                    <td className={`${tableCellClassName} max-w-[460px] whitespace-pre-wrap break-words font-mono text-xs leading-5 text-ink`}>{check.sanitizedPreview}</td>
                   </tr>
                 ))}
               </tbody>

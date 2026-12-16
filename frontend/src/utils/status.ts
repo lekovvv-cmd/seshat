@@ -1,4 +1,14 @@
+import type { SourceStatus } from "../types";
+
 export type Tone = "neutral" | "accent" | "success" | "warning" | "danger" | "info" | "unknown";
+
+export function sourceTone(status: SourceStatus): Tone {
+  if (status === "running") return "success";
+  if (status === "starting" || status === "stopping" || status === "configured") return "info";
+  if (status === "degraded") return "warning";
+  if (status === "error") return "danger";
+  return "neutral";
+}
 
 export function severityTone(severity: string): Tone {
   if (severity === "high" || severity === "critical") return "danger";

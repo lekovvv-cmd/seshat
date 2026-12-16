@@ -1,231 +1,206 @@
-import { useEffect, useMemo, useState } from "react";
-import { getConfigStatus, getEvents, getHealth, getMetrics, getSchemaQuality, getSources, getStats, loadDemo, resetDemo } from "../api/client";
+import { useMemo, useState, useSyncExternalStore } from "react";
+import {
+  Activity, ArrowRight, CheckCheck, CircleHelp, Database, Ellipsis,
+  FileInput, Layers3, ShieldCheck, Trash2
+} from "lucide-react";
+import { hasAdminToken, loadDemo, resetDemo } from "../api/client";
 import { Button } from "../components/Button";
-import { EventTable } from "../components/EventTable";
-import { MetricsPanel } from "../components/MetricsPanel";
-import { StatCard } from "../components/StatCard";
-import { UnknownRatioBar } from "../components/UnknownRatioBar";
-import { ClassificationResult, HealthResponse, RuntimeConfigStatus, SchemaQualityReport, SourceSummary, Stats } from "../types";
-import { formatRatio, unknownRatioTone } from "../utils/status";
-import { writeBlockedReason } from "../security";
+import { SeverityChart, Sparkline, VolumeChart } from "../components/Charts";
+import { EventTable, type EventActions } from "../components/EventTable";
+import { MonitorToolbar } from "../components/MonitorToolbar";
+import type { PageKey } from "../components/NavTabs";
 import { Alert } from "../components/ui/Alert";
-import { Card, CardHeader } from "../components/ui/Card";
-import { SectionHeader } from "../components/ui/SectionHeader";
-import { StatusPill } from "../components/ui/StatusPill";
+import { Modal } from "../components/ui/Modal";
+import { Drawer } from "../components/ui/Drawer";
+import { MetricsPanel } from "../components/MetricsPanel";
+import { Popover } from "../components/ui/Popover";
+import { writeBlockedReason } from "../security";
+import type { Monitoring, SearchFilters } from "../useMonitoring";
+import { count, groupCounts, summarize, type Summary } from "../utils/monitoring";
+import { formatRatio } from "../utils/status";
 
-const emptyStats: Stats = {
-  totalProcessed: 0,
-  unknownCount: 0,
-  unknownRatio: 0,
-  byEventType: {},
-  byService: {},
-  bySeverity: {},
-  redactions: { email: 0, token: 0, uuid: 0, id: 0, ip: 0, secret: 0 },
-  topEventType: null,
-  lastIngestedAt: null
+type OverviewProps = EventActions & {
+  monitor: Monitoring;
+  navigate: (page: PageKey) => void;
+  explore: (filter?: SearchFilters) => void;
 };
 
-const emptySourceSummary: SourceSummary = {
-  total: 0,
-  configured: 0,
-  running: 0,
-  stopped: 0,
-  degraded: 0,
-  error: 0,
-  last_activity_at: null
-};
-
-function formatLastIngested(value: string | null): string {
-  return value ? new Date(value).toLocaleString() : "never";
+function subscribeToken(listener: () => void) {
+  window.addEventListener("seshat-admin-token-changed", listener);
+  return () => window.removeEventListener("seshat-admin-token-changed", listener);
 }
 
-function totalRedactions(stats: Stats): number {
-  return Object.values(stats.redactions).reduce((sum, count) => sum + count, 0);
+function Metrics({ summary }: { summary: Summary }) {
+  const { total, classified, unknown, redactions, bins, typeCount, services, sparse } = summary;
+  const items = [
+    { label: "Total events", value: count(total), icon: Layers3, color: "blue", points: bins.map(b => b.total),
+      detail: `${typeCount} types · ${services.length} services` },
+    { label: "Classified", value: count(classified), icon: CheckCheck, color: "green", points: bins.map(b => b.classified),
+      detail: total ? `${formatRatio(classified / total)} matched` : "No matches" },
+    { label: "Unknown ratio", value: total ? formatRatio(unknown / total) : "—", icon: CircleHelp, color: "amber",
+      points: bins.map(b => b.total ? 100 * b.unknown / b.total : 0), detail: `${count(unknown)} unclassified` },
+    { label: "Redacted fields", value: count(redactions), icon: ShieldCheck, color: "violet", points: bins.map(b => b.redactions),
+      detail: total ? `${(redactions / total).toFixed(2)} per event` : "No redactions" }
+  ];
+  return (
+    <div className="metric-grid">
+      {items.map(({ label, value, icon: Icon, color, points, detail }) =>
+        <section className={`panel signal signal-${color}`} key={label}>
+          <div><Icon size={17} />{label}</div><strong>{value}</strong>
+          {sparse ? <p>{detail}</p> : <Sparkline values={points} />}
+        </section>)}
+    </div>
+  );
 }
 
-export function OverviewPage() {
-  const [stats, setStats] = useState<Stats>(emptyStats);
-  const [events, setEvents] = useState<ClassificationResult[]>([]);
-  const [health, setHealth] = useState<HealthResponse | null>(null);
-  const [configStatus, setConfigStatus] = useState<RuntimeConfigStatus | null>(null);
-  const [sources, setSources] = useState<SourceSummary>(emptySourceSummary);
-  const [quality, setQuality] = useState<SchemaQualityReport | null>(null);
-  const [metricsReady, setMetricsReady] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [tokenSignal, setTokenSignal] = useState(0);
+function Ranking({ title, groups, onSelect }: {
+  title: string; groups: [string, number][]; onSelect: (value: string) => void;
+}) {
+  return (
+    <section className="panel rank-panel">
+      <div className="panel-title"><h2>{title}</h2></div>
+      <div className="rank-list">
+        {groups.map(([name, value]) => (
+          <button key={name} onClick={() => onSelect(name)} title={name}>
+            <span className="truncate">{name}</span><b>{count(value)}</b>
+            <i><span style={{ width: `${100 * value / groups[0][1]}%` }} /></i>
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
 
-  const writeBlockReason = useMemo(() => writeBlockedReason(configStatus), [configStatus, tokenSignal]);
+function RuntimeStatus({ monitor: m, navigate }: Pick<OverviewProps, "monitor" | "navigate">) {
+  const [expanded, setExpanded] = useState(false);
+  const { data, quality, metrics } = m;
+  const sources = data?.health.sources;
+  const stats = data?.stats;
+  const items = [
+    ["Schema", quality?.validationStatus, "schema"],
+    ["Configuration", data && (data.config.source.loaded ? "Loaded" : "Defaults"), "integrations"],
+    ["Metrics export", metrics, "integrations"],
+    ["Sources", sources && `${sources.running} running · ${sources.degraded + sources.error} degraded`, "sources"],
+    ["Last ingest", stats?.lastIngestedAt ? new Date(stats.lastIngestedAt).toLocaleString() : "Never"],
+    ["Total processed", stats && count(stats.totalProcessed)],
+    ["Unknown ratio", stats && `${formatRatio(stats.unknownRatio)} · ${count(stats.unknownCount)} events`],
+    ["Redacted fields", stats && count(Object.values(stats.redactions).reduce((a, b) => a + b, 0))]
+  ] as const;
+  return (
+    <section className="panel status-panel">
+      <div className="panel-title">
+        <h2>Runtime status</h2>
+        {stats && !m.error && <button className="text-link ml-auto" onClick={() => setExpanded(true)}>All totals <Activity size={15} /></button>}
+      </div>
+      {stats && <Drawer open={expanded} onClose={() => setExpanded(false)} title="Runtime totals"
+        description="All services since the last reset or restart, including events outside retained history.">
+        <div className="grid gap-4">
+          <MetricsPanel title="Event types" rows={stats.byEventType} />
+          <MetricsPanel title="Services" rows={stats.byService} />
+          <MetricsPanel title="Severities" rows={stats.bySeverity} />
+          <MetricsPanel title="Redacted fields" rows={stats.redactions} />
+        </div>
+      </Drawer>}
+      {m.error ? <div className="p-5 text-muted">{m.health ? "Runtime online · Dashboard data unavailable" : "Runtime offline"}</div> :
+        <dl>{items.map(([label, value, link]) => (
+          <div key={label}><dt>{label}</dt><dd>{link ? <button onClick={() => navigate(link)}>{value ?? "Unavailable"}</button> : value}</dd></div>
+        ))}</dl>}
+    </section>
+  );
+}
 
-  async function refresh() {
-    setLoading(true);
-    setError(null);
+export function OverviewPage({ monitor: m, navigate, explore, ...actions }: OverviewProps) {
+  useSyncExternalStore(subscribeToken, hasAdminToken);
+  const [dialog, setDialog] = useState<"demo" | "reset">();
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  const summary = useMemo(() => summarize(m.events, m.start, m.end), [m.events, m.start, m.end]);
+  const blocked = m.error || !m.data ? "Connect to the runtime to manage events." : writeBlockedReason(m.data.config);
+  const resetting = dialog === "reset";
+  async function submit() {
+    if (blocked || !dialog || pending) return;
+    setError("");
+    setPending(true);
     try {
-      const [nextStats, nextEvents, nextHealth, nextQuality, nextSources, nextConfigStatus, metrics] = await Promise.all([
-        getStats(),
-        getEvents({ limit: 12 }),
-        getHealth(),
-        getSchemaQuality(),
-        getSources(),
-        getConfigStatus(),
-        getMetrics()
-      ]);
-      setStats(nextStats);
-      setEvents(nextEvents);
-      setHealth(nextHealth);
-      setConfigStatus(nextConfigStatus);
-      setQuality(nextQuality);
-      setSources(nextSources.summary);
-      setMetricsReady(metrics.includes("seshat_log_events_total"));
-    } catch (nextError) {
-      setError(nextError instanceof Error ? nextError.message : "Could not refresh overview");
+      if (resetting) await resetDemo();
+      else await loadDemo();
+      m.switchMode("live");
+      m.setRange("60");
+      await m.refresh();
+      setDialog(undefined);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not update the event store.");
     } finally {
-      setLoading(false);
+      setPending(false);
     }
   }
-
-  async function handleLoadDemo() {
-    if (writeBlockReason) {
-      setError(writeBlockReason);
-      return;
-    }
-    setLoading(true);
-    setError(null);
-    try {
-      await loadDemo();
-      await refresh();
-    } catch (nextError) {
-      setError(nextError instanceof Error ? nextError.message : "Could not load demo logs");
-      setLoading(false);
-    }
-  }
-
-  async function handleResetDemo() {
-    if (writeBlockReason) {
-      setError(writeBlockReason);
-      return;
-    }
-    setLoading(true);
-    setError(null);
-    try {
-      await resetDemo();
-      await refresh();
-    } catch (nextError) {
-      setError(nextError instanceof Error ? nextError.message : "Could not reset demo");
-      setLoading(false);
-    }
-  }
-
-  useEffect(() => {
-    void refresh();
-  }, []);
-
-  useEffect(() => {
-    const onTokenChange = () => setTokenSignal((value) => value + 1);
-    window.addEventListener("seshat-admin-token-changed", onTokenChange);
-    return () => window.removeEventListener("seshat-admin-token-changed", onTokenChange);
-  }, []);
 
   return (
-    <div className="grid gap-5">
-      <SectionHeader
-        title="Seshat Console"
-        description="Operational cockpit for deterministic semantic events, schema health, and Prometheus export readiness."
-        actions={
-          <>
-          <Button onClick={refresh} disabled={loading}>
-            {loading ? "Refreshing..." : "Refresh"}
-          </Button>
-          <Button variant="ghost" onClick={handleLoadDemo} disabled={loading || Boolean(writeBlockReason)}>
-            Load local demo data
-          </Button>
-          <Button variant="ghost" onClick={handleResetDemo} disabled={loading || Boolean(writeBlockReason)}>
-            Reset demo data
-          </Button>
-          </>
-        }
-      />
-
-      <div className="flex flex-wrap gap-2">
-        <StatusPill label="Runtime" detail={health ? `${health.service} ${health.version}` : "loading"} tone={health ? "success" : "unknown"} />
-        <StatusPill
-          label="Schema"
-          detail={quality?.validationStatus ?? "loading"}
-          tone={quality ? (quality.validationStatus === "valid" ? "success" : "danger") : "unknown"}
-        />
-        <StatusPill
-          label="Config"
-          detail={configStatus ? (configStatus.source.loaded ? "seshat.yaml loaded" : "defaults") : "loading"}
-          tone={configStatus ? (configStatus.warnings.length > 0 ? "warning" : configStatus.source.loaded ? "success" : "neutral") : "unknown"}
-        />
-        <StatusPill label="Metrics export" detail={metricsReady ? "emitting" : "waiting for samples"} tone={metricsReady ? "success" : "warning"} />
-        <StatusPill
-          label="Sources"
-          detail={`${sources.running} running / ${sources.degraded + sources.error} degraded`}
-          tone={sources.degraded + sources.error > 0 ? "warning" : sources.running > 0 ? "success" : "unknown"}
-        />
-        <StatusPill label="Last ingest" detail={formatLastIngested(stats.lastIngestedAt)} tone={stats.lastIngestedAt ? "success" : "unknown"} />
-      </div>
-
-      {error ? (
-        <Alert title="Overview refresh failed" tone="danger">
-          {error}
-        </Alert>
-      ) : null}
-
-      {writeBlockReason ? (
-        <Alert title={configStatus?.security.read_only ? "Read-only runtime" : "Admin token required"} tone="warning">
-          {writeBlockReason}
-        </Alert>
-      ) : null}
-
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
-        <StatCard label="Total processed logs" value={String(stats.totalProcessed)} tone="info" />
-        <StatCard
-          label="UNKNOWN pressure"
-          value={formatRatio(stats.unknownRatio)}
-          detail={`${stats.unknownCount} unknown events`}
-          tone={unknownRatioTone(stats.unknownRatio)}
-        />
-        <StatCard
-          label="Dominant signal"
-          value={stats.topEventType ?? "none"}
-          detail={stats.topEventType === "UNKNOWN" ? "UNKNOWN dominates recent classification output" : undefined}
-          tone={stats.topEventType === "UNKNOWN" ? "warning" : "neutral"}
-        />
-        <StatCard
-          label="Active sources"
-          value={String(sources.running)}
-          detail={sources.total > 0 ? `${sources.total} configured sources` : "configure file tail in Sources"}
-          tone={sources.degraded + sources.error > 0 ? "warning" : sources.running > 0 ? "success" : "neutral"}
-        />
-        <StatCard label="Redacted fields" value={String(totalRedactions(stats))} detail="safe values removed before storage/display" />
-      </div>
-
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_420px]">
-        <Card padding="md">
-          <CardHeader title="UNKNOWN pressure" description="A high UNKNOWN ratio means the schema needs sharper event definitions, not guesswork." />
-          <div className="mt-4">
-            <UnknownRatioBar value={stats.unknownRatio} />
+    <div className="dashboard">
+      <MonitorToolbar monitor={m} title="Overview">
+        <Popover label="Event store actions" className="btn btn-secondary more-btn" trigger={<Ellipsis size={18} />}>
+          {close => <>
+            <div className="menu-caption">Runtime event store</div>
+            <button className="menu-item" onClick={() => { close(); navigate("sources"); }}><FileInput />Import logs</button>
+            <button className="menu-item" disabled={!!blocked} onClick={() => { close(); setError(""); setDialog("demo"); }}>
+              <Database />Load local demo data
+            </button>
+            <button className="menu-item danger" disabled={!!blocked} onClick={() => { close(); setError(""); setDialog("reset"); }}>
+              <Trash2 />Reset event store
+            </button>
+            {blocked && <p className="menu-note">{blocked}</p>}
+          </>}
+        </Popover>
+      </MonitorToolbar>
+      {dialog && (
+        <Modal title="Runtime event store" onClose={() => !pending && setDialog(undefined)} className="confirm">
+          <h2>{resetting ? "Clear events from all sources?" : "Load demo logs into the runtime?"}</h2>
+          <p>{resetting
+            ? `This permanently clears event history and counters for all ${count(m.data?.stats.totalProcessed ?? 0)} processed logs. Running sources keep collecting logs.`
+            : "This adds the local demo logs to your runtime data and updates its counters. To explore without writing, choose Sample data next to Overview."}</p>
+          {(error || blocked) && <Alert title={error || blocked} tone="danger" />}
+          <div className="mt-5 flex flex-wrap justify-end gap-2">
+            <Button onClick={() => setDialog(undefined)} disabled={pending}>Cancel</Button>
+            <Button variant={resetting ? "danger" : "primary"} onClick={submit} disabled={pending || !!blocked}>
+              {pending ? "Updating…" : resetting ? "Clear all events" : "Load demo logs"}
+            </Button>
           </div>
-        </Card>
-        <Alert title={stats.unknownRatio > 0.25 ? "Schema attention required" : "Runtime posture is deterministic"} tone={unknownRatioTone(stats.unknownRatio)}>
-          {stats.unknownRatio > 0.25
-            ? "UNKNOWN output is above the safe operating band. Review Schema / UNKNOWNs and add regression examples before broadening rules."
-            : "The runtime is producing bounded semantic events with explicit UNKNOWN outcomes when rules do not match."}
-        </Alert>
-      </div>
+        </Modal>
+      )}
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        <MetricsPanel title="Semantic event types" rows={stats.byEventType} />
-        <MetricsPanel title="Noisy services" rows={stats.byService} />
-        <MetricsPanel title="Severity distribution" rows={stats.bySeverity} />
-      </div>
-
-      <section className="grid gap-3">
-        <CardHeader title="Recent semantic events" description="Newest redacted events with why-matched diagnostics available from each row." />
-        <EventTable events={events} />
-      </section>
+      {!m.data && !m.sample && m.loading ? <div className="panel waiting">Connecting to Seshat…</div> : <>
+        <Metrics summary={summary} />
+        {m.events.length > 0 ? <>
+          <div className="chart-grid">
+            <VolumeChart summary={summary} onService={service => explore({ service })} />
+            <SeverityChart total={summary.total} groups={groupCounts(m.events, "severity")} onSelect={severity => explore({ severity })} />
+          </div>
+          <section className="panel recent">
+            <div className="panel-title">
+              <h2>Recent events</h2>
+              <button className="text-link ml-auto" onClick={() => explore()}>View all events <ArrowRight size={15} /></button>
+            </div>
+            <EventTable key={String(m.sample)} sample={m.sample} events={m.events.slice(0, 8)} {...actions} />
+          </section>
+          <div className="detail-grid">
+            <Ranking title="Event types" groups={groupCounts(m.events, "eventType")} onSelect={eventType => explore({ eventType })} />
+            <Ranking title="Events by service" groups={groupCounts(m.events, "service")} onSelect={service => explore({ service })} />
+            <RuntimeStatus monitor={m} navigate={navigate} />
+          </div>
+        </> : <>
+          <section className="panel waiting">
+            <Database size={32} />
+            <h2>{m.records.length ? "No events in this selection" : m.error ? "No runtime data available" : "Waiting for events"}</h2>
+            <div className="flex flex-wrap justify-center gap-2">
+              {m.records.length ? <Button onClick={() => { m.setService(""); m.setRange("0"); }}>Show all retained events</Button> : <>
+                <Button variant="primary" onClick={() => navigate("sources")}>Connect a source</Button>
+                <Button onClick={() => m.switchMode("sample")}>Explore sample data</Button>
+              </>}
+            </div>
+          </section>
+          <RuntimeStatus monitor={m} navigate={navigate} />
+        </>}
+      </>}
     </div>
   );
 }

@@ -66,10 +66,12 @@ export function SchemaPage({ focus }: SchemaPageProps) {
   const [error, setError] = useState<string | null>(null);
   const [tokenSignal, setTokenSignal] = useState(0);
   const [lastAppliedRawSchema, setLastAppliedRawSchema] = useState("");
-  const [highlightEventType, setHighlightEventType] = useState<string | undefined>();
+
 
   async function refreshSchema() {
+    if (rawSchema !== lastAppliedRawSchema && !window.confirm("Discard your draft and reload the active schema?")) return;
     setError(null);
+    setStatus(null);
     try {
       const [raw, parsed, nextQuality, nextStats, nextConfig] = await Promise.all([getRawSchema(), getSchema(), getSchemaQuality(), getStats(), getConfigStatus()]);
       setRawSchema(raw);
@@ -141,7 +143,6 @@ export function SchemaPage({ focus }: SchemaPageProps) {
     if (!focus) return;
 
     setActiveTab(focus.tab);
-    setHighlightEventType(focus.eventType);
   }, [focus?.key]);
 
   const hasUnappliedChanges = rawSchema !== lastAppliedRawSchema;
@@ -152,7 +153,7 @@ export function SchemaPage({ focus }: SchemaPageProps) {
   const lintInfos = lintIssues.filter((issue) => issue.severity === "info").length;
   const coverage = quality?.coverage;
   const qualityTone = schemaStatusTone(quality);
-  const activeSchemaVersion = schema?.version ?? "loading";
+  const activeSchemaVersion = schema?.version ?? (error ? "Unavailable" : "Loading");
   const schemaInventory = useMemo(
     () => ({
       eventCount: schema?.events.length ?? 0,
@@ -166,21 +167,18 @@ export function SchemaPage({ focus }: SchemaPageProps) {
     <div className="grid gap-5">
       <SectionHeader
         title="Schema"
-        description="Control center for deterministic rules, schema quality, rule debugging, and UNKNOWN pressure."
+        description="Edit classification rules and test them against log samples."
         actions={
-          <>
-          <Button onClick={refreshSchema}>Refresh schema state</Button>
-          <Button variant="primary" onClick={() => setActiveTab("debugger")}>Open Rule Debugger</Button>
-          </>
+          <Button onClick={refreshSchema}>Refresh</Button>
         }
       />
 
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+      {activeTab === "editor" && <div className="metric-grid">
         <StatCard
           label="Schema version"
           value={activeSchemaVersion}
-          detail={hasUnappliedChanges ? "editor has unapplied changes" : "active runtime schema"}
-          tone={hasUnappliedChanges ? "warning" : qualityTone}
+          detail={hasUnappliedChanges ? "Unapplied changes" : "Active runtime schema"}
+          tone={hasUnappliedChanges ? "warning" : "neutral"}
         />
         <StatCard
           label="Rule inventory"
@@ -190,7 +188,7 @@ export function SchemaPage({ focus }: SchemaPageProps) {
         />
         <StatCard
           label="Quality"
-          value={quality?.validationStatus ?? "loading"}
+          value={quality?.validationStatus ?? (error ? "Unavailable" : "Loading")}
           detail={`${lintErrors} errors / ${lintWarnings} warnings / ${lintInfos} info`}
           tone={qualityTone}
         />
@@ -200,12 +198,10 @@ export function SchemaPage({ focus }: SchemaPageProps) {
           detail={`${stats.unknownCount} of ${stats.totalProcessed} processed`}
           tone={unknownRatioTone(stats.unknownRatio)}
         />
-      </div>
+      </div>}
 
       {hasUnappliedChanges ? (
-        <Alert title="Unapplied schema changes" tone="warning" actions={<Button variant="primary" onClick={applySchema} disabled={Boolean(writeBlockReason)}>Validate & Apply Schema</Button>}>
-          The editor content differs from the active runtime schema. Apply only after reviewing quality checks and intended rule impact.
-        </Alert>
+        <Alert title="Unapplied changes" tone="warning">The runtime uses the last applied schema. Review your draft in the editor before applying it.</Alert>
       ) : null}
 
       {writeBlockReason ? (
@@ -214,43 +210,22 @@ export function SchemaPage({ focus }: SchemaPageProps) {
         </Alert>
       ) : null}
 
-      {highlightEventType ? (
-        <Alert title="Focused schema rule" tone="info" actions={<Button variant="ghost" onClick={() => setHighlightEventType(undefined)}>Clear focus</Button>}>
-          Event stream navigation focused <span className="font-mono font-semibold text-[#111827]">{highlightEventType}</span>.
-        </Alert>
-      ) : null}
+      {error && <Alert title="Schema operation failed" tone="danger">{error}</Alert>}
+      {status && <Alert title={status} tone="success" />}
 
       <Tabs tabs={tabs} active={activeTab} onChange={setActiveTab} ariaLabel="Schema sections" />
 
       {activeTab === "editor" ? (
-        <div className="grid gap-4">
-          <Card padding="md">
-            <CardHeader
-              title="Runtime actions"
-              description="Import, validate, and apply the deterministic YAML schema used by classification."
-              actions={
-                <>
-                <Badge tone={hasUnappliedChanges ? "warning" : "success"} uppercase>
-                  {hasUnappliedChanges ? "unapplied changes" : "applied"}
-                </Badge>
-                <Button disabled>Dry run changes</Button>
-                </>
-              }
-            />
-          </Card>
-          <SchemaEditor
-            value={rawSchema}
-            schema={schema}
-            status={status}
-            error={error}
-            onChange={setRawSchema}
-            onApply={applySchema}
-            onDownload={downloadSchema}
-            onImportFile={importSchema}
-            highlightEventType={highlightEventType}
-            writeBlockedReason={writeBlockReason}
-          />
-        </div>
+        <SchemaEditor
+          value={rawSchema}
+          schema={schema}
+          onChange={value => { setStatus(null); setRawSchema(value); }}
+          onApply={applySchema}
+          onDownload={downloadSchema}
+          onImportFile={importSchema}
+          highlightEventType={focus?.eventType}
+          writeBlockedReason={writeBlockReason}
+        />
       ) : null}
 
       {activeTab === "quality" ? <SchemaQualityPage embedded /> : null}
@@ -267,7 +242,7 @@ export function SchemaPage({ focus }: SchemaPageProps) {
       {activeTab === "unknowns" ? (
         <div className="grid gap-4 lg:grid-cols-[420px_minmax(0,1fr)]">
           <Card padding="md" tone={unknownRatioTone(stats.unknownRatio)}>
-            <CardHeader title="Current UNKNOWN pressure" description="UNKNOWN is a valid deterministic outcome, not an error state." />
+            <CardHeader title="Runtime UNKNOWN ratio" description="Logs with no matching rule are classified as UNKNOWN." />
             <div className="mt-4 grid gap-3">
               <Badge tone={unknownRatioTone(stats.unknownRatio)} mono>{formatRatio(stats.unknownRatio)} UNKNOWN ratio</Badge>
               <Badge tone="neutral" mono>{stats.unknownCount} unknown events</Badge>
@@ -277,17 +252,20 @@ export function SchemaPage({ focus }: SchemaPageProps) {
               </Badge>
             </div>
           </Card>
-          <Alert title="UNKNOWN analysis workflow is future-ready" tone="info">
-            Stage 1 shows current UNKNOWN pressure and routes UNKNOWN events here. Persisted UNKNOWN buckets, clustering, and schema example authoring are not added in this frontend refork.
-          </Alert>
+          <Card>
+            <CardHeader title={focus?.debuggerSeed ? "Selected log" : "Investigate an unknown event"}
+              description="Use the debugger to inspect candidate scores, then add an example to the relevant rule." />
+            {focus?.debuggerSeed && <pre className="my-3 rounded-md bg-inset p-3 whitespace-pre-wrap text-xs [overflow-wrap:anywhere]">{focus.debuggerSeed.logLine}</pre>}
+            <Button className="mt-4" onClick={() => setActiveTab("debugger")}>Open in Rule Debugger</Button>
+          </Card>
           {coverage?.failures.length ? (
             <Card padding="md" className="lg:col-span-2">
               <CardHeader title="Coverage failures" description="Failed examples are often the fastest path to reducing unexpected UNKNOWNs." />
               <div className="mt-4 grid gap-2">
                 {coverage.failures.slice(0, 6).map((failure, index) => (
-                  <div key={`${failure.eventType}-${failure.kind}-${index}`} className="rounded-lg border border-[#F1B7B7] bg-[#FDECEC] p-3 text-sm">
-                    <div className="font-mono font-bold text-[#111827]">{failure.eventType}</div>
-                    <div className="mt-1 text-[#526071]">
+                  <div key={`${failure.eventType}-${failure.kind}-${index}`} className="rounded-lg border border-red/30 bg-red/10 p-3 text-sm">
+                    <div className="font-mono font-bold text-ink">{failure.eventType}</div>
+                    <div className="mt-1 text-muted">
                       expected {failure.expected}, got {failure.actual}
                     </div>
                   </div>

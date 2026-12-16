@@ -1,136 +1,95 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { ChevronLeft, ChevronRight, Search, X } from "lucide-react";
 import { getEvents } from "../api/client";
 import { Button } from "../components/Button";
-import { EventTable } from "../components/EventTable";
-import { ClassificationResult } from "../types";
+import { EventTable, type EventActions } from "../components/EventTable";
+import { MonitorToolbar } from "../components/MonitorToolbar";
 import { Alert } from "../components/ui/Alert";
-import { Badge } from "../components/ui/Badge";
-import { Card } from "../components/ui/Card";
-import { SectionHeader } from "../components/ui/SectionHeader";
+import { Select } from "../components/ui/Popover";
+import type { Monitoring, SearchFilters } from "../useMonitoring";
+import type { ClassificationResult } from "../types";
+import { count } from "../utils/monitoring";
 
-type EventsPageProps = {
-  onOpenRuleDebugger?: (event: ClassificationResult) => void;
-  onOpenSchemaRule?: (event: ClassificationResult) => void;
-  onSendUnknownToAnalysis?: (event: ClassificationResult) => void;
+type EventsProps = EventActions & {
+  monitor: Monitoring;
+  filters: SearchFilters;
+  setFilters: (next: SearchFilters) => void;
 };
 
-export function EventsPage({ onOpenRuleDebugger, onOpenSchemaRule, onSendUnknownToAnalysis }: EventsPageProps) {
-  const [events, setEvents] = useState<ClassificationResult[]>([]);
-  const [eventType, setEventType] = useState("");
-  const [service, setService] = useState("");
-  const [severity, setSeverity] = useState("");
-  const [limit, setLimit] = useState(100);
-  const [error, setError] = useState<string | null>(null);
-  const hasFilters = Boolean(eventType || service || severity || limit !== 100);
+export function EventsPage({ monitor: m, filters, setFilters, ...actions }: EventsProps) {
+  const [page, setPage] = useState(0);
+  const [size, setSize] = useState(100);
+  const [ascending, setAscending] = useState(false);
+  const [filtered, setFiltered] = useState<ClassificationResult[]>();
+  const [error, setError] = useState("");
+  const { query = "", severity = "", eventType = "" } = filters;
+  const { service, range, sample, truncated, data } = m;
+  const types = useMemo(() => {
+    const names = new Set(sample ? m.records.map(e => e.eventType) : Object.keys(data?.stats.byEventType ?? {}));
+    if (eventType) names.add(eventType);
+    return [...names].sort();
+  }, [m.records, sample, eventType, data]);
 
-  async function refresh() {
-    setError(null);
-    try {
-      setEvents(
-        await getEvents({
-          eventType: eventType || undefined,
-          service: service || undefined,
-          severity: severity || undefined,
-          limit
-        })
-      );
-    } catch (nextError) {
-      setError(nextError instanceof Error ? nextError.message : "Could not load events");
-    }
-  }
-
+  useEffect(() => setPage(0), [filters, service, range, size, ascending, sample]);
+  // The runtime can retain more than 500 events. Filter before applying its response cap.
   useEffect(() => {
-    void refresh();
-  }, []);
+    let cancelled = false;
+    setError("");
+    setFiltered(undefined);
+    if (truncated && (service || eventType || severity)) {
+      getEvents({ service, eventType, severity, limit: 500 })
+        .then(events => { if (!cancelled) setFiltered(events); })
+        .catch(reason => { if (!cancelled) setError(reason.message); });
+    }
+    return () => { cancelled = true; };
+  }, [data, service, eventType, severity, truncated]);
 
-  function clearFilters() {
-    setEventType("");
-    setService("");
-    setSeverity("");
-    setLimit(100);
-  }
+  const events = useMemo(() => {
+    const text = query.toLowerCase().trim();
+    const results = (filtered ?? m.events).filter(e =>
+      (!Number(range) || Date.parse(e.timestamp) >= m.start) &&
+      (!severity || e.severity === severity) && (!eventType || e.eventType === eventType) &&
+      (!text || [e.eventType, e.sanitizedLog, e.component, e.service, e.matchedBy].some(value => value.toLowerCase().includes(text)))
+    );
+    return ascending ? results.reverse() : results;
+  }, [filtered, m.events, m.start, range, query, severity, eventType, ascending]);
+  const last = Math.max(0, Math.ceil(events.length / size) - 1);
+  const current = Math.min(page, last);
+  const start = current * size;
 
   return (
-    <div className="grid gap-5">
-      <SectionHeader
-        title="Events"
-        description="Semantic event stream after redaction and deterministic schema matching. Raw sensitive log values are not stored here."
-      />
-
-      <Card padding="md">
-        <div className="grid gap-3 md:grid-cols-[minmax(220px,1fr)_180px_180px_120px_auto] md:items-end">
-          <label className="grid gap-1">
-            <span className="text-xs font-bold uppercase text-[#7A8699]">Event type</span>
-            <input
-              className="rounded-md border border-[#D9DEE5] px-3 py-2 font-mono text-sm"
-              placeholder="DB_TIMEOUT"
-              value={eventType}
-              onChange={(event) => setEventType(event.target.value)}
-            />
+    <div className="dashboard">
+      <MonitorToolbar monitor={m} title="Events" />
+      <section className="panel event-browser">
+        <div className="filters">
+          <label className="search-field">
+            <Search size={16} />
+            <input aria-label="Search events" placeholder="Search events, logs, components…" value={query}
+              onChange={event => setFilters({ ...filters, query: event.target.value })} />
+            {query && <button aria-label="Clear search" onClick={() => setFilters({ ...filters, query: "" })}><X size={15} /></button>}
           </label>
-          <label className="grid gap-1">
-            <span className="text-xs font-bold uppercase text-[#7A8699]">Service</span>
-            <select className="rounded-md border border-[#D9DEE5] px-3 py-2 text-sm" value={service} onChange={(event) => setService(event.target.value)}>
-              <option value="">all</option>
-              {["billing", "auth", "api", "gateway", "worker", "unknown"].map((name) => (
-                <option key={name} value={name}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="grid gap-1">
-            <span className="text-xs font-bold uppercase text-[#7A8699]">Severity</span>
-            <select className="rounded-md border border-[#D9DEE5] px-3 py-2 text-sm" value={severity} onChange={(event) => setSeverity(event.target.value)}>
-              <option value="">all</option>
-              {["low", "medium", "high", "critical", "unknown"].map((name) => (
-                <option key={name} value={name}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="grid gap-1">
-            <span className="text-xs font-bold uppercase text-[#7A8699]">Limit</span>
-            <input
-              className="rounded-md border border-[#D9DEE5] px-3 py-2 font-mono text-sm"
-              min={1}
-              max={500}
-              type="number"
-              value={limit}
-              onChange={(event) => setLimit(Number(event.target.value))}
-            />
-          </label>
-          <Button variant="primary" onClick={refresh}>
-            Refresh
-          </Button>
+          <Select label="Event type" value={eventType} onChange={value => setFilters({ ...filters, eventType: value })}
+            options={[{ value: "", label: "All event types" }, ...types.map(value => ({ value, label: value }))]} />
+          <Select label="Severity" value={severity} onChange={value => setFilters({ ...filters, severity: value })}
+            options={[{ value: "", label: "All severities" }, ...["critical", "high", "medium", "low", "unknown"].map(value =>
+              ({ value, label: value[0].toUpperCase() + value.slice(1) }))]} />
+          {(query || severity || eventType || service) && <Button variant="ghost" onClick={() => { setFilters({}); m.setService(""); }}>
+            <X size={15} />Clear filters
+          </Button>}
         </div>
-
-        {hasFilters ? (
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <span className="text-xs font-bold uppercase text-[#7A8699]">Active filters</span>
-            {eventType ? <Badge tone="info" mono>event_type={eventType}</Badge> : null}
-            {service ? <Badge tone="info" mono>service={service}</Badge> : null}
-            {severity ? <Badge tone="info" mono>severity={severity}</Badge> : null}
-            {limit !== 100 ? <Badge tone="neutral" mono>limit={limit}</Badge> : null}
-            <Button size="sm" variant="ghost" onClick={clearFilters}>
-              Clear filters
-            </Button>
-          </div>
-        ) : null}
-      </Card>
-
-      {error ? (
-        <Alert title="Could not load event stream" tone="danger">
-          {error}
-        </Alert>
-      ) : null}
-      <EventTable
-        events={events}
-        onOpenRuleDebugger={onOpenRuleDebugger}
-        onOpenSchemaRule={onOpenSchemaRule}
-        onSendUnknownToAnalysis={onSendUnknownToAnalysis}
-      />
+        {error && <Alert title="Could not search older events" tone="warning">{error}</Alert>}
+        <EventTable key={String(sample)} sample={sample} events={events.slice(start, start + size)} ascending={ascending} onToggleSort={() => setAscending(!ascending)} {...actions} />
+        <div className="pagination">
+          <span>{events.length ? `${count(start + 1)}–${count(Math.min(events.length, start + size))} of ` : ""}{count(events.length)} events</span>
+          <label className="ml-auto">Rows
+            <select value={size} onChange={e => setSize(Number(e.target.value))}>
+              {[10, 25, 50, 100, 250, 500].map(n => <option key={n}>{n}</option>)}
+            </select>
+          </label>
+          <button className="icon-btn" aria-label="Previous page" disabled={!current} onClick={() => setPage(current - 1)}><ChevronLeft /></button>
+          <button className="icon-btn" aria-label="Next page" disabled={current >= last} onClick={() => setPage(current + 1)}><ChevronRight /></button>
+        </div>
+      </section>
     </div>
   );
 }

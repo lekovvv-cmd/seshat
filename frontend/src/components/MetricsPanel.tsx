@@ -23,8 +23,8 @@ export function MetricsPanel({ title, rows }: MetricsPanelProps) {
           {entries.map(([label, count], index) => (
             <div key={label}>
               <div className="mb-1.5 flex items-center justify-between gap-3 text-sm">
-                <span className="truncate font-mono text-xs font-semibold text-[#111827]">{label}</span>
-                <span className="font-mono text-xs text-[#526071]">{count}</span>
+                <span className="truncate font-mono text-xs font-semibold text-ink">{label}</span>
+                <span className="font-mono text-xs text-muted">{count}</span>
               </div>
               <ProgressBar value={count / max} tone={index === 0 ? "accent" : "neutral"} label={`${title}: ${label}`} />
             </div>

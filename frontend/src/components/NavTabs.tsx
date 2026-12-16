@@ -1,35 +1,35 @@
-export type PageKey = "overview" | "sources" | "events" | "schema" | "integrations" | "help";
-export type PrimaryPageKey = Exclude<PageKey, "help">;
+import { Blocks, Braces, CircleHelp, Database, LayoutDashboard, ListTree } from "lucide-react";
 
-type NavTabsProps = {
-  activePage: PageKey;
-  onChange: (page: PageKey) => void;
-};
+export const pages = [
+  { key: "overview", label: "Overview", icon: LayoutDashboard },
+  { key: "events", label: "Events", icon: ListTree },
+  { key: "sources", label: "Sources", icon: Database },
+  { key: "schema", label: "Schema", icon: Braces },
+  { key: "integrations", label: "Integrations", icon: Blocks },
+  { key: "help", label: "Help & about", icon: CircleHelp }
+] as const;
+export type PageKey = typeof pages[number]["key"];
 
-const tabs: { key: PrimaryPageKey; label: string }[] = [
-  { key: "overview", label: "Overview" },
-  { key: "sources", label: "Sources" },
-  { key: "events", label: "Events" },
-  { key: "schema", label: "Schema" },
-  { key: "integrations", label: "Integrations" }
-];
-
-export function NavTabs({ activePage, onChange }: NavTabsProps) {
+export function NavTabs({ activePage, onChange }: { activePage: PageKey; onChange: (page: PageKey) => void }) {
+  function link({ key, label, icon: Icon }: typeof pages[number]) {
+    return (
+      <button key={key} type="button" className="nav-link" title={label} aria-label={label}
+        aria-current={activePage === key ? "page" : undefined} onClick={() => onChange(key)}>
+        <Icon size={18} /><span>{label}</span>
+      </button>
+    );
+  }
   return (
-    <nav className="flex flex-wrap gap-1.5" aria-label="Seshat console navigation">
-      {tabs.map((tab) => (
-        <button
-          key={tab.key}
-          aria-current={activePage === tab.key ? "page" : undefined}
-          className={`min-h-9 rounded-md px-3 py-2 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E6532E] focus-visible:ring-offset-2 ${
-            activePage === tab.key ? "bg-[#111827] text-white shadow-sm" : "text-[#526071] hover:bg-[#F1F3F5] hover:text-[#111827]"
-          }`}
-          onClick={() => onChange(tab.key)}
-          type="button"
-        >
-          {tab.label}
-        </button>
-      ))}
+    <nav className="navigation" aria-label="Seshat console navigation">
+      <div className="nav-group">
+        <div className="nav-label">Monitor</div>
+        {pages.slice(0, 2).map(link)}
+      </div>
+      <div className="nav-group">
+        <div className="nav-label">Configure</div>
+        {pages.slice(2, 5).map(link)}
+      </div>
+      <div className="mt-auto pt-6">{link(pages[5])}</div>
     </nav>
   );
 }

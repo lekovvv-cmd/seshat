@@ -20,7 +20,7 @@ export function DiagnosticsPanel({ diagnostic }: DiagnosticsPanelProps) {
   return (
     <Card padding="sm" tone={isUnknown ? "unknown" : "info"} className="grid gap-4">
       <div>
-        <div className="mb-2 text-xs font-bold uppercase text-[#7A8699]">Decision</div>
+        <div className="mb-2 text-xs font-medium text-muted">Decision</div>
         <div className="flex flex-wrap gap-2">
           <Badge tone={isUnknown ? "unknown" : "success"} mono uppercase>{diagnostic.decision}</Badge>
           <Badge tone={strategyTone(diagnostic.strategy)} mono>{diagnostic.strategy}</Badge>
@@ -30,15 +30,15 @@ export function DiagnosticsPanel({ diagnostic }: DiagnosticsPanelProps) {
       </div>
 
       {isUnknown ? (
-        <div className="rounded-lg border border-[#D9DEE5] bg-white p-3">
-          <div className="text-sm font-bold text-[#111827]">No schema rule matched this sanitized log.</div>
-          <ul className="mt-2 grid gap-1 text-sm text-[#526071]">
+        <div className="rounded-lg border border-line bg-surface p-3">
+          <div className="text-sm font-bold text-ink">No schema rule matched this sanitized log.</div>
+          <ul className="mt-2 grid gap-1 text-sm text-muted">
             {(diagnostic.unknownReasons?.length ? diagnostic.unknownReasons : ["No deterministic event exceeded the matching threshold."]).map((reason) => (
               <li key={reason}>- {reason}</li>
             ))}
           </ul>
-          <div className="mt-3 text-xs font-bold uppercase text-[#7A8699]">Deterministic next steps</div>
-          <ul className="mt-1 grid gap-1 text-xs leading-5 text-[#526071]">
+          <div className="mt-3 text-xs font-medium text-muted">Deterministic next steps</div>
+          <ul className="mt-1 grid gap-1 text-xs leading-5 text-muted">
             <li>- Inspect UNKNOWN analysis.</li>
             <li>- Add schema examples for the intended event.</li>
             <li>- Adjust patterns or keywords.</li>
@@ -49,8 +49,8 @@ export function DiagnosticsPanel({ diagnostic }: DiagnosticsPanelProps) {
 
       {diagnostic.matchedPattern ? (
         <div>
-          <div className="mb-2 text-xs font-bold uppercase text-[#7A8699]">Matched pattern</div>
-          <code className="block overflow-auto rounded-md border border-[#D9DEE5] bg-white p-3 text-xs leading-5 text-[#111827]">
+          <div className="mb-2 text-xs font-medium text-muted">Matched pattern</div>
+          <code className="block overflow-auto rounded-md border border-line bg-surface p-3 text-xs leading-5 text-ink">
             {diagnostic.matchedPattern}
           </code>
         </div>
@@ -58,7 +58,7 @@ export function DiagnosticsPanel({ diagnostic }: DiagnosticsPanelProps) {
 
       <div className="grid gap-3 md:grid-cols-2">
         <div>
-          <div className="mb-2 text-xs font-bold uppercase text-[#7A8699]">Matched keywords</div>
+          <div className="mb-2 text-xs font-medium text-muted">Matched keywords</div>
           {diagnostic.matchedKeywords.length > 0 ? (
             <div className="flex flex-wrap gap-1.5">
               {diagnostic.matchedKeywords.map((keyword) => (
@@ -66,12 +66,12 @@ export function DiagnosticsPanel({ diagnostic }: DiagnosticsPanelProps) {
               ))}
             </div>
           ) : (
-            <div className="text-sm text-[#526071]">No keyword signal.</div>
+            <div className="text-sm text-muted">No keyword signal.</div>
           )}
         </div>
 
         <div>
-          <div className="mb-2 text-xs font-bold uppercase text-[#7A8699]">Redactions</div>
+          <div className="mb-2 text-xs font-medium text-muted">Redactions</div>
           {diagnostic.redactions.length > 0 ? (
             <div className="flex flex-wrap gap-1.5">
               {diagnostic.redactions.map((redaction) => (
@@ -81,29 +81,29 @@ export function DiagnosticsPanel({ diagnostic }: DiagnosticsPanelProps) {
               ))}
             </div>
           ) : (
-            <div className="text-sm text-[#526071]">No sensitive fields detected.</div>
+            <div className="text-sm text-muted">No sensitive fields detected.</div>
           )}
         </div>
       </div>
 
       {diagnostic.statusCode ? (
         <div>
-          <div className="mb-2 text-xs font-bold uppercase text-[#7A8699]">Status code</div>
+          <div className="mb-2 text-xs font-medium text-muted">Status code</div>
           <Badge tone="warning" mono>{diagnostic.statusCode}</Badge>
         </div>
       ) : null}
 
       {topCandidates.length > 0 ? (
         <div>
-          <div className="mb-2 text-xs font-bold uppercase text-[#7A8699]">Candidate scores</div>
+          <div className="mb-2 text-xs font-medium text-muted">Candidate scores</div>
           <div className="grid gap-2">
             {topCandidates.map((candidate) => {
               const selected = diagnostic.matchedEventType === candidate.eventType;
               return (
-                <div key={candidate.eventType} className="rounded-md border border-[#D9DEE5] bg-white p-3">
+                <div key={candidate.eventType} className="rounded-md border border-line bg-surface p-3">
                   <div className="flex items-center justify-between gap-3">
-                    <div className="min-w-0 truncate font-mono text-xs font-bold text-[#111827]">{candidate.eventType}</div>
-                    <div className="font-mono text-xs text-[#526071]">{formatScore(candidate.score)}</div>
+                    <div className="min-w-0 truncate font-mono text-xs font-bold text-ink">{candidate.eventType}</div>
+                    <div className="font-mono text-xs text-muted">{formatScore(candidate.score)}</div>
                   </div>
                   <ProgressBar
                     value={candidate.score / maxScore}
@@ -111,7 +111,7 @@ export function DiagnosticsPanel({ diagnostic }: DiagnosticsPanelProps) {
                     className="mt-2"
                     label={`${candidate.eventType} score`}
                   />
-                  <div className="mt-2 text-xs leading-5 text-[#526071]">{candidate.reasons.join(", ") || "no signal"}</div>
+                  <div className="mt-2 text-xs leading-5 text-muted">{candidate.reasons.join(", ") || "no signal"}</div>
                 </div>
               );
             })}

@@ -1,13 +1,14 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AppShell } from "./components/AppShell";
-import { PageKey } from "./components/NavTabs";
+import { pages, type PageKey } from "./components/NavTabs";
 import { AboutPage } from "./pages/AboutPage";
 import { EventsPage } from "./pages/EventsPage";
 import { IntegrationsPage } from "./pages/IntegrationsPage";
 import { OverviewPage } from "./pages/OverviewPage";
 import { SchemaPage } from "./pages/SchemaPage";
 import { SourcesPage } from "./pages/SourcesPage";
-import { ClassificationResult } from "./types";
+import type { ClassificationResult } from "./types";
+import { useMonitoring, type SearchFilters } from "./useMonitoring";
 
 export type RuleDebuggerSeed = {
   logLine: string;
@@ -21,57 +22,66 @@ export type SchemaFocus = {
   debuggerSeed?: RuleDebuggerSeed;
 };
 
-function renderPage(
-  page: PageKey,
-  schemaFocus: SchemaFocus | null,
-  setSchemaFocus: (focus: SchemaFocus) => void,
-  setActivePage: (page: PageKey) => void
-) {
-  function openSchema(focus: Omit<SchemaFocus, "key">) {
-    setSchemaFocus({ ...focus, key: Date.now() });
-    setActivePage("schema");
-  }
-
-  function openRuleDebugger(event: ClassificationResult) {
-    openSchema({
-      tab: "debugger",
-      eventType: event.eventType,
-      debuggerSeed: {
-        logLine: event.sanitizedLog,
-        service: event.service
-      }
-    });
-  }
-
-  switch (page) {
-    case "overview":
-      return <OverviewPage />;
-    case "sources":
-      return <SourcesPage />;
-    case "events":
-      return (
-        <EventsPage
-          onOpenRuleDebugger={openRuleDebugger}
-          onOpenSchemaRule={(event) => openSchema({ tab: "editor", eventType: event.eventType })}
-          onSendUnknownToAnalysis={(event) => openSchema({ tab: "unknowns", eventType: event.eventType })}
-        />
-      );
-    case "schema":
-      return <SchemaPage focus={schemaFocus} />;
-    case "integrations":
-      return <IntegrationsPage />;
-    case "help":
-      return <AboutPage />;
-  }
+function pageFromHash() {
+  return pages.find(item => `#${item.key}` === location.hash)?.key ?? "overview";
 }
 
 export default function App() {
-  const [activePage, setActivePage] = useState<PageKey>("overview");
-  const [schemaFocus, setSchemaFocus] = useState<SchemaFocus | null>(null);
+  const [page, setPage] = useState<PageKey>(pageFromHash);
+  const [focus, setFocus] = useState<SchemaFocus | null>(null);
+  const [filters, setFilters] = useState<SearchFilters>({});
+  const monitor = useMonitoring(page);
+
+  useEffect(() => {
+    function onNavigate() {
+      setPage(pageFromHash());
+      setFocus(null);
+    }
+    window.addEventListener("hashchange", onNavigate);
+    return () => window.removeEventListener("hashchange", onNavigate);
+  }, []);
+
+  function go(next: PageKey, schemaFocus: SchemaFocus | null = null) {
+    setFocus(schemaFocus);
+    setPage(next);
+    if (next !== page) history.pushState(null, "", `#${next}`);
+    else window.scrollTo(0, 0);
+  }
+
+  function explore(next: SearchFilters = {}) {
+    if (next.service !== undefined) monitor.setService(next.service);
+    setFilters(next);
+    go("events");
+  }
+
+  function viewRuntimeEvents() {
+    monitor.switchMode("live");
+    monitor.setRange("0");
+    if (page === "events") void monitor.refresh();
+    explore();
+  }
+
+  function inspect(tab: SchemaFocus["tab"], event: ClassificationResult) {
+    go("schema", {
+      tab, key: Date.now(), eventType: event.eventType,
+      debuggerSeed: { logLine: event.sanitizedLog, service: event.service }
+    });
+  }
+
+  const actions = {
+    onOpenRuleDebugger: (event: ClassificationResult) => inspect("debugger", event),
+    onOpenSchemaRule: (event: ClassificationResult) => inspect("editor", event),
+    onSendUnknownToAnalysis: (event: ClassificationResult) => inspect("unknowns", event)
+  };
 
   return (
-    <AppShell activePage={activePage} onPageChange={setActivePage}>
-      {renderPage(activePage, schemaFocus, setSchemaFocus, setActivePage)}
+    <AppShell activePage={page} onPageChange={go} monitor={monitor} onSearch={query => explore({ query })} onViewRuntimeEvents={viewRuntimeEvents}>
+      {page === "overview" && <OverviewPage monitor={monitor} explore={explore} navigate={go} {...actions} />}
+      {page === "events" && <EventsPage monitor={monitor} filters={filters} setFilters={setFilters} {...actions} />}
+      {page === "sources" && <SourcesPage onIngest={() => monitor.switchMode("live")} {...actions} />}
+      {page === "schema" && <SchemaPage focus={focus} />}
+      {page === "integrations" && <IntegrationsPage />}
+      {page === "help" && <AboutPage />}
     </AppShell>
   );
 }

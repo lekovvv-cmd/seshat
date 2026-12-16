@@ -1,200 +1,115 @@
 import { useState } from "react";
-import { ClassificationResult } from "../types";
-import { strategyTone } from "../utils/status";
+import { ArrowDown, ArrowUp, ChevronRight, Copy } from "lucide-react";
+import type { ClassificationResult } from "../types";
+import { timeLabel } from "../utils/monitoring";
 import { Button } from "./Button";
 import { DiagnosticPanel } from "./DiagnosticPanel";
-import { EmptyState } from "./EmptyState";
-import { EventBadge } from "./EventBadge";
 import { SeverityBadge } from "./SeverityBadge";
-import { Badge } from "./ui/Badge";
-import {
-  DataTable,
-  tableBodyClassName,
-  tableCellClassName,
-  tableClassName,
-  tableHeadClassName,
-  tableHeaderCellClassName
-} from "./ui/DataTable";
 import { Drawer } from "./ui/Drawer";
+import { EmptyState } from "./ui/EmptyState";
 
-type EventTableProps = {
-  events: ClassificationResult[];
+export type EventActions = {
   onOpenRuleDebugger?: (event: ClassificationResult) => void;
   onOpenSchemaRule?: (event: ClassificationResult) => void;
   onSendUnknownToAnalysis?: (event: ClassificationResult) => void;
 };
 
-function formatTimestamp(timestamp: string): string {
-  return new Date(timestamp).toLocaleString();
-}
+type EventTableProps = EventActions & {
+  events: ClassificationResult[];
+  sample?: boolean;
+  ascending?: boolean;
+  onToggleSort?: () => void;
+};
 
-function whySummary(event: ClassificationResult): string {
-  const diagnostic = event.diagnostic;
-  if (!diagnostic) {
-    return event.matchedBy;
-  }
-
-  if (diagnostic.decision === "unknown") {
-    return "UNKNOWN";
-  }
-
-  return diagnostic.strategy;
-}
-
-function DefinitionList({ event }: { event: ClassificationResult }) {
-  const diagnostic = event.diagnostic;
-
+function Details({ event, sample, onClose, onOpenRuleDebugger, onOpenSchemaRule, onSendUnknownToAnalysis }: EventActions & {
+  event: ClassificationResult; sample?: boolean; onClose: () => void;
+}) {
+  const [copyLabel, setCopyLabel] = useState("Copy sanitized log");
+  const unknown = event.eventType === "UNKNOWN";
   const rows = [
-    ["Timestamp", formatTimestamp(event.timestamp)],
-    ["Event type", event.eventType],
-    ["Severity", event.severity],
-    ["Service", event.service],
-    ["Component", event.component],
-    ["Confidence", event.confidence.toFixed(3)],
-    ["Threshold", diagnostic ? diagnostic.threshold.toFixed(3) : "n/a"],
-    ["Matched strategy", diagnostic?.strategy ?? event.matchedBy],
-    ["Matched by", event.matchedBy],
-    ["Status code", diagnostic?.statusCode ? String(diagnostic.statusCode) : "n/a"]
-  ];
+    ["Severity", <SeverityBadge severity={event.severity} />], ["Service", event.service],
+    ["Component", event.component], ["Confidence", event.confidence.toFixed(3)],
+    ["Matched by", event.matchedBy], ["Strategy", event.diagnostic?.strategy ?? event.matchedBy]
+  ] as const;
+
+  async function copyLog() {
+    try {
+      await navigator.clipboard.writeText(event.sanitizedLog);
+      setCopyLabel("Copied");
+    } catch {
+      setCopyLabel("Copy failed");
+    }
+    window.setTimeout(() => setCopyLabel("Copy sanitized log"), 1600);
+  }
 
   return (
-    <dl className="grid gap-3 sm:grid-cols-2">
-      {rows.map(([label, value]) => (
-        <div key={label} className="rounded-lg border border-[#D9DEE5] bg-[#FAFBFC] p-3">
-          <dt className="text-xs font-bold uppercase text-[#7A8699]">{label}</dt>
-          <dd className="mt-1 break-words font-mono text-xs font-semibold text-[#111827]">{value}</dd>
+    <Drawer title={event.eventType} description={(sample ? "Sample event · " : "") + new Date(event.timestamp).toLocaleString()} open onClose={onClose}
+      footer={<div className="flex flex-wrap gap-2">
+        {onOpenRuleDebugger && <Button variant="primary" onClick={() => onOpenRuleDebugger(event)}>Open in Rule Debugger</Button>}
+        {!unknown && onOpenSchemaRule && <Button onClick={() => onOpenSchemaRule(event)}>{sample ? "Find in schema" : "Open matching schema rule"}</Button>}
+        {unknown && onSendUnknownToAnalysis && <Button onClick={() => onSendUnknownToAnalysis(event)}>Analyze UNKNOWN</Button>}
+      </div>}>
+      <div className="grid gap-5">
+        <div>
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <h3>Sanitized log</h3>
+            <Button size="sm" onClick={copyLog}><Copy size={14} />{copyLabel}</Button>
+          </div>
+          <pre className="rounded-md border border-line bg-inset p-3 whitespace-pre-wrap text-xs leading-5 [overflow-wrap:anywhere]">{event.sanitizedLog}</pre>
         </div>
-      ))}
-    </dl>
+        <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+          {rows.map(([label, value]) => <div key={label} className="min-w-0">
+            <dt className="text-xs text-muted">{label}</dt>
+            <dd className="mt-1 break-words font-mono text-sm">{value}</dd>
+          </div>)}
+        </dl>
+        {event.diagnostic && <DiagnosticPanel diagnostic={event.diagnostic} />}
+      </div>
+    </Drawer>
   );
 }
 
-export function EventTable({ events, onOpenRuleDebugger, onOpenSchemaRule, onSendUnknownToAnalysis }: EventTableProps) {
-  const [selectedEvent, setSelectedEvent] = useState<ClassificationResult | null>(null);
-  const [copied, setCopied] = useState(false);
-
-  if (events.length === 0) {
-    return <EmptyState title="No semantic events" detail="Load demo logs or classify a log line to populate the table." />;
-  }
-
-  async function copySanitizedLog(event: ClassificationResult) {
-    await navigator.clipboard.writeText(event.sanitizedLog);
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1400);
-  }
-
+export function EventTable({ events, ascending, onToggleSort, ...actions }: EventTableProps) {
+  const [selected, setSelected] = useState<ClassificationResult>();
+  const SortIcon = ascending ? ArrowUp : ArrowDown;
+  const today = new Date().toDateString();
   return (
     <>
-      <DataTable>
-        <table className={tableClassName}>
-          <thead className={tableHeadClassName}>
-            <tr>
-              <th className={tableHeaderCellClassName}>Timestamp</th>
-              <th className={tableHeaderCellClassName}>Event type</th>
-              <th className={tableHeaderCellClassName}>Severity</th>
-              <th className={tableHeaderCellClassName}>Service</th>
-              <th className={tableHeaderCellClassName}>Component</th>
-              <th className={tableHeaderCellClassName}>Confidence</th>
-              <th className={tableHeaderCellClassName}>Matched by</th>
-              <th className={tableHeaderCellClassName}>Sanitized log</th>
-              <th className={tableHeaderCellClassName}>Diagnostics</th>
-            </tr>
-          </thead>
-          <tbody className={tableBodyClassName}>
-            {events.map((event) => (
-              <tr key={event.id} className="align-top hover:bg-[#FAFBFC]">
-                <td className={`${tableCellClassName} whitespace-nowrap font-mono text-xs text-[#526071]`}>
-                  {formatTimestamp(event.timestamp)}
-                </td>
-                <td className={tableCellClassName}>
-                  <EventBadge eventType={event.eventType} />
-                </td>
-                <td className={tableCellClassName}>
-                  <SeverityBadge severity={event.severity} />
-                </td>
-                <td className={`${tableCellClassName} font-mono text-xs text-[#111827]`}>{event.service}</td>
-                <td className={`${tableCellClassName} font-mono text-xs text-[#111827]`}>{event.component}</td>
-                <td className={`${tableCellClassName} font-mono text-xs text-[#526071]`}>{event.confidence.toFixed(3)}</td>
-                <td className={tableCellClassName}>
-                  <Badge tone={strategyTone(event.matchedBy)} mono>{event.matchedBy}</Badge>
-                </td>
-                <td className={`${tableCellClassName} max-w-[520px] whitespace-pre-wrap break-words font-mono text-xs leading-5 text-[#111827]`}>
-                  {event.sanitizedLog}
-                </td>
-                <td className={tableCellClassName}>
-                  <Button size="sm" variant="secondary" onClick={() => setSelectedEvent(event)}>
-                    View why
-                  </Button>
-                </td>
+      {!events.length ? <EmptyState title="No events found" detail="Check the time range and filters, or import logs in Sources." /> :
+        <div className="event-table">
+          <table>
+            <thead>
+              <tr>
+                <th aria-sort={onToggleSort ? ascending ? "ascending" : "descending" : undefined}>
+                  {onToggleSort ? <button className="flex items-center gap-1" onClick={onToggleSort}>Time <SortIcon size={13} /></button> : "Time"}
+                </th>
+                <th>Severity</th><th>Event type</th><th>Service</th>
+                <th>Sanitized log</th><th>Confidence</th><th aria-label="Details" />
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </DataTable>
-
-      <Drawer
-        open={Boolean(selectedEvent)}
-        title={selectedEvent ? selectedEvent.eventType : "Event diagnostics"}
-        description={selectedEvent ? `${formatTimestamp(selectedEvent.timestamp)} / ${whySummary(selectedEvent)}` : undefined}
-        onClose={() => setSelectedEvent(null)}
-        footer={
-          selectedEvent ? (
-            <div className="flex flex-wrap gap-2">
-              <Button variant="primary" onClick={() => onOpenRuleDebugger?.(selectedEvent)} disabled={!onOpenRuleDebugger}>
-                Open in Rule Debugger
-              </Button>
-              <Button onClick={() => onOpenSchemaRule?.(selectedEvent)} disabled={!onOpenSchemaRule || selectedEvent.eventType === "UNKNOWN"}>
-                Open matching schema rule
-              </Button>
-              <Button onClick={() => void copySanitizedLog(selectedEvent)}>
-                {copied ? "Copied" : "Copy sanitized log"}
-              </Button>
-              <Button
-                variant="ghost"
-                onClick={() => onSendUnknownToAnalysis?.(selectedEvent)}
-                disabled={!onSendUnknownToAnalysis || selectedEvent.eventType !== "UNKNOWN"}
-              >
-                Send UNKNOWN to analysis
-              </Button>
-              <Button variant="ghost" disabled>
-                Add as positive example
-              </Button>
-              <Button variant="ghost" disabled>
-                Add as negative example
-              </Button>
-            </div>
-          ) : null
-        }
-      >
-        {selectedEvent ? (
-          <div className="grid gap-4">
-            <DefinitionList event={selectedEvent} />
-
-            {selectedEvent.diagnostic?.matchedPattern ? (
-              <div>
-                <div className="mb-2 text-xs font-bold uppercase text-[#7A8699]">Matched pattern</div>
-                <code className="block overflow-auto rounded-md border border-[#D9DEE5] bg-[#FAFBFC] p-3 text-xs leading-5 text-[#111827]">
-                  {selectedEvent.diagnostic.matchedPattern}
-                </code>
-              </div>
-            ) : null}
-
-            {selectedEvent.diagnostic ? (
-              <div>
-                <div className="mb-2 text-xs font-bold uppercase text-[#7A8699]">Why matched / why UNKNOWN</div>
-                <DiagnosticPanel diagnostic={selectedEvent.diagnostic} />
-              </div>
-            ) : null}
-
-            <div>
-              <div className="mb-2 text-xs font-bold uppercase text-[#7A8699]">Sanitized log</div>
-              <div className="rounded-lg border border-[#D9DEE5] bg-[#FAFBFC] p-3 font-mono text-xs leading-5 text-[#111827]">
-                {selectedEvent.sanitizedLog}
-              </div>
-            </div>
-          </div>
-        ) : null}
-      </Drawer>
+            </thead>
+            <tbody>
+              {events.map(event => {
+                const date = new Date(event.timestamp);
+                const percent = Math.round(event.confidence * 100);
+                return (
+                  <tr key={event.id} onClick={() => setSelected(event)}>
+                    <td title={date.toLocaleString()}>
+                      {date.toDateString() !== today && <span>{date.toLocaleDateString("en-GB", { day: "2-digit", month: "short" })} </span>}
+                      {timeLabel(+date, true)}
+                    </td>
+                    <td><SeverityBadge severity={event.severity} /></td>
+                    <td title={event.eventType}><button aria-label={`View why · ${event.eventType}`}>{event.eventType}</button></td>
+                    <td title={event.service}>{event.service}</td>
+                    <td title={event.sanitizedLog}>{event.sanitizedLog}</td>
+                    <td title={event.confidence.toFixed(3)}><div className="confidence"><i><b style={{ width: `${percent}%` }} /></i>{percent}%</div></td>
+                    <td><ChevronRight size={15} /></td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>}
+      {selected && <Details event={selected} onClose={() => setSelected(undefined)} {...actions} />}
     </>
   );
 }

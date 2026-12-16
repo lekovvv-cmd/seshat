@@ -74,9 +74,9 @@ export function IngestPage() {
         <CardHeader title="Batch log input" description="One log event per line. Service can be inferred from prefixes or overridden." />
         <div className="grid gap-4">
           <label className="mt-4 grid gap-2">
-            <span className="text-sm font-bold text-[#111827]">Log lines</span>
+            <span className="text-sm font-bold text-ink">Log lines</span>
             <textarea
-              className="min-h-64 rounded-lg border border-[#D9DEE5] bg-[#FAFBFC] px-3 py-3 font-mono text-sm leading-6 outline-none"
+              className="min-h-64 rounded-lg border border-line bg-inset px-3 py-3 font-mono text-sm leading-6 outline-none"
               value={lines}
               onChange={(event) => updateManualInput(event.target.value)}
               spellCheck={false}
@@ -85,9 +85,9 @@ export function IngestPage() {
 
           <div className="grid gap-3 md:grid-cols-[240px_1fr] md:items-end">
             <label className="grid gap-2">
-              <span className="text-sm font-bold text-[#111827]">Service override</span>
+              <span className="text-sm font-bold text-ink">Service override</span>
               <select
-                className="rounded-md border border-[#D9DEE5] bg-white px-3 py-2 text-sm"
+                className="rounded-md border border-line bg-surface px-3 py-2 text-sm"
                 value={service}
                 onChange={(event) => setService(event.target.value)}
               >
@@ -104,7 +104,7 @@ export function IngestPage() {
                 {loading ? "Ingesting..." : "Ingest logs"}
               </Button>
               <Button onClick={() => updateManualInput(sampleLogs)}>Load sample</Button>
-              <label className="inline-flex min-h-9 cursor-pointer items-center justify-center rounded-md border border-[#D9DEE5] bg-white px-3.5 py-1.5 text-sm font-semibold text-[#111827] transition hover:border-[#AEB7C4] hover:bg-[#F7F8FA] focus-within:outline-none focus-within:ring-2 focus-within:ring-[#E6532E] focus-within:ring-offset-2">
+              <label className="btn btn-secondary cursor-pointer focus-within:ring-2 focus-within:ring-orange">
                 Upload .log/.txt
                 <input
                   className="sr-only"
@@ -113,24 +113,24 @@ export function IngestPage() {
                   onChange={(event) => void loadFile(event.target.files?.[0])}
                 />
               </label>
-              <div className="flex items-center font-mono text-xs text-[#526071]">{inputLineCount} input lines</div>
+              <div className="flex items-center font-mono text-xs text-muted">{inputLineCount} input lines</div>
             </div>
           </div>
 
           {uploadedFileName ? (
-            <div className="rounded-lg border border-[#D9DEE5] bg-white px-3 py-2 text-sm text-[#526071]">
-              Loaded <span className="font-semibold text-[#111827]">{uploadedFileName}</span>
+            <div className="rounded-lg border border-line bg-surface px-3 py-2 text-sm text-muted">
+              Loaded <span className="font-semibold text-ink">{uploadedFileName}</span>
               {uploadedLineCount !== null ? ` (${uploadedLineCount} non-empty lines)` : null}
             </div>
           ) : null}
 
-          <div className="rounded-lg border border-[#D9DEE5] bg-[#FAFBFC] p-3 text-sm leading-5 text-[#526071]">
+          <div className="rounded-lg border border-line bg-inset p-3 text-sm leading-5 text-muted">
             Logs are redacted before storage. Unique IDs never become Prometheus labels.
           </div>
         </div>
       </Card>
 
-      {error ? <div className="rounded-lg border border-[#F1B7B7] bg-[#FDECEC] px-3 py-2 text-sm text-[#C53030]">{error}</div> : null}
+      {error ? <div className="rounded-lg border border-red/30 bg-red/10 px-3 py-2 text-sm text-red">{error}</div> : null}
 
       {result ? (
         <>

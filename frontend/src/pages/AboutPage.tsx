@@ -1,70 +1,40 @@
-import { Card, CardHeader } from "../components/ui/Card";
+import { ArrowUpRight, Blocks, Braces, Database, ListTree } from "lucide-react";
+import { Card } from "../components/ui/Card";
 import { SectionHeader } from "../components/ui/SectionHeader";
+
+const guides = [
+  { page: "sources", icon: Database, title: "Connect a source", detail: "Import a batch or follow a file on the server. A service override takes precedence over the log prefix." },
+  { page: "events", icon: ListTree, title: "Investigate an event", detail: "Filter by service, type or severity. Open a row to inspect the sanitized log, redactions and matching strategy." },
+  { page: "schema", icon: Braces, title: "Improve a rule", detail: "Choose an active rule to find it in the YAML. Test logs in Rule Debugger and check example coverage in Quality." },
+  { page: "integrations", icon: Blocks, title: "Export metrics", detail: "Check the Prometheus endpoint, copy the scrape configuration or open the provisioned Grafana dashboard." }
+];
 
 export function AboutPage() {
   return (
     <div className="grid gap-5">
-      <SectionHeader
-        title="Help / About"
-        description="Seshat is a deterministic semantic layer between raw application logs and Prometheus-compatible metrics."
-      />
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card padding="md">
-          <CardHeader title="What Seshat is" description="A deterministic processor for turning chaotic log lines into strict semantic events." />
-          <ul className="mt-4 grid gap-2 text-sm leading-6 text-[#526071]">
-            <li>Redacts sensitive values before storage, display, and metrics export.</li>
-            <li>Classifies logs with an explicit YAML schema and repeatable matching logic.</li>
-            <li>Returns UNKNOWN when no deterministic rule is safe enough to apply.</li>
-            <li>Exports bounded Prometheus metrics for dashboards and alerting.</li>
-          </ul>
-        </Card>
-        <Card padding="md">
-          <CardHeader title="What Seshat is not" description="It deliberately avoids open-ended log interpretation." />
-          <ul className="mt-4 grid gap-2 text-sm leading-6 text-[#526071]">
-            <li>Not a chatbot for logs.</li>
-            <li>Not a generic AI log analyzer.</li>
-            <li>Not a replacement for Prometheus.</li>
-            <li>Not a replacement for Loki or raw log search.</li>
-          </ul>
-        </Card>
+      <SectionHeader title="Help & about" description="Seshat turns application logs into semantic events and Prometheus metrics using deterministic YAML rules." />
+      <div className="grid gap-4 md:grid-cols-2">
+        {guides.map(({ page, icon: Icon, title, detail }) => (
+          <a key={page} className="panel group p-5 hover:border-outline" href={`#${page}`}>
+            <h2 className="flex items-center gap-3"><Icon size={18} className="text-orange" />{title}
+              <ArrowUpRight size={16} className="ml-auto text-muted group-hover:text-orange" /></h2>
+            <p className="mt-3 text-[13px] leading-6 text-muted">{detail}</p>
+          </a>
+        ))}
       </div>
-
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Card padding="md">
-          <h2 className="text-sm font-bold text-[#111827]">Why not Loki</h2>
-          <ul className="mt-3 space-y-2 text-sm leading-5 text-[#526071]">
-            <li>Loki stores and searches raw log streams.</li>
-            <li>Seshat converts selected logs into low-cardinality semantic counters.</li>
-            <li>The two models are complementary, but Seshat keeps labels bounded by design.</li>
-          </ul>
-        </Card>
-        <Card padding="md">
-          <h2 className="text-sm font-bold text-[#111827]">Runtime guarantees</h2>
-          <ul className="mt-3 space-y-2 text-sm leading-5 text-[#526071]">
-            <li>No randomness in classification.</li>
-            <li>No external AI calls or API key requirements.</li>
-            <li>No raw sensitive values in metrics labels.</li>
-            <li>UNKNOWN is valid output when the schema is insufficient.</li>
-          </ul>
-        </Card>
-        <Card padding="md">
-          <h2 className="text-sm font-bold text-[#111827]">Roadmap</h2>
-          <ul className="mt-3 space-y-2 text-sm leading-5 text-[#526071]">
-            <li>Real source registry and source status model.</li>
-            <li>File tail, Docker logs, HTTP ingest, and stdin ingestion.</li>
-            <li>Schema example authoring from UNKNOWN workflows.</li>
-            <li>Stronger release contracts before removing compatibility code.</li>
-          </ul>
-        </Card>
-      </div>
-
-      <Card padding="md" tone="info">
-        <CardHeader title="Use cases" description="Seshat is strongest where teams need alertable semantic signals without turning raw logs into unbounded metrics labels." />
-        <div className="mt-4 grid gap-3 text-sm leading-6 text-[#526071] md:grid-cols-2">
-          <div>Payment failures, provider timeouts, auth failures, rate limits, and API gateway errors.</div>
-          <div>Regression checks for schema changes, UNKNOWN analysis, and Prometheus/Grafana observability packs.</div>
-        </div>
+      <Card>
+        <h2>Reading the dashboard</h2>
+        <dl className="mt-3 divide-y divide-line">
+          {[
+            ["Runtime", "The dashboard groups the latest retained events by ingestion time. The runtime status panel shows counters across all services since the last reset or restart."],
+            ["Sample data", "An empty local console can show generated examples. Switch to Runtime next to the page title to see the event store. Loading demo logs writes to that store."],
+            ["Unknown ratio", "The share of events with no matching rule. Review the sanitized logs and add examples before widening a rule."],
+            ["Redaction", "Sensitive values are masked before classification. The event drawer shows which fields were redacted."],
+            ["Keyboard", "Use Ctrl or Command + K to search, arrow keys to inspect a chart or change tabs, and Escape to close an overlay."]
+          ].map(([label, detail]) => <div key={label} className="grid gap-2 py-3 text-[13px] leading-5 sm:grid-cols-[145px_1fr]">
+            <dt className="font-medium">{label}</dt><dd className="text-muted">{detail}</dd>
+          </div>)}
+        </dl>
       </Card>
     </div>
   );

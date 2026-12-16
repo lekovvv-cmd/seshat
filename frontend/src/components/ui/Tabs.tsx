@@ -1,5 +1,4 @@
-import { ReactNode } from "react";
-import { cx } from "../../utils/classNames";
+import type { ReactNode } from "react";
 
 export type TabItem<T extends string> = {
   key: T;
@@ -16,25 +15,20 @@ type TabsProps<T extends string> = {
 
 export function Tabs<T extends string>({ tabs, active, onChange, ariaLabel }: TabsProps<T>) {
   return (
-    <div className="overflow-x-auto rounded-lg border border-[#D9DEE5] bg-white p-1 shadow-[0_1px_2px_rgba(17,24,39,0.03)]">
-      <div className="flex min-w-max gap-1" role="tablist" aria-label={ariaLabel}>
-        {tabs.map((tab) => (
-          <button
-            key={tab.key}
-            className={cx(
-              "min-h-10 rounded-md px-3 py-2 text-left text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2",
-              active === tab.key ? "bg-[#EFF6FF] text-[#1D4ED8]" : "text-[#526071] hover:bg-[#F1F3F5] hover:text-[#111827]"
-            )}
-            aria-selected={active === tab.key}
-            onClick={() => onChange(tab.key)}
-            role="tab"
-            type="button"
-          >
-            <span>{tab.label}</span>
-            {tab.description ? <span className="ml-2 font-normal text-[#7A8699]">{tab.description}</span> : null}
-          </button>
-        ))}
-      </div>
+    <div className="section-tabs" role="tablist" aria-label={ariaLabel}>
+      {tabs.map((tab, index) => (
+        <button key={tab.key} type="button" aria-selected={active === tab.key} tabIndex={active === tab.key ? 0 : -1}
+          onClick={() => onChange(tab.key)} role="tab"
+          onKeyDown={event => {
+            if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+            event.preventDefault();
+            const next = (index + (event.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
+            onChange(tabs[next].key);
+            event.currentTarget.parentElement?.querySelectorAll("button")[next].focus();
+          }}>
+          {tab.label}{tab.description && <span className="ml-2 font-normal text-muted">{tab.description}</span>}
+        </button>
+      ))}
     </div>
   );
 }

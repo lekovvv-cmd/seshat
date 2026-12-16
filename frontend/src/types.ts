@@ -170,6 +170,7 @@ export type RuntimeConfigStatus = {
   };
   storage: {
     mode: string;
+    retention?: { semantic_events: number };
   };
   redaction: {
     enabled: boolean;

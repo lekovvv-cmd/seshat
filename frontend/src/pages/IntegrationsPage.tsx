@@ -19,11 +19,6 @@ const tabs = [
   { key: "raw", label: "Raw metrics" }
 ] satisfies Array<{ key: IntegrationsTab; label: string }>;
 
-const scrapeConfig = `scrape_configs:
-  - job_name: "seshat"
-    static_configs:
-      - targets: ["backend:8080"]`;
-
 const expectedFamilies = [
   "seshat_go_runtime_info",
   "seshat_go_uptime_seconds",
@@ -63,22 +58,31 @@ export function IntegrationsPage() {
   const [configStatus, setConfigStatus] = useState<RuntimeConfigStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState("");
 
   const families = useMemo(
     () => expectedFamilies.map((name) => ({ name, present: metricFamilyPresent(metrics, name) })),
     [metrics]
   );
-  const labelSafe = metrics ? !hasForbiddenLabels(metrics) : true;
+  const labelSafe = metrics ? !hasForbiddenLabels(metrics) : null;
+  const metricsPath = configStatus?.metrics.path;
+  const metricsDisabled = configStatus?.metrics.enabled === false;
+  const scrapeConfig = `scrape_configs:
+  - job_name: "seshat"
+    metrics_path: ${JSON.stringify(metricsPath)}
+    static_configs:
+      - targets: ["backend:8080"]`;
 
   async function refreshMetrics() {
     setLoading(true);
     setError(null);
     try {
-      const [nextMetrics, nextConfigStatus] = await Promise.all([getMetrics(), getConfigStatus()]);
-      setMetrics(nextMetrics);
+      const nextConfigStatus = await getConfigStatus();
       setConfigStatus(nextConfigStatus);
+      const { enabled, path } = nextConfigStatus.metrics;
+      setMetrics(enabled ? await getMetrics(path) : "");
     } catch (nextError) {
+      setMetrics("");
       setError(nextError instanceof Error ? nextError.message : "Could not load metrics");
     } finally {
       setLoading(false);
@@ -86,9 +90,13 @@ export function IntegrationsPage() {
   }
 
   async function copyScrapeConfig() {
-    await navigator.clipboard.writeText(scrapeConfig);
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1400);
+    try {
+      await navigator.clipboard.writeText(scrapeConfig);
+      setCopied("Copied");
+    } catch {
+      setCopied("Copy failed");
+    }
+    window.setTimeout(() => setCopied(""), 1400);
   }
 
   useEffect(() => {
@@ -99,7 +107,7 @@ export function IntegrationsPage() {
     <div className="grid gap-5">
       <SectionHeader
         title="Integrations"
-        description="Prometheus and Grafana integration surface for Seshat's low-cardinality semantic metrics."
+        description="Check metric exports, connect Grafana and inspect runtime settings."
         actions={
           <Button onClick={refreshMetrics} disabled={loading}>
             {loading ? "Refreshing..." : "Refresh integrations"}
@@ -115,39 +123,47 @@ export function IntegrationsPage() {
         </Alert>
       ) : null}
 
-      {activeTab === "prometheus" ? (
-        <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_420px]">
+      {metricsDisabled && (activeTab === "prometheus" || activeTab === "raw") ? (
+        <Alert title="Metrics export is disabled" tone="info">
+          Set metrics.enabled to true in seshat.yaml and restart the runtime to enable Prometheus export.
+        </Alert>
+      ) : null}
+
+      {activeTab === "prometheus" && metricsPath && !metricsDisabled ? (
+        <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_420px]">
           <Card padding="md">
             <CardHeader
               title="Prometheus export"
-              description="Seshat exposes deterministic semantic counters and source self-observability from the Go runtime at /metrics."
+              description="Copy the scrape configuration for the Docker Compose backend."
               actions={
                 <>
                 <a
-                  className="inline-flex min-h-9 items-center justify-center rounded-md border border-[#D9DEE5] bg-white px-3.5 py-1.5 text-sm font-semibold text-[#111827] transition hover:border-[#AEB7C4] hover:bg-[#F7F8FA]"
+                  className="btn btn-secondary"
                   href="http://localhost:9090"
                   rel="noreferrer"
                   target="_blank"
                 >
                   Open Prometheus
                 </a>
-                <Button onClick={copyScrapeConfig}>{copied ? "Copied" : "Copy scrape config"}</Button>
+                <Button onClick={copyScrapeConfig}>{copied || "Copy scrape config"}</Button>
                 </>
               }
             />
             <div className="mt-4 grid gap-3 md:grid-cols-3">
-              <div className="rounded-lg border border-[#D9DEE5] bg-[#FAFBFC] p-3">
-                <div className="text-xs font-bold uppercase text-[#7A8699]">Endpoint</div>
-                <div className="mt-1 font-mono text-sm font-bold text-[#111827]">GET /metrics</div>
+              <div className="rounded-lg border border-line bg-inset p-3">
+                <div className="text-xs font-medium text-muted">Endpoint</div>
+                <div className="mt-1 break-all font-mono text-sm font-bold text-ink">GET {metricsPath}</div>
               </div>
-              <div className="rounded-lg border border-[#D9DEE5] bg-[#FAFBFC] p-3">
-                <div className="text-xs font-bold uppercase text-[#7A8699]">Scrape target</div>
-                <div className="mt-1 font-mono text-sm font-bold text-[#111827]">backend:8080</div>
+              <div className="rounded-lg border border-line bg-inset p-3">
+                <div className="text-xs font-medium text-muted">Scrape target</div>
+                <div className="mt-1 font-mono text-sm font-bold text-ink">backend:8080</div>
               </div>
-              <div className="rounded-lg border border-[#D9DEE5] bg-[#FAFBFC] p-3">
-                <div className="text-xs font-bold uppercase text-[#7A8699]">Label safety</div>
+              <div className="rounded-lg border border-line bg-inset p-3">
+                <div className="text-xs font-medium text-muted">Label safety</div>
                 <div className="mt-1">
-                  <Badge tone={labelSafe ? "success" : "danger"} uppercase>{labelSafe ? "safe" : "review"}</Badge>
+                  <Badge tone={labelSafe === null ? "neutral" : labelSafe ? "success" : "danger"} uppercase>
+                    {labelSafe === null ? "unchecked" : labelSafe ? "passed" : "review"}
+                  </Badge>
                 </div>
               </div>
             </div>
@@ -155,17 +171,17 @@ export function IntegrationsPage() {
           </Card>
 
           <Card padding="md">
-            <CardHeader title="Metric families" description="Expected semantic and self-observability series." />
-            <div className="mt-4 grid gap-2">
+            <CardHeader title="Metric families" description={families.filter(f => f.present).length + " of " + families.length + " expected families present"} />
+            <div className="my-4 grid max-h-[410px] divide-y divide-line overflow-auto">
               {families.map((family) => (
-                <div key={family.name} className="flex items-center justify-between gap-3 rounded-lg border border-[#D9DEE5] bg-[#FAFBFC] px-3 py-2">
-                  <span className="min-w-0 truncate font-mono text-xs font-bold text-[#111827]">{family.name}</span>
+                <div key={family.name} className="flex items-center justify-between gap-3 py-2 pr-2">
+                  <span className="min-w-0 break-all font-mono text-xs text-ink">{family.name}</span>
                   <Badge tone={family.present ? "success" : "neutral"} uppercase>{family.present ? "present" : "not yet emitted"}</Badge>
                 </div>
               ))}
             </div>
-            <Alert title="Low-cardinality labels only" tone={labelSafe ? "success" : "danger"}>
-              Allowed labels stay bounded: event_type, severity, component, service, field_type, source_type, status, and reason. Raw logs, paths, and identifiers are never labels.
+            <Alert title="Label check" tone={labelSafe === null ? "info" : labelSafe ? "success" : "danger"}>
+              This check flags common forbidden label names. Review service and component values separately for high cardinality.
             </Alert>
           </Card>
         </div>
@@ -177,8 +193,8 @@ export function IntegrationsPage() {
             <CardHeader title="Grafana dashboard" description="Docker Compose provisions Seshat Overview against the Prometheus datasource." />
             <div className="mt-4 grid gap-3">
               <a
-                className="inline-flex min-h-9 items-center justify-center rounded-md border border-[#D9DEE5] bg-white px-3.5 py-1.5 text-sm font-semibold text-[#111827] transition hover:border-[#AEB7C4] hover:bg-[#F7F8FA]"
-                href="http://localhost:3000"
+                className="btn btn-secondary"
+                href={`http://localhost:${import.meta.env.VITE_GRAFANA_PORT || "3000"}`}
                 rel="noreferrer"
                 target="_blank"
               >
@@ -188,14 +204,14 @@ export function IntegrationsPage() {
               <Badge tone="info" mono>datasource: Prometheus</Badge>
             </div>
           </Card>
-          <Alert title="Grafana status is verified by smoke checks" tone="info">
-            The browser UI links to the local Grafana service. Runtime verification is handled by docker/smoke commands so the frontend does not need Grafana credentials or cross-origin API access.
+          <Alert title="Checking Grafana" tone="info">
+            Use the local Grafana link to inspect the dashboard. Run npm run smoke with the Docker Compose stack active to verify connectivity.
           </Alert>
         </div>
       ) : null}
 
       {activeTab === "runtime" ? (
-        <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_420px]">
+        <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_420px]">
           <Card padding="md">
             <CardHeader title="Runtime configuration" description="Safe resolved config status from /api/runtime/config. Secret values are never exposed." />
             {configStatus ? (
@@ -205,6 +221,9 @@ export function IntegrationsPage() {
                 <RuntimeRow label="Listen" value={configStatus.server.listen} tone="neutral" />
                 <RuntimeRow label="Schema path" value={configStatus.schema.path} tone="neutral" />
                 <RuntimeRow label="Storage" value={configStatus.storage.mode} tone="info" />
+                {configStatus.storage.retention ? (
+                  <RuntimeRow label="Event history" value={`${configStatus.storage.retention.semantic_events} events`} tone="info" />
+                ) : null}
                 <RuntimeRow label="Redaction" value={configStatus.redaction.enabled ? `${configStatus.redaction.fields_count} fields` : "disabled"} tone={configStatus.redaction.enabled ? "success" : "danger"} />
                 <RuntimeRow label="Metrics" value={configStatus.metrics.enabled ? configStatus.metrics.path : "disabled"} tone={configStatus.metrics.enabled ? "success" : "danger"} />
                 <RuntimeRow label="UI mode" value={configStatus.security.ui_mode} tone={configStatus.security.ui_mode === "local_dev" ? "warning" : "info"} />
@@ -227,22 +246,22 @@ export function IntegrationsPage() {
           </Card>
 
           <Card padding="md">
-            <CardHeader title="Warnings and reload policy" description="Stage 3 exposes policy status but does not implement hot source reload." />
+            <CardHeader title="Warnings and reload policy" description="Check which changes require a runtime restart." />
             {configStatus ? (
               <div className="mt-4 grid gap-3">
                 {configStatus.warnings.length > 0 ? (
-                  configStatus.warnings.map((warning) => (
-                    <Alert key={warning.code} title={warning.code} tone="warning">
+                  configStatus.warnings.map((warning, index) => (
+                    <Alert key={`${warning.code}-${index}`} title={warning.code} tone="warning">
                       {warning.message}
                     </Alert>
                   ))
                 ) : (
                   <Alert title="No config warnings" tone="success">Resolved runtime config has no doctor warnings.</Alert>
                 )}
-                <div className="grid gap-2 rounded-lg border border-[#D9DEE5] bg-[#FAFBFC] p-3 text-sm">
+                <div className="grid gap-2 rounded-lg border border-line bg-inset p-3 text-sm">
                   {Object.entries(configStatus.reload).map(([key, value]) => (
                     <div key={key} className="flex items-center justify-between gap-3">
-                      <span className="font-semibold text-[#526071]">{key}</span>
+                      <span className="font-semibold text-muted">{key}</span>
                       <Badge tone={value === "reloadable" ? "success" : "neutral"} mono>{value}</Badge>
                     </div>
                   ))}
@@ -253,7 +272,9 @@ export function IntegrationsPage() {
         </div>
       ) : null}
 
-      {activeTab === "raw" ? <RawMetricsViewer /> : null}
+      {activeTab === "raw" && metricsPath && !metricsDisabled ? (
+        <RawMetricsViewer path={metricsPath} metrics={metrics} />
+      ) : null}
     </div>
   );
 }
@@ -262,11 +283,10 @@ type RuntimeRowTone = "success" | "warning" | "danger" | "info" | "neutral";
 
 function RuntimeRow({ label, value, tone }: { label: string; value: string; tone: RuntimeRowTone }) {
   return (
-    <div className="rounded-lg border border-[#D9DEE5] bg-[#FAFBFC] p-3">
-      <div className="text-xs font-bold uppercase text-[#7A8699]">{label}</div>
+    <div className="rounded-lg border border-line bg-inset p-3">
+      <div className="text-xs font-medium text-muted">{label}</div>
       <div className="mt-1 flex items-center justify-between gap-3">
-        <span className="min-w-0 truncate font-mono text-sm font-bold text-[#111827]">{value}</span>
-        <Badge tone={tone} uppercase>{tone}</Badge>
+        <span className="min-w-0 break-all font-mono text-[13px] text-[var(--tone)]" data-tone={tone}>{value}</span>
       </div>
     </div>
   );

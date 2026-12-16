@@ -63,35 +63,35 @@ export function ClassifierPlayground({ initialLogLine, initialService, focusKey,
   }, [initialLogLine, initialService, focusKey]);
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_460px]">
+    <div className="grid items-start gap-4 lg:grid-cols-2">
       <Card padding="md">
         <CardHeader
           title="Rule input"
-          description="Inspect one sanitized or raw log line against the active schema without guessing."
+          description="Evaluate a log against the active runtime schema. This records an event."
         />
         <div className="grid gap-4">
           <label className="mt-4 grid gap-2">
-            <span className="text-sm font-bold text-[#111827]">Log line</span>
+            <span className="text-sm font-bold text-ink">Log line</span>
             <textarea
-              className="min-h-40 rounded-lg border border-[#D9DEE5] bg-[#FAFBFC] px-3 py-3 font-mono text-sm leading-6 outline-none"
+              className="min-h-40 rounded-lg border border-line bg-inset px-3 py-3 font-mono text-sm leading-6 outline-none"
               value={logLine}
               onChange={(event) => setLogLine(event.target.value)}
               spellCheck={false}
             />
           </label>
 
-          <details className="rounded-lg border border-[#D9DEE5] bg-[#FAFBFC] p-3" open={advancedOpen} onToggle={(event) => setAdvancedOpen(event.currentTarget.open)}>
-            <summary className="cursor-pointer list-none text-sm font-bold text-[#111827]">Advanced context</summary>
+          <details className="rounded-lg border border-line bg-inset p-3" open={advancedOpen} onToggle={(event) => setAdvancedOpen(event.currentTarget.open)}>
+            <summary className="cursor-pointer text-sm font-bold text-ink">Advanced context</summary>
             <div className="mt-3 grid gap-3">
               <label className="grid gap-2 md:max-w-xs">
-                <span className="text-sm font-bold text-[#111827]">Service override</span>
+                <span className="text-sm font-bold text-ink">Service override</span>
                 <select
-                  className="rounded-md border border-[#D9DEE5] bg-white px-3 py-2 text-sm"
+                  className="rounded-md border border-line bg-surface px-3 py-2 text-sm"
                   value={service}
                   onChange={(event) => setService(event.target.value)}
                 >
                   <option value="">detect from prefix</option>
-                  {["billing", "auth", "api", "gateway", "worker", "unknown"].map((name) => (
+                  {Array.from(new Set(["billing", "auth", "api", "gateway", "worker", "unknown", service])).filter(Boolean).map((name) => (
                     <option key={name} value={name}>
                       {name}
                     </option>
@@ -99,9 +99,9 @@ export function ClassifierPlayground({ initialLogLine, initialService, focusKey,
                 </select>
               </label>
               <label className="grid gap-2">
-                <span className="text-sm font-bold text-[#111827]">Known examples</span>
+                <span className="text-sm font-bold text-ink">Known examples</span>
                 <select
-                  className="rounded-md border border-[#D9DEE5] bg-white px-3 py-2 text-sm"
+                  className="rounded-md border border-line bg-surface px-3 py-2 text-sm"
                   value={examples.includes(logLine) ? logLine : ""}
                   onChange={(event) => {
                     if (event.target.value) {
@@ -129,20 +129,20 @@ export function ClassifierPlayground({ initialLogLine, initialService, focusKey,
               Clear result
             </Button>
           </div>
-          <div className="rounded-lg border border-[#D9DEE5] bg-[#FAFBFC] p-3 text-sm leading-5 text-[#526071]">
+          <div className="rounded-lg border border-line bg-inset p-3 text-sm leading-5 text-muted">
             Logs are redacted before classification. UNKNOWN is returned when no deterministic rule matches.
           </div>
-          {error ? <div className="rounded-lg border border-[#F1B7B7] bg-[#FDECEC] px-3 py-2 text-sm text-[#C53030]">{error}</div> : null}
-          {writeBlockedReason ? <div className="rounded-lg border border-[#F5D89B] bg-[#FFF7E6] px-3 py-2 text-sm text-[#B7791F]">{writeBlockedReason}</div> : null}
+          {error ? <div className="rounded-lg border border-red/30 bg-red/10 px-3 py-2 text-sm text-red">{error}</div> : null}
+          {writeBlockedReason ? <div className="rounded-lg border border-amber/30 bg-amber/10 px-3 py-2 text-sm text-amber">{writeBlockedReason}</div> : null}
         </div>
       </Card>
 
       <Card padding="md">
-        <CardHeader title="Rule decision" description="Selected event, losing candidates, redactions, and UNKNOWN reasons." />
+        <CardHeader title="Rule decision" description="Inspect the classification, matching candidates and redacted fields." />
         {result ? (
           <div className="mt-4 grid gap-4">
-            <div className="rounded-lg border border-[#D9DEE5] bg-[#FAFBFC] p-4">
-              <div className="mb-3 text-xs font-bold uppercase text-[#7A8699]">Selected event</div>
+            <div className="rounded-lg border border-line bg-inset p-4">
+              <div className="mb-3 text-xs font-medium text-muted">Selected event</div>
               <div className="flex flex-wrap gap-2">
                 <EventBadge eventType={result.eventType} />
                 <SeverityBadge severity={result.severity} />
@@ -151,38 +151,38 @@ export function ClassifierPlayground({ initialLogLine, initialService, focusKey,
             </div>
             <dl className="grid grid-cols-2 gap-3 text-sm">
               <div>
-                <dt className="text-xs font-bold uppercase text-[#7A8699]">Component</dt>
-                <dd className="font-mono text-[#111827]">{result.component}</dd>
+                <dt className="text-xs font-medium text-muted">Component</dt>
+                <dd className="font-mono text-ink">{result.component}</dd>
               </div>
               <div>
-                <dt className="text-xs font-bold uppercase text-[#7A8699]">Service</dt>
-                <dd className="font-mono text-[#111827]">{result.service}</dd>
+                <dt className="text-xs font-medium text-muted">Service</dt>
+                <dd className="font-mono text-ink">{result.service}</dd>
               </div>
               <div>
-                <dt className="text-xs font-bold uppercase text-[#7A8699]">Confidence</dt>
-                <dd className="font-mono text-[#111827]">{result.confidence.toFixed(3)}</dd>
+                <dt className="text-xs font-medium text-muted">Confidence</dt>
+                <dd className="font-mono text-ink">{result.confidence.toFixed(3)}</dd>
               </div>
               <div>
-                <dt className="text-xs font-bold uppercase text-[#7A8699]">Matched by</dt>
-                <dd className="font-mono text-[#111827]">{result.matchedBy}</dd>
+                <dt className="text-xs font-medium text-muted">Matched by</dt>
+                <dd className="font-mono text-ink">{result.matchedBy}</dd>
               </div>
             </dl>
             <div>
-              <div className="mb-2 text-xs font-bold uppercase text-[#7A8699]">Sanitized log</div>
-              <div className="rounded-lg border border-[#D9DEE5] bg-[#FAFBFC] p-3 font-mono text-xs leading-5 text-[#111827]">
+              <div className="mb-2 text-xs font-medium text-muted">Sanitized log</div>
+              <div className="rounded-lg border border-line bg-inset p-3 font-mono text-xs leading-5 text-ink">
                 {result.sanitizedLog}
               </div>
             </div>
             {diagnostic ? (
               <div>
-                <div className="mb-2 text-xs font-bold uppercase text-[#7A8699]">Why matched</div>
+                <div className="mb-2 text-xs font-medium text-muted">Why matched</div>
                 <DiagnosticPanel diagnostic={diagnostic} />
               </div>
             ) : null}
             <CodeBlock value={JSON.stringify(result, null, 2)} />
           </div>
         ) : (
-          <div className="mt-4 rounded-lg border border-dashed border-[#D9DEE5] bg-[#FAFBFC] p-4 text-sm text-[#526071]">
+          <div className="mt-4 rounded-lg border border-dashed border-line bg-inset p-4 text-sm text-muted">
             Classification output will appear here.
           </div>
         )}
