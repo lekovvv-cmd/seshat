@@ -1,7 +1,6 @@
 package store
 
 import (
-	"sort"
 	"sync"
 
 	"github.com/lekovvv-cmd/seshat/seshat-core-go/internal/classifier"
@@ -43,27 +42,42 @@ type MetricsSnapshot struct {
 }
 
 type EventStore struct {
-	mu                sync.Mutex
+	mu                sync.RWMutex
 	recentEvents      []classifier.Result
+	retention         int
+	next              int
 	totalProcessed    int
 	unknownCount      int
 	byEventType       map[string]int
 	byService         map[string]int
 	bySeverity        map[string]int
 	redactions        redaction.Counts
-	lastIngestedAt    *string
-	eventCounters     map[string]MetricEventCounter
+	lastIngestedAt    string
+	eventCounters     map[eventKey]int
 	unknownByService  map[string]int
 	confidenceBuckets map[string]map[string]int
 }
 
+type eventKey struct {
+	eventType, severity, component, service string
+}
+
+const defaultRetention = 500
+
 func NewEventStore() *EventStore {
+	return NewEventStoreWithRetention(defaultRetention)
+}
+
+func NewEventStoreWithRetention(retention int) *EventStore {
+	if retention <= 0 {
+		retention = defaultRetention
+	}
 	return &EventStore{
-		recentEvents:      []classifier.Result{},
+		retention:         retention,
 		byEventType:       map[string]int{},
 		byService:         map[string]int{},
 		bySeverity:        map[string]int{},
-		eventCounters:     map[string]MetricEventCounter{},
+		eventCounters:     map[eventKey]int{},
 		unknownByService:  map[string]int{},
 		confidenceBuckets: map[string]map[string]int{},
 	}
@@ -73,25 +87,22 @@ func (s *EventStore) RecordEvent(result classifier.Result, counts redaction.Coun
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	s.recentEvents = append([]classifier.Result{result}, s.recentEvents...)
-	if len(s.recentEvents) > 500 {
-		s.recentEvents = s.recentEvents[:500]
+	// Grow on demand, then overwrite the oldest slot without moving the history.
+	if len(s.recentEvents) < s.retention {
+		s.recentEvents = append(s.recentEvents, result)
+	} else {
+		s.recentEvents[s.next] = result
 	}
+	s.next = (s.next + 1) % s.retention
 	s.totalProcessed++
-	s.lastIngestedAt = &result.Timestamp
+	s.lastIngestedAt = result.Timestamp
 	s.byEventType[result.EventType]++
 	s.byService[result.Service]++
 	s.bySeverity[string(result.Severity)]++
 	s.redactions = redaction.Merge(s.redactions, counts)
 
-	key := result.EventType + "\x00" + string(result.Severity) + "\x00" + result.Component + "\x00" + result.Service
-	counter := s.eventCounters[key]
-	counter.EventType = result.EventType
-	counter.Severity = string(result.Severity)
-	counter.Component = result.Component
-	counter.Service = result.Service
-	counter.Count++
-	s.eventCounters[key] = counter
+	key := eventKey{result.EventType, string(result.Severity), result.Component, result.Service}
+	s.eventCounters[key]++
 
 	if result.EventType == "UNKNOWN" {
 		s.unknownCount++
@@ -101,8 +112,8 @@ func (s *EventStore) RecordEvent(result classifier.Result, counts redaction.Coun
 }
 
 func (s *EventStore) RecentEvents(filters EventFilters) []classifier.Result {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	s.mu.RLock()
+	defer s.mu.RUnlock()
 	limit := filters.Limit
 	if limit <= 0 {
 		limit = 100
@@ -110,8 +121,14 @@ func (s *EventStore) RecentEvents(filters EventFilters) []classifier.Result {
 	if limit > 500 {
 		limit = 500
 	}
-	out := []classifier.Result{}
-	for _, event := range s.recentEvents {
+	out := make([]classifier.Result, 0, min(limit, len(s.recentEvents)))
+	index := s.next
+	for range s.recentEvents {
+		if index == 0 {
+			index = len(s.recentEvents)
+		}
+		index--
+		event := s.recentEvents[index]
 		if filters.EventType != "" && event.EventType != filters.EventType {
 			continue
 		}
@@ -130,52 +147,19 @@ func (s *EventStore) RecentEvents(filters EventFilters) []classifier.Result {
 }
 
 func (s *EventStore) Stats() Stats {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	var top *string
-	entries := make([]struct {
-		Name  string
-		Count int
-	}, 0, len(s.byEventType))
-	for name, count := range s.byEventType {
-		entries = append(entries, struct {
-			Name  string
-			Count int
-		}{name, count})
-	}
-	sort.Slice(entries, func(i, j int) bool {
-		if entries[i].Count == entries[j].Count {
-			return entries[i].Name < entries[j].Name
-		}
-		return entries[i].Count > entries[j].Count
-	})
-	if len(entries) > 0 {
-		value := entries[0].Name
-		top = &value
-	}
-	ratio := 0.0
-	if s.totalProcessed > 0 {
-		ratio = float64(s.unknownCount) / float64(s.totalProcessed)
-	}
-	return Stats{
-		TotalProcessed: s.totalProcessed,
-		UnknownCount:   s.unknownCount,
-		UnknownRatio:   ratio,
-		ByEventType:    cloneMap(s.byEventType),
-		ByService:      cloneMap(s.byService),
-		BySeverity:     cloneMap(s.bySeverity),
-		Redactions:     s.redactions,
-		TopEventType:   top,
-		LastIngestedAt: s.lastIngestedAt,
-	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.statsLocked()
 }
 
 func (s *EventStore) MetricsSnapshot() MetricsSnapshot {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	counters := []MetricEventCounter{}
-	for _, counter := range s.eventCounters {
-		counters = append(counters, counter)
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	counters := make([]MetricEventCounter, 0, len(s.eventCounters))
+	for key, count := range s.eventCounters {
+		counters = append(counters, MetricEventCounter{
+			EventType: key.eventType, Severity: key.severity, Component: key.component, Service: key.service, Count: count,
+		})
 	}
 	return MetricsSnapshot{
 		Stats:             s.statsLocked(),
@@ -188,15 +172,16 @@ func (s *EventStore) MetricsSnapshot() MetricsSnapshot {
 func (s *EventStore) Reset() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.recentEvents = []classifier.Result{}
+	s.recentEvents = nil
+	s.next = 0
 	s.totalProcessed = 0
 	s.unknownCount = 0
 	s.byEventType = map[string]int{}
 	s.byService = map[string]int{}
 	s.bySeverity = map[string]int{}
 	s.redactions = redaction.Counts{}
-	s.lastIngestedAt = nil
-	s.eventCounters = map[string]MetricEventCounter{}
+	s.lastIngestedAt = ""
+	s.eventCounters = map[eventKey]int{}
 	s.unknownByService = map[string]int{}
 	s.confidenceBuckets = map[string]map[string]int{}
 }
@@ -221,8 +206,11 @@ func (s *EventStore) recordConfidence(eventType string, confidence float64) {
 
 func (s *EventStore) statsLocked() Stats {
 	ratio := 0.0
+	var last *string
 	if s.totalProcessed > 0 {
 		ratio = float64(s.unknownCount) / float64(s.totalProcessed)
+		value := s.lastIngestedAt
+		last = &value
 	}
 	var top *string
 	maxCount := -1
@@ -242,12 +230,12 @@ func (s *EventStore) statsLocked() Stats {
 		BySeverity:     cloneMap(s.bySeverity),
 		Redactions:     s.redactions,
 		TopEventType:   top,
-		LastIngestedAt: s.lastIngestedAt,
+		LastIngestedAt: last,
 	}
 }
 
 func cloneMap(input map[string]int) map[string]int {
-	out := map[string]int{}
+	out := make(map[string]int, len(input))
 	for key, value := range input {
 		out[key] = value
 	}
@@ -255,7 +243,7 @@ func cloneMap(input map[string]int) map[string]int {
 }
 
 func cloneNestedMap(input map[string]map[string]int) map[string]map[string]int {
-	out := map[string]map[string]int{}
+	out := make(map[string]map[string]int, len(input))
 	for key, value := range input {
 		out[key] = cloneMap(value)
 	}

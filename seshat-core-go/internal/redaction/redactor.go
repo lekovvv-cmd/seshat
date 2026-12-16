@@ -1,6 +1,9 @@
 package redaction
 
-import "regexp"
+import (
+	"regexp"
+	"strings"
+)
 
 type Counts struct {
 	Email  int `json:"email"`
@@ -16,12 +19,18 @@ type Result struct {
 	Counts    Counts `json:"counts"`
 }
 
+const (
+	fieldKeys   = `token|access_token|refresh_token|api_key|password|secret|user_id|order_id|request_id|payment_id|refund_id|customer_id`
+	quotedValue = `"(?:\\.|[^"\\])*(?:"|\\?$)|'(?:\\.|[^'\\])*(?:'|\\?$)`
+)
+
 var (
-	emailPattern      = regexp.MustCompile(`(?i)\b[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,}\b`)
-	bearerPattern     = regexp.MustCompile(`(?i)\bBearer\s+[A-Za-z0-9._~+/=\-]+`)
-	tokenPattern      = regexp.MustCompile(`(?i)\b(token)=([^\s&]+)`)
-	secretPattern     = regexp.MustCompile(`(?i)\b(api_key|password|secret)=([^\s&]+)`)
-	idPattern         = regexp.MustCompile(`(?i)\b(user_id|order_id|request_id|payment_id|refund_id|customer_id)=([^\s&]+)`)
+	emailPattern  = regexp.MustCompile(`(?i)\b[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,}\b`)
+	bearerPattern = regexp.MustCompile(`(?i)\bBearer\s+[A-Za-z0-9._~+/=\-]+`)
+	// Match a complete quoted value, including spaces and escaped quotes. An
+	// unfinished quoted field is masked to the end of the line.
+	jsonFieldPattern  = regexp.MustCompile(`(?i)(["'](` + fieldKeys + `)["']\s*:\s*)(` + quotedValue + `|[^\s,}\]]+)`)
+	fieldPattern      = regexp.MustCompile(`(?i)(\b(` + fieldKeys + `)\s*[:=]\s*)(` + quotedValue + `|[^\s&"'][^\s&]*)`)
 	ipKeyPattern      = regexp.MustCompile(`(?i)\b(client_ip|source_ip|remote_ip|ip)=((?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d))\b`)
 	ipPattern         = regexp.MustCompile(`\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b`)
 	uuidPattern       = regexp.MustCompile(`(?i)\b[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\b`)
@@ -34,21 +43,33 @@ func Redact(input string) Result {
 
 	sanitized = replaceAll(sanitized, emailPattern, "[REDACTED_EMAIL]", func([]string) { counts.Email++ })
 	sanitized = replaceAll(sanitized, bearerPattern, "Bearer [REDACTED_TOKEN]", func([]string) { counts.Token++ })
-	sanitized = replaceWithGroups(sanitized, tokenPattern, func(groups []string) string {
-		counts.Token++
-		return groups[1] + "=[REDACTED_TOKEN]"
-	})
-	sanitized = replaceWithGroups(sanitized, secretPattern, func(groups []string) string {
-		counts.Secret++
-		return groups[1] + "=[REDACTED_SECRET]"
-	})
-	sanitized = replaceWithGroups(sanitized, idPattern, func(groups []string) string {
-		counts.ID++
-		if uuidPattern.MatchString(groups[2]) {
-			counts.UUID++
+	maskField := func(groups []string) string {
+		prefix, key, value := groups[1], strings.ToLower(groups[2]), groups[3]
+		var marker string
+		switch key {
+		case "token", "access_token", "refresh_token":
+			counts.Token++
+			marker = "[REDACTED_TOKEN]"
+		case "api_key", "password", "secret":
+			counts.Secret++
+			marker = "[REDACTED_SECRET]"
+		default:
+			counts.ID++
+			if uuidPattern.MatchString(value) {
+				counts.UUID++
+			}
+			marker = "[REDACTED_ID]"
 		}
-		return groups[1] + "=[REDACTED_ID]"
-	})
+		if value[0] == '"' || value[0] == '\'' {
+			return prefix + value[:1] + marker + value[:1]
+		}
+		if prefix[0] == '"' || prefix[0] == '\'' {
+			return prefix + prefix[:1] + marker + prefix[:1]
+		}
+		return prefix + marker
+	}
+	sanitized = replaceWithGroups(sanitized, jsonFieldPattern, maskField)
+	sanitized = replaceWithGroups(sanitized, fieldPattern, maskField)
 	sanitized = replaceWithGroups(sanitized, ipKeyPattern, func(groups []string) string {
 		counts.IP++
 		return groups[1] + "=[REDACTED_IP]"
@@ -83,21 +104,22 @@ func replaceWithGroups(input string, pattern *regexp.Regexp, replacer func([]str
 	if len(indexes) == 0 {
 		return input
 	}
-	output := ""
+	var output strings.Builder
+	output.Grow(len(input))
 	last := 0
+	groups := make([]string, len(indexes[0])/2)
 	for _, idx := range indexes {
-		output += input[last:idx[0]]
-		groups := []string{}
+		output.WriteString(input[last:idx[0]])
 		for i := 0; i < len(idx); i += 2 {
 			if idx[i] >= 0 {
-				groups = append(groups, input[idx[i]:idx[i+1]])
+				groups[i/2] = input[idx[i]:idx[i+1]]
 			} else {
-				groups = append(groups, "")
+				groups[i/2] = ""
 			}
 		}
-		output += replacer(groups)
+		output.WriteString(replacer(groups))
 		last = idx[1]
 	}
-	output += input[last:]
-	return output
+	output.WriteString(input[last:])
+	return output.String()
 }

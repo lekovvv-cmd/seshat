@@ -12,9 +12,7 @@ type Status struct {
 		Path          string `json:"path"`
 		ReloadEnabled bool   `json:"reload_enabled"`
 	} `json:"schema"`
-	Storage struct {
-		Mode string `json:"mode"`
-	} `json:"storage"`
+	Storage   StorageConfig `json:"storage"`
 	Redaction struct {
 		Enabled     bool `json:"enabled"`
 		FieldsCount int  `json:"fields_count"`
@@ -67,7 +65,7 @@ func SafeStatus(resolved Resolved) Status {
 	status.Server.Listen = cfg.Server.Listen
 	status.Schema.Path = cfg.Schema.Path
 	status.Schema.ReloadEnabled = cfg.Schema.Reload.Enabled
-	status.Storage.Mode = cfg.Storage.Mode
+	status.Storage = cfg.Storage
 	status.Redaction.Enabled = cfg.Redaction.Enabled
 	status.Redaction.FieldsCount = len(cfg.Redaction.Fields)
 	status.Metrics.Enabled = cfg.Metrics.Enabled

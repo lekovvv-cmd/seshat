@@ -5,12 +5,14 @@ import (
 	"net"
 	"net/url"
 	"os"
+	"path"
 	"regexp"
 	"strconv"
 	"strings"
 )
 
 var envNamePattern = regexp.MustCompile(`^[A-Z_][A-Z0-9_]*$`)
+var metricsPathPattern = regexp.MustCompile(`^/[a-zA-Z0-9._~/-]+$`)
 
 func ValidateRawYAML(raw string) error {
 	for lineNumber, rawLine := range strings.Split(raw, "\n") {
@@ -50,6 +52,9 @@ func Validate(cfg RuntimeConfig) []ValidationIssue {
 	}
 	if cfg.Security.UI.Mode != UIModeLocalDev && cfg.Security.UI.Mode != UIModeReadOnly && cfg.Security.UI.Mode != UIModeAdmin {
 		issues = append(issues, ValidationIssue{Path: "security.ui.mode", Message: "must be local_dev, read_only, or admin"})
+	}
+	if cfg.Security.UI.Mode == UIModeAdmin && !cfg.Security.IngestToken.Enabled && !listenIsLoopback(cfg.Server.Listen) {
+		issues = append(issues, ValidationIssue{Path: "security.ingest_token.enabled", Message: "admin mode on non-loopback listen requires ingest token enforcement"})
 	}
 	if cfg.Security.IngestToken.Enabled {
 		if strings.TrimSpace(cfg.Security.IngestToken.Env) == "" {
@@ -153,8 +158,10 @@ func validateCORS(cors CORSConfig) []ValidationIssue {
 
 func validateMetrics(metrics MetricsConfig) []ValidationIssue {
 	issues := []ValidationIssue{}
-	if strings.TrimSpace(metrics.Path) == "" || !strings.HasPrefix(metrics.Path, "/") {
-		issues = append(issues, ValidationIssue{Path: "metrics.path", Message: "metrics path must start with /"})
+	// ServeMux interprets wildcards and panics on conflicting or invalid routes.
+	if !metricsPathPattern.MatchString(metrics.Path) || path.Clean(metrics.Path) != metrics.Path ||
+		metrics.Path == "/health" || metrics.Path == "/api" || strings.HasPrefix(metrics.Path, "/api/") {
+		issues = append(issues, ValidationIssue{Path: "metrics.path", Message: "use a literal absolute path outside /api and /health, e.g. /metrics"})
 	}
 	if metrics.Prefix != "seshat" {
 		issues = append(issues, ValidationIssue{Path: "metrics.prefix", Message: "only seshat metric prefix is supported in Stage 3"})

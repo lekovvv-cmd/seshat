@@ -1,18 +1,57 @@
 package classifier
 
 import (
+	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/lekovvv-cmd/seshat/seshat-core-go/internal/schema"
 )
 
-func testSchema(t *testing.T) schema.EventSchema {
+func BenchmarkClassify(b *testing.B) {
+	events := testSchema(b)
+	lines := []string{
+		"[billing] ERROR payment failed: provider timeout for order_id=928312",
+		"[api] ERROR HTTP/1.1 500 while proxying request",
+		"[worker] INFO nightly job completed successfully",
+	}
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		Classify(lines[i%len(lines)], "", events)
+	}
+}
+
+func testSchema(t testing.TB) schema.EventSchema {
 	t.Helper()
 	loaded, err := schema.LoadSchemaFromFile("examples/events.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
 	return loaded.Schema
+}
+
+func TestMatchOrderIndependentOfDiagnosticRanking(t *testing.T) {
+	events := schema.EventSchema{}
+	for _, name := range []string{"Z", "E", "D", "C", "B", "A"} {
+		events.Events = append(events.Events, schema.EventDefinition{
+			Name: name, Patterns: []string{"exact match"}, Keywords: []string{"cache", "timeout"},
+		})
+	}
+	for _, line := range []string{"exact match", "cache timeout"} {
+		result := Classify(line, "", events).Result
+		scores := result.Diagnostic.CandidateScores
+		if result.EventType != "Z" || len(scores) != 5 || scores[0].EventType != "A" || scores[4].EventType != "E" {
+			t.Fatalf("unexpected result for %q: %+v", line, result)
+		}
+	}
+}
+
+func TestPreviewKeepsCompleteRunes(t *testing.T) {
+	got := preview(strings.Repeat("ж", 100))
+	if !utf8.ValidString(got) || len(got) > 160 || !strings.HasSuffix(got, "...") {
+		t.Fatalf("invalid preview: %q", got)
+	}
 }
 
 func TestPatternMatchPaymentProviderTimeout(t *testing.T) {

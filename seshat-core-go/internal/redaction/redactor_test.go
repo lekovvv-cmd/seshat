@@ -5,6 +5,30 @@ import (
 	"testing"
 )
 
+func TestQuotedFields(t *testing.T) {
+	input := `{"password": "two words", "access_token":"one\"two", "user_id":"short", "message":"retry"}`
+	got := Redact(input)
+	want := `{"password": "[REDACTED_SECRET]", "access_token":"[REDACTED_TOKEN]", "user_id":"[REDACTED_ID]", "message":"retry"}`
+	if got.Sanitized != want || got.Counts != (Counts{Secret: 1, Token: 1, ID: 1}) {
+		t.Fatalf("unexpected redaction: %+v", got)
+	}
+	numeric := Redact(`{"user_id":42,"secret":"two words","ok":true}`)
+	if numeric.Sanitized != `{"user_id":"[REDACTED_ID]","secret":"[REDACTED_SECRET]","ok":true}` {
+		t.Fatalf("unexpected numeric redaction: %s", numeric.Sanitized)
+	}
+	for _, line := range []string{
+		`password = 'demo value' api_key="demo value"`,
+		`refresh_token: "truncated demo`,
+		`TOKEN = "demo value\`,
+		`token=demo&secret=demo`,
+		`password=foo'demo`,
+	} {
+		if got := Redact(line); strings.Contains(got.Sanitized, "demo") {
+			t.Errorf("unmasked field: %q", got.Sanitized)
+		}
+	}
+}
+
 func TestRedactsSensitiveValues(t *testing.T) {
 	result := Redact("email demo@example.com Bearer abc123 order_id=928312 user_id=771923 request_id=2ff6b9fe-14b1-4f2a-b278-b38f6c7e8a11 ip=203.0.113.42 password=qwerty")
 	for _, leaked := range []string{"demo@example.com", "abc123", "928312", "771923", "2ff6b9fe", "203.0.113.42", "qwerty"} {

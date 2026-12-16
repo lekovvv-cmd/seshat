@@ -165,7 +165,7 @@ func DefaultConfig() RuntimeConfig {
 	return RuntimeConfig{
 		Version: SupportedVersion,
 		Server: ServerConfig{
-			Listen:    "0.0.0.0:8080",
+			Listen:    "127.0.0.1:8080",
 			UIEnabled: true,
 			CORS: CORSConfig{
 				Enabled:        true,

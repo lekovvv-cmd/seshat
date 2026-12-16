@@ -147,7 +147,7 @@ func GetUnknownEvent(input EventSchema) EventDefinition {
 }
 
 func NonUnknownEvents(input EventSchema) []EventDefinition {
-	events := []EventDefinition{}
+	events := make([]EventDefinition, 0, len(input.Events))
 	for _, event := range input.Events {
 		if event.Name != "UNKNOWN" {
 			events = append(events, event)

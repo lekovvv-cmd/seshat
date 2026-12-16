@@ -372,7 +372,7 @@ func wantsHelp(args []string) bool {
 
 func printServeHelp() {
 	fmt.Println(`Usage:
-  seshat serve [--config ./seshat.yaml] [--listen 0.0.0.0:8080] [--schema ./events.yaml]
+  seshat serve [--config ./seshat.yaml] [--listen 127.0.0.1:8080] [--schema ./events.yaml]
 
 Starts the Seshat HTTP runtime. Default port is 8080.`)
 }

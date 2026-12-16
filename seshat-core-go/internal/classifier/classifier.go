@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/lekovvv-cmd/seshat/seshat-core-go/internal/redaction"
 	"github.com/lekovvv-cmd/seshat/seshat-core-go/internal/schema"
@@ -82,19 +83,22 @@ func Classify(logLine string, explicitService string, eventSchema schema.EventSc
 	statusCode := detectStatusCode(redacted.Sanitized)
 	scores := candidateScores(candidates, normalized, statusCode)
 
-	for _, event := range candidates {
-		matchedPatterns := matchedPatterns(normalized, event)
-		if len(matchedPatterns) > 0 {
-			matchedKeywords := matchedKeywords(normalized, event)
+	httpIndex := -1
+	for i, event := range candidates {
+		if event.Name == "HTTP_5XX" {
+			httpIndex = i
+		}
+		if len(scores[i].MatchedPatterns) > 0 {
+			match := scores[i]
 			diagnostic := Diagnostic{
 				Decision:         "matched",
 				Strategy:         "pattern",
 				MatchedEventType: event.Name,
-				MatchedPattern:   matchedPatterns[0],
-				MatchedKeywords:  matchedKeywords,
+				MatchedPattern:   match.MatchedPatterns[0],
+				MatchedKeywords:  match.MatchedKeywords,
 				Confidence:       0.95,
 				Threshold:        keywordThreshold,
-				CandidateScores:  scores,
+				CandidateScores:  rankedScores(scores),
 				Redactions:       redactionSummary(redacted.Counts),
 			}
 			return Output{
@@ -104,17 +108,18 @@ func Classify(logLine string, explicitService string, eventSchema schema.EventSc
 		}
 	}
 
-	http5xx, hasHTTP5xx := findEvent(candidates, "HTTP_5XX")
-	if hasHTTP5xx && statusCode != 0 {
+	if httpIndex >= 0 && statusCode != 0 {
+		http5xx := candidates[httpIndex]
+		keywords := scores[httpIndex].MatchedKeywords
 		diagnostic := Diagnostic{
 			Decision:         "matched",
 			Strategy:         "status_code",
 			MatchedEventType: http5xx.Name,
-			MatchedKeywords:  matchedKeywords(normalized, http5xx),
+			MatchedKeywords:  keywords,
 			StatusCode:       statusCode,
 			Confidence:       0.9,
 			Threshold:        keywordThreshold,
-			CandidateScores:  scores,
+			CandidateScores:  rankedScores(scores),
 			Redactions:       redactionSummary(redacted.Counts),
 		}
 		return Output{
@@ -128,14 +133,13 @@ func Classify(logLine string, explicitService string, eventSchema schema.EventSc
 	bestKeywords := []string{}
 	for i := range candidates {
 		event := candidates[i]
-		keywords := matchedKeywords(normalized, event)
+		keywords := scores[i].MatchedKeywords
 		if len(keywords) < 2 {
 			continue
 		}
 		confidence := ConfidenceFromKeywords(len(keywords), len(event.Keywords))
 		if confidence > bestConfidence {
-			copyEvent := event
-			best = &copyEvent
+			best = &candidates[i]
 			bestConfidence = confidence
 			bestKeywords = keywords
 		}
@@ -149,7 +153,7 @@ func Classify(logLine string, explicitService string, eventSchema schema.EventSc
 			MatchedKeywords:  bestKeywords,
 			Confidence:       rounded,
 			Threshold:        keywordThreshold,
-			CandidateScores:  scores,
+			CandidateScores:  rankedScores(scores),
 			Redactions:       redactionSummary(redacted.Counts),
 		}
 		return Output{
@@ -165,8 +169,8 @@ func Classify(logLine string, explicitService string, eventSchema schema.EventSc
 		MatchedKeywords: []string{},
 		Confidence:      0,
 		Threshold:       keywordThreshold,
-		CandidateScores: scores,
-		UnknownReasons:  unknownReasons(statusCode, hasHTTP5xx),
+		CandidateScores: rankedScores(scores),
+		UnknownReasons:  unknownReasons(statusCode, httpIndex >= 0),
 		Redactions:      redactionSummary(redacted.Counts),
 	}
 	return Output{
@@ -217,7 +221,7 @@ func matchedPatterns(normalizedLog string, event schema.EventDefinition) []strin
 }
 
 func candidateScores(candidates []schema.EventDefinition, normalizedLog string, statusCode int) []CandidateScore {
-	scores := []CandidateScore{}
+	scores := make([]CandidateScore, 0, len(candidates))
 	for _, event := range candidates {
 		patterns := matchedPatterns(normalizedLog, event)
 		keywords := matchedKeywords(normalizedLog, event)
@@ -254,6 +258,11 @@ func candidateScores(candidates []schema.EventDefinition, normalizedLog string, 
 			Reasons:         reasons,
 		})
 	}
+	return scores
+}
+
+// Rank only after the decision. Match precedence follows schema order.
+func rankedScores(scores []CandidateScore) []CandidateScore {
 	sort.Slice(scores, func(i, j int) bool {
 		if scores[i].Score == scores[j].Score {
 			return scores[i].EventType < scores[j].EventType
@@ -261,7 +270,8 @@ func candidateScores(candidates []schema.EventDefinition, normalizedLog string, 
 		return scores[i].Score > scores[j].Score
 	})
 	if len(scores) > 5 {
-		return scores[:5]
+		// Retained events should not keep every candidate in a large schema alive.
+		return append([]CandidateScore(nil), scores[:5]...)
 	}
 	return scores
 }
@@ -331,15 +341,6 @@ func detectStatusCode(sanitized string) int {
 	return code
 }
 
-func findEvent(events []schema.EventDefinition, name string) (schema.EventDefinition, bool) {
-	for _, event := range events {
-		if event.Name == name {
-			return event, true
-		}
-	}
-	return schema.EventDefinition{}, false
-}
-
 func redactionSummary(counts redaction.Counts) []DiagnosticRedaction {
 	all := []DiagnosticRedaction{
 		{FieldType: "email", Count: counts.Email},
@@ -373,7 +374,11 @@ func preview(input string) string {
 	if len(input) <= 160 {
 		return input
 	}
-	return input[:157] + "..."
+	end := 157
+	for end > 0 && !utf8.RuneStart(input[end]) {
+		end--
+	}
+	return input[:end] + "..."
 }
 
 func uuidV4() string {

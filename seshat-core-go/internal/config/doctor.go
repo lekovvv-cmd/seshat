@@ -11,7 +11,11 @@ func Doctor(cfg RuntimeConfig, source ConfigSource) []DoctorCheck {
 	checks := []DoctorCheck{}
 	if issues := Validate(cfg); len(issues) > 0 {
 		for _, issue := range issues {
-			checks = append(checks, DoctorCheck{Level: DoctorError, Code: "validation_error", Message: issue.Path + ": " + issue.Message})
+			code := "validation_error"
+			if issue.Path == "security.ingest_token.enabled" {
+				code = "admin_without_token_non_loopback"
+			}
+			checks = append(checks, DoctorCheck{Level: DoctorError, Code: code, Message: issue.Path + ": " + issue.Message})
 		}
 		return checks
 	}
@@ -47,11 +51,7 @@ func Doctor(cfg RuntimeConfig, source ConfigSource) []DoctorCheck {
 	case UIModeReadOnly:
 		checks = append(checks, DoctorCheck{Level: DoctorOK, Code: "ui_read_only", Message: "UI mode read_only blocks runtime mutations"})
 	case UIModeAdmin:
-		if !cfg.Security.IngestToken.Enabled && !loopback {
-			checks = append(checks, DoctorCheck{Level: DoctorError, Code: "admin_without_token_non_loopback", Message: "admin mode on non-loopback listen requires ingest token enforcement"})
-		} else {
-			checks = append(checks, DoctorCheck{Level: DoctorOK, Code: "ui_admin", Message: "UI mode admin"})
-		}
+		checks = append(checks, DoctorCheck{Level: DoctorOK, Code: "ui_admin", Message: "UI mode admin"})
 	}
 	if !cfg.Security.IngestToken.Enabled {
 		level := DoctorWarn
@@ -117,7 +117,7 @@ func listenIsLoopback(listen string) bool {
 func labelsSafe(labels []string) bool {
 	for _, label := range labels {
 		switch label {
-		case "event_type", "severity", "component", "service", "field_type", "source_type", "status", "reason", "source":
+		case "event_type", "severity", "component", "service", "field_type", "source_type", "status", "reason", "source", "mode":
 		default:
 			return false
 		}

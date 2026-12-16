@@ -3,6 +3,7 @@ package runtimeapi
 import (
 	"crypto/subtle"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -83,7 +84,7 @@ func NewHandlerWithConfig(resolved runtimeconfig.Resolved) (http.Handler, error)
 	if err != nil {
 		return nil, err
 	}
-	eventStore := store.NewEventStore()
+	eventStore := store.NewEventStoreWithRetention(resolved.Config.Storage.Retention.SemanticEvents)
 	s := &server{
 		state: &schemaState{
 			raw:    loaded.RawYAML,
@@ -187,8 +188,9 @@ func (s *server) schemaHandler(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodGet:
 		s.state.mu.RLock()
-		defer s.state.mu.RUnlock()
-		writeJSON(w, http.StatusOK, s.state.schema)
+		eventSchema := s.state.schema
+		s.state.mu.RUnlock()
+		writeJSON(w, http.StatusOK, eventSchema)
 	case http.MethodPut:
 		if !s.authorizeWrite(w, r) {
 			return
@@ -225,9 +227,10 @@ func (s *server) schemaHandler(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) schemaRaw(w http.ResponseWriter, r *http.Request) {
 	s.state.mu.RLock()
-	defer s.state.mu.RUnlock()
+	raw := s.state.raw
+	s.state.mu.RUnlock()
 	w.Header().Set("Content-Type", "text/yaml")
-	_, _ = w.Write([]byte(s.state.raw))
+	_, _ = io.WriteString(w, raw)
 }
 
 func (s *server) schemaQuality(w http.ResponseWriter, r *http.Request) {
@@ -554,17 +557,23 @@ func constantTimeTokenEqual(provided string, expected string) bool {
 func (s *server) decodeJSON(w http.ResponseWriter, r *http.Request, target any) bool {
 	limit := int64(s.config.Config.Limits.MaxRequestBytes)
 	r.Body = http.MaxBytesReader(w, r.Body, limit)
-	decoder := json.NewDecoder(r.Body)
-	if err := decoder.Decode(target); err != nil {
-		if strings.Contains(err.Error(), "http: request body too large") {
+	// Read through EOF so the limit also covers trailing bytes on chunked requests.
+	body, err := io.ReadAll(r.Body)
+	if err != nil {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
 			s.recordRequestRejection("request_too_large")
 			writeSafeError(w, http.StatusRequestEntityTooLarge, "request_too_large", "request body exceeds configured limit")
 			return false
 		}
-		if err == io.EOF {
-			writeSafeError(w, http.StatusBadRequest, "invalid_json", "request body is required")
-			return false
-		}
+		writeSafeError(w, http.StatusBadRequest, "invalid_json", "could not read request body")
+		return false
+	}
+	if len(body) == 0 {
+		writeSafeError(w, http.StatusBadRequest, "invalid_json", "request body is required")
+		return false
+	}
+	if err := json.Unmarshal(body, target); err != nil {
 		writeSafeError(w, http.StatusBadRequest, "invalid_json", "request body must be valid JSON")
 		return false
 	}

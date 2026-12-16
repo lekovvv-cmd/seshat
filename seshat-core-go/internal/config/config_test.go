@@ -10,8 +10,25 @@ import (
 func TestDefaultConfigValidates(t *testing.T) {
 	cfg := DefaultConfig()
 	Normalize(&cfg)
+	if !listenIsLoopback(cfg.Server.Listen) {
+		t.Fatal("local defaults must bind to loopback")
+	}
 	if issues := Validate(cfg); len(issues) > 0 {
 		t.Fatalf("default config should validate: %+v", issues)
+	}
+}
+
+func TestMetricsPathValidation(t *testing.T) {
+	cfg := DefaultConfig()
+	for _, path := range []string{"/health", "/api", "/api/events", "/", "/foo/{name}", "/foo//metrics", "/../metrics", "/metrics?foo"} {
+		cfg.Metrics.Path = path
+		if issues := Validate(cfg); len(issues) != 1 || issues[0].Path != "metrics.path" {
+			t.Errorf("expected a metrics.path error for %q, got %+v", path, issues)
+		}
+	}
+	cfg.Metrics.Path = "/internal/v1/metrics"
+	if issues := Validate(cfg); len(issues) != 0 {
+		t.Fatalf("valid custom path rejected: %+v", issues)
 	}
 }
 
@@ -178,6 +195,23 @@ server:
       - "ftp://example.com"
 `)
 	expectConfigError(t, path, "origin scheme must be http or https")
+}
+
+func TestAdminWithoutTokenFailsStartupOffLoopback(t *testing.T) {
+	path := writeConfig(t, `
+security:
+  ui:
+    mode: admin
+`)
+	for _, listen := range []string{"0.0.0.0:8080", ":8080", "[::]:8080"} {
+		_, err := LoadWithOverrides(Overrides{ConfigPath: path, Listen: listen})
+		if err == nil || !strings.Contains(err.Error(), "requires ingest token") {
+			t.Errorf("expected startup rejection for %s, got %v", listen, err)
+		}
+	}
+	if _, err := LoadWithOverrides(Overrides{ConfigPath: path, Listen: "127.0.0.1:8080"}); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func TestAdminNonLoopbackWithoutTokenDoctorError(t *testing.T) {

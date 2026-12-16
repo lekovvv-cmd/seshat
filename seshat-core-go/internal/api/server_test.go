@@ -14,6 +14,74 @@ import (
 	runtimeconfig "github.com/lekovvv-cmd/seshat/seshat-core-go/internal/config"
 )
 
+func TestMetricsConfiguration(t *testing.T) {
+	for _, enabled := range []bool{false, true} {
+		handler := secureHandlerForTest(t, func(cfg *runtimeconfig.RuntimeConfig) {
+			cfg.Metrics.Enabled = enabled
+			cfg.Metrics.Path = "/ops/prom"
+		})
+		for _, path := range []string{"/metrics", "/ops/prom"} {
+			w := httptest.NewRecorder()
+			handler.ServeHTTP(w, httptest.NewRequest(http.MethodGet, path, nil))
+			want := http.StatusNotFound
+			if enabled && path == "/ops/prom" {
+				want = http.StatusOK
+			}
+			if w.Code != want {
+				t.Fatalf("GET %s with enabled=%v: got %d, want %d", path, enabled, w.Code, want)
+			}
+		}
+		getJSONForTest(t, handler, "/api/stats", http.StatusOK)
+	}
+}
+
+func TestConfiguredHistoryRetention(t *testing.T) {
+	handler := secureHandlerForTest(t, func(cfg *runtimeconfig.RuntimeConfig) {
+		cfg.Storage.Retention.SemanticEvents = 2
+	})
+	storage := getJSONForTest(t, handler, "/api/runtime/config", http.StatusOK)["storage"].(map[string]any)
+	if storage["retention"].(map[string]any)["semantic_events"] != float64(2) {
+		t.Fatalf("incorrect retention in runtime config: %+v", storage)
+	}
+	postJSONForTest(t, handler, "/api/ingest", map[string]any{"lines": []string{"one", "two", "three"}}, http.StatusOK)
+	events := getJSONForTest(t, handler, "/api/events", http.StatusOK)["events"].([]any)
+	if len(events) != 2 || events[0].(map[string]any)["sanitizedLog"] != "three" || events[1].(map[string]any)["sanitizedLog"] != "two" {
+		t.Fatalf("expected the two newest events, got %d", len(events))
+	}
+	if total := getJSONForTest(t, handler, "/api/stats", http.StatusOK)["totalProcessed"]; total != float64(3) {
+		t.Fatalf("eviction must not change totals, got %v", total)
+	}
+}
+
+func TestRequireSingleJSONBodyWithinLimit(t *testing.T) {
+	handler := secureHandlerForTest(t, func(cfg *runtimeconfig.RuntimeConfig) {
+		cfg.Limits.MaxRequestBytes = 1024
+		cfg.Limits.MaxLineBytes = 512
+	})
+	const valid = `{"lines":["one"]}`
+	for _, tt := range []struct {
+		tail string
+		want int
+	}{
+		{" {}", http.StatusBadRequest},
+		{" null", http.StatusBadRequest},
+		{" junk", http.StatusBadRequest},
+		{strings.Repeat(" ", 1025-len(valid)), http.StatusRequestEntityTooLarge},
+		{strings.Repeat(" ", 1024-len(valid)), http.StatusOK},
+	} {
+		w := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodPost, "/api/ingest", strings.NewReader(valid+tt.tail))
+		req.ContentLength = -1
+		handler.ServeHTTP(w, req)
+		if w.Code != tt.want {
+			t.Errorf("suffix of length %d: got %d, want %d", len(tt.tail), w.Code, tt.want)
+		}
+	}
+	if total := getJSONForTest(t, handler, "/api/stats", http.StatusOK)["totalProcessed"]; total != float64(1) {
+		t.Fatalf("only the valid batch should be recorded, got %v", total)
+	}
+}
+
 func TestSourcesAPIResponseShapeAndLifecycle(t *testing.T) {
 	handler, err := NewHandler("")
 	if err != nil {

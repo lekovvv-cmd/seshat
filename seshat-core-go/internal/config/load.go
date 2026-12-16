@@ -17,21 +17,19 @@ func LoadWithOverrides(overrides Overrides) (Resolved, error) {
 	cfg := DefaultConfig()
 	path, explicit := selectConfigPath(overrides.ConfigPath)
 	source := ConfigSource{Path: path, Explicit: explicit}
-	raw := ""
-
 	if path != "" {
 		resolvedPath := resolveConfigPath(path)
 		data, err := os.ReadFile(resolvedPath)
 		if err != nil {
-			if explicit {
+			if explicit || !os.IsNotExist(err) {
 				return Resolved{}, fmt.Errorf("could not read config %q: %w", path, err)
 			}
 		} else {
-			raw = string(data)
+			raw := string(data)
 			if err := ValidateRawYAML(raw); err != nil {
 				return Resolved{}, err
 			}
-			if err := parseRuntimeConfigYAML(string(data), &cfg); err != nil {
+			if err := parseRuntimeConfigYAML(raw, &cfg); err != nil {
 				return Resolved{}, fmt.Errorf("invalid YAML config %q: %w", path, err)
 			}
 			source.Loaded = true
@@ -53,7 +51,6 @@ func LoadWithOverrides(overrides Overrides) (Resolved, error) {
 		Warnings: warningChecks(checks),
 		LoadedAt: time.Now().UTC(),
 	}
-	_ = raw
 	return resolved, nil
 }
 
@@ -66,7 +63,7 @@ func Normalize(cfg *RuntimeConfig) {
 		cfg.Version = SupportedVersion
 	}
 	if strings.TrimSpace(cfg.Server.Listen) == "" {
-		cfg.Server.Listen = "0.0.0.0:8080"
+		cfg.Server.Listen = DefaultConfig().Server.Listen
 	}
 	if strings.TrimSpace(cfg.Schema.Path) == "" {
 		cfg.Schema.Path = "./examples/events.yaml"

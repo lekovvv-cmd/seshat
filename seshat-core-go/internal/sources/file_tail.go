@@ -1,6 +1,7 @@
 package sources
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io"
@@ -18,42 +19,30 @@ func (f sourceFailure) Error() string {
 	return f.message
 }
 
+type tailCursor struct {
+	file     os.FileInfo
+	offset   int64
+	partial  []byte
+	dropping bool
+	buffer   []byte
+}
+
 func (r *Registry) runFileTail(ctx context.Context, id string, config FileTailConfig) {
 	defer r.markStopped(id)
-
-	offset := int64(0)
-	partial := ""
-	initialized := false
+	cursor := &tailCursor{}
 	ticker := time.NewTicker(config.PollInterval)
 	defer ticker.Stop()
 
-	for {
-		select {
-		case <-ctx.Done():
+	for ctx.Err() == nil {
+		err := r.pollFile(ctx, id, config, cursor)
+		if ctx.Err() != nil {
 			return
-		default:
 		}
-
-		if !initialized {
-			nextOffset, err := initialOffset(config)
-			if err != nil {
-				r.markFailure(id, failureReason(err), err.Error())
-				if !waitForNextPoll(ctx, ticker) {
-					return
-				}
-				continue
-			}
-			offset = nextOffset
-			initialized = true
-			r.markRunning(id)
-		}
-
-		if err := r.pollFile(id, config.Path, &offset, &partial); err != nil {
+		if err != nil {
 			r.markFailure(id, failureReason(err), err.Error())
 		} else {
 			r.markRunning(id)
 		}
-
 		if !waitForNextPoll(ctx, ticker) {
 			return
 		}
@@ -69,72 +58,92 @@ func waitForNextPoll(ctx context.Context, ticker *time.Ticker) bool {
 	}
 }
 
-func initialOffset(config FileTailConfig) (int64, error) {
-	if config.StartAt == StartAtBeginning {
-		return 0, nil
-	}
+func (r *Registry) pollFile(ctx context.Context, id string, config FileTailConfig, cursor *tailCursor) error {
 	info, err := os.Stat(config.Path)
-	if err != nil {
-		return 0, classifyFileError(err)
-	}
-	return info.Size(), nil
-}
-
-func (r *Registry) pollFile(id string, path string, offset *int64, partial *string) error {
-	info, err := os.Stat(path)
 	if err != nil {
 		return classifyFileError(err)
 	}
-	if info.IsDir() {
-		return sourceFailure{reason: "invalid_path", message: "file_tail path points to a directory"}
+	if !info.Mode().IsRegular() {
+		return sourceFailure{reason: "invalid_path", message: "file_tail requires a regular file"}
 	}
-	if info.Size() < *offset {
-		*offset = 0
-		*partial = ""
-	}
-	if info.Size() == *offset {
+	if cursor.file != nil && os.SameFile(info, cursor.file) && info.Size() == cursor.offset {
 		return nil
 	}
 
-	file, err := os.Open(path)
+	file, err := os.Open(config.Path)
 	if err != nil {
 		return classifyFileError(err)
 	}
 	defer file.Close()
-	if _, err := file.Seek(*offset, io.SeekStart); err != nil {
-		return sourceFailure{reason: "read_error", message: "could not seek file_tail source"}
-	}
-	data, err := io.ReadAll(file)
+	// Use the opened file's identity and size in case it rotated after Stat.
+	info, err = file.Stat()
 	if err != nil {
 		return classifyFileError(err)
 	}
-	*offset += int64(len(data))
-	r.processFileTailBytes(id, string(data), partial)
+	if cursor.file == nil && config.StartAt == StartAtEnd {
+		cursor.offset = info.Size()
+	} else if cursor.file == nil || !os.SameFile(info, cursor.file) || info.Size() < cursor.offset {
+		cursor.offset = 0
+		cursor.partial = nil
+		cursor.dropping = false
+	}
+	cursor.file = info
+
+	// Snapshot the size so a continuously growing file cannot monopolize a poll.
+	for cursor.offset < info.Size() {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		if cursor.buffer == nil {
+			cursor.buffer = make([]byte, 32*1024)
+		}
+		size := min(int64(len(cursor.buffer)), info.Size()-cursor.offset)
+		n, err := file.ReadAt(cursor.buffer[:size], cursor.offset)
+		if n > 0 {
+			r.processFileTailBytes(ctx, id, cursor.buffer[:n], cursor)
+			cursor.offset += int64(n)
+		}
+		if err == io.EOF {
+			break // truncated during this poll
+		}
+		if err != nil {
+			return classifyFileError(err)
+		}
+	}
 	return nil
 }
 
-func (r *Registry) processFileTailBytes(id string, chunk string, partial *string) {
-	payload := *partial + chunk
-	if payload == "" {
-		return
-	}
-	complete := strings.HasSuffix(payload, "\n")
-	lines := strings.Split(payload, "\n")
-	if complete {
-		*partial = ""
-		lines = lines[:len(lines)-1]
-	} else {
-		*partial = lines[len(lines)-1]
-		lines = lines[:len(lines)-1]
-		if len(*partial) > r.maxLineBytes {
+func (r *Registry) processFileTailBytes(ctx context.Context, id string, chunk []byte, cursor *tailCursor) {
+	for len(chunk) > 0 && ctx.Err() == nil {
+		part, rest, complete := bytes.Cut(chunk, []byte{'\n'})
+		chunk = rest
+		if cursor.dropping {
+			cursor.dropping = !complete
+			continue
+		}
+
+		// Allow one trailing CR at the limit, including CRLF split across polls.
+		length := len(cursor.partial) + len(part)
+		if (len(part) > 0 && part[len(part)-1] == '\r') ||
+			(len(part) == 0 && length > 0 && cursor.partial[length-1] == '\r') {
+			length--
+		}
+		if length > r.maxLineBytes {
 			r.recordLineRead(id)
 			r.recordDropped(id, "line_too_long")
-			*partial = ""
+			cursor.partial = nil
+			cursor.dropping = !complete
+			continue
 		}
-	}
-	for _, raw := range lines {
-		line := strings.TrimSuffix(raw, "\r")
-		r.processFileTailLine(id, line)
+		if !complete || len(cursor.partial) > 0 {
+			cursor.partial = append(cursor.partial, part...)
+			if !complete {
+				return
+			}
+			part = cursor.partial
+			cursor.partial = cursor.partial[:0]
+		}
+		r.processFileTailLine(id, string(bytes.TrimSuffix(part, []byte{'\r'})))
 	}
 }
 
@@ -142,10 +151,6 @@ func (r *Registry) processFileTailLine(id string, line string) {
 	r.recordLineRead(id)
 	if strings.TrimSpace(line) == "" {
 		r.recordDropped(id, "empty")
-		return
-	}
-	if len(line) > r.maxLineBytes {
-		r.recordDropped(id, "line_too_long")
 		return
 	}
 	service := r.sourceService(id)

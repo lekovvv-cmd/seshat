@@ -139,7 +139,7 @@ func (r *Registry) Start(id string) (Source, error) {
 		r.mu.Unlock()
 		return Source{}, errors.New("source not found")
 	}
-	if record.source.Status == StatusRunning || record.source.Status == StatusStarting || record.source.Status == StatusDegraded {
+	if record.cancel != nil {
 		source := cloneSourceWithAge(record.source)
 		r.mu.Unlock()
 		return source, nil

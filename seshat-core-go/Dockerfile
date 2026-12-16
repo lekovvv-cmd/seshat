@@ -16,4 +16,4 @@ COPY examples ./examples
 COPY fixtures ./fixtures
 COPY configs ./configs
 EXPOSE 8080
-CMD ["seshat-go", "serve"]
+CMD ["seshat-go", "serve", "--config", "./configs/seshat.docker.yaml"]
