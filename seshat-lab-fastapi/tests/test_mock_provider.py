@@ -8,6 +8,15 @@ def test_group_unknowns_is_deterministic() -> None:
     assert groups[0]["count"] == 2
 
 
+def test_group_unknowns_only_strips_leading_log_levels() -> None:
+    groups = group_unknowns([" [app] warn retry 42ms", "ERROR retry 7ms", "info panel error", "information"])
+    assert groups == [
+        {"normalized_pattern": "retry [duration]", "count": 2},
+        {"normalized_pattern": "information", "count": 1},
+        {"normalized_pattern": "panel error", "count": 1},
+    ]
+
+
 def test_mock_provider_marks_draft_only() -> None:
     payload = MockProvider().draft_schema(["cache warmup completed"])
     assert payload["draft_only"] is True

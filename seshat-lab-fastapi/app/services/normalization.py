@@ -2,7 +2,13 @@ import re
 
 
 def normalize_unknown(value: str) -> str:
-    normalized = re.sub(r"^\[[^\]]+\]\s*", "", value)
+    normalized = re.sub(r"^\[[^\]]+\]\s*", "", value.strip())
+    normalized = re.sub(
+        r"^(?:TRACE|DEBUG|INFO|WARN(?:ING)?|ERROR|FATAL|CRITICAL)(?:\s+|$)",
+        "",
+        normalized,
+        flags=re.IGNORECASE,
+    )
     normalized = re.sub(r"\b\d+ms\b", "[duration]", normalized, flags=re.IGNORECASE)
     normalized = re.sub(r"\b\d+\b", "[number]", normalized)
     normalized = re.sub(r"\s+", " ", normalized.lower()).strip()
