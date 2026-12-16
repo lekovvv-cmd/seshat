@@ -4,19 +4,19 @@ services:
       context: .
       dockerfile: seshat-core-go/Dockerfile
     ports:
-      - "8081:8080"
+      - "127.0.0.1:8081:8080"
 
   seshat-lab-fastapi:
     build:
       context: .
       dockerfile: seshat-lab-fastapi/Dockerfile
     ports:
-      - "8090:8090"
+      - "127.0.0.1:8090:8090"
 
   prometheus-experimental:
     image: prom/prometheus:v2.55.1
     ports:
-      - "9091:9090"
+      - "127.0.0.1:9091:9090"
     volumes:
       - ./prometheus/prometheus.experimental.yml:/etc/prometheus/prometheus.yml:ro
     depends_on:

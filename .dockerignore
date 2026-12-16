@@ -1,6 +1,9 @@
 .git
 .agents
 .codex
+.cache
+**/*.egg-info
+seshat-lab-fastapi/build
 .pnpm-store
 node_modules
 frontend/node_modules

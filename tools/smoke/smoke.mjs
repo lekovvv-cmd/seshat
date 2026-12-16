@@ -1,10 +1,11 @@
 #!/usr/bin/env node
+import { spawnSync } from "node:child_process";
 
 const config = {
   frontendUrl: process.env.FRONTEND_URL ?? "http://localhost:5173",
   apiUrl: process.env.API_URL ?? "http://localhost:8080",
   prometheusUrl: process.env.PROMETHEUS_URL ?? "http://localhost:9090",
-  grafanaUrl: process.env.GRAFANA_URL ?? "http://localhost:3000"
+  grafanaUrl: process.env.GRAFANA_URL ?? `http://localhost:${process.env.SESHAT_GRAFANA_PORT || "3000"}`
 };
 
 const requiredMetricNames = [
@@ -52,9 +53,21 @@ async function main() {
   checks.push(await retry(() => checkJSON("Source registry", `${config.apiUrl}/api/sources`, validateSources)));
   checks.push(await retry(() => postJSON("Load demo logs", `${config.apiUrl}/api/demo/load`, {}, validateDemoLoad)));
   checks.push(await retry(() => checkText("Go metrics", `${config.apiUrl}/metrics`, validateMetrics)));
-  checks.push(await retry(() => checkStatus("Frontend", config.frontendUrl)));
+  checks.push(await retry(() => checkText("Frontend", config.frontendUrl, (html) => ({
+    ok: html.includes("<title>Seshat Console</title>") && html.includes('id="root"'),
+    detail: "Seshat Console HTML"
+  })), 30));
   checks.push(await retry(() => checkStatus("Prometheus readiness", `${config.prometheusUrl}/-/ready`)));
-  checks.push(await retry(() => checkJSON("Grafana health", `${config.grafanaUrl}/api/health`, validateGrafanaHealth), 12, 2500));
+  const query = encodeURIComponent('sum(seshat_log_events_total{job="seshat"}) and on() (max(up{job="seshat"}) == 1)');
+  checks.push(await retry(() => checkJSON("Prometheus scrape", `${config.prometheusUrl}/api/v1/query?query=${query}`, (payload) => {
+    const events = Number(payload.data?.result?.[0]?.value?.[1] ?? 0);
+    return { ok: payload.status === "success" && events > 0, detail: `events=${events}` };
+  }), 20));
+  const binding = grafanaBinding();
+  if (binding) checks.push(binding);
+  if (!binding || binding.ok) {
+    checks.push(await retry(() => checkJSON("Grafana health", `${config.grafanaUrl}/api/health`, validateGrafanaHealth), 36, 2500));
+  }
 
   const failed = checks.filter((check) => !check.ok);
   for (const check of checks) {
@@ -63,6 +76,27 @@ async function main() {
   if (failed.length > 0) {
     process.exit(1);
   }
+}
+
+// A healthy Grafana on the host may belong to another project. Check the
+// published port when testing a local Compose stack, before contacting it.
+function grafanaBinding() {
+  if (process.env.GRAFANA_URL) return null;
+  const result = spawnSync("docker", ["compose", "ps", "--format", "json", "grafana"], {
+    encoding: "utf8", timeout: 15000, windowsHide: true
+  });
+  if (result.status !== 0 || !result.stdout.trim()) return null;
+  const output = result.stdout.trim();
+  const parsed = JSON.parse(output.startsWith("[") ? output : output.split("\n")[0]);
+  const container = Array.isArray(parsed) ? parsed[0] : parsed;
+  if (!container) return null;
+  const port = Number(new URL(config.grafanaUrl).port || 80);
+  const ok = container.Publishers?.some(item => item.TargetPort === 3000 && item.PublishedPort === port);
+  return {
+    name: "Grafana Compose port",
+    ok: Boolean(ok),
+    detail: ok ? `port=${port}` : `expected host port ${port}. Check for conflicts or set SESHAT_GRAFANA_PORT and rebuild`
+  };
 }
 
 async function retry(checkFn, attempts = 8, delayMs = 1000) {

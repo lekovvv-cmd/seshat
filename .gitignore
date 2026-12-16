@@ -6,6 +6,8 @@ bin/
 .pytest_cache/
 __pycache__/
 .venv/
+*.egg-info/
+seshat-lab-fastapi/build/
 venv/
 .ruff_cache/
 *.test

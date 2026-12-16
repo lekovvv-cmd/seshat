@@ -9,11 +9,12 @@
   ],
   "scripts": {
     "dev": "concurrently \"npm run dev:go\" \"npm run dev --workspace frontend\"",
-    "dev:go": "node tools/go-with-cache.mjs run ./cmd/seshat serve --addr :8080",
+    "dev:go": "node tools/go-with-cache.mjs run ./cmd/seshat serve",
     "build": "npm run build --workspace frontend",
     "build:cli": "node tools/build-cli.mjs",
     "test": "npm run test:go",
     "test:go": "node tools/go-with-cache.mjs test ./...",
+    "bench": "node tools/go-with-cache.mjs test -run ^$ -bench . -benchmem ./internal/store ./internal/classifier",
     "test:all": "npm run build && npm run test:go",
     "cli:help": "npm run build:cli && node -e \"const {spawnSync}=require('child_process'); const p=process.platform==='win32'?'bin\\\\seshat.exe':'./bin/seshat'; process.exit(spawnSync(p,['--help'],{stdio:'inherit',shell:false}).status ?? 1)\"",
     "config:doctor": "npm run build:cli && node -e \"const {spawnSync}=require('child_process'); const p=process.platform==='win32'?'bin\\\\seshat.exe':'./bin/seshat'; process.exit(spawnSync(p,['config','doctor','./configs/seshat.dev.yaml'],{stdio:'inherit',shell:false}).status ?? 1)\"",

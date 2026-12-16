@@ -4,7 +4,7 @@ services:
       context: .
       dockerfile: seshat-core-go/Dockerfile
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
 
   frontend:
     build:
@@ -12,15 +12,16 @@ services:
       dockerfile: frontend/Dockerfile
       args:
         VITE_API_BASE_URL: "http://localhost:8080"
+        VITE_GRAFANA_PORT: "${SESHAT_GRAFANA_PORT:-3000}"
     ports:
-      - "5173:5173"
+      - "127.0.0.1:5173:5173"
     depends_on:
       - backend
 
   prometheus:
     image: prom/prometheus:v2.55.1
     ports:
-      - "9090:9090"
+      - "127.0.0.1:9090:9090"
     volumes:
       - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
     depends_on:
@@ -29,7 +30,7 @@ services:
   grafana:
     image: grafana/grafana:11.4.0
     ports:
-      - "3000:3000"
+      - "127.0.0.1:${SESHAT_GRAFANA_PORT:-3000}:3000"
     environment:
       GF_SECURITY_ADMIN_USER: admin
       GF_SECURITY_ADMIN_PASSWORD: admin

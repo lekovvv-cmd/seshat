@@ -10,9 +10,10 @@ The script checks:
 - source registry status at `http://localhost:8080/api/sources`;
 - demo ingest through `POST /api/demo/load`;
 - Go metrics at `http://localhost:8080/metrics`;
-- frontend availability at `http://localhost:5173`;
+- Seshat Console HTML at `http://localhost:5173`;
 - Prometheus readiness at `http://localhost:9090/-/ready`;
-- Grafana health at `http://localhost:3000/api/health`;
+- a healthy Prometheus target for job `seshat` with scraped event counts above zero;
+- the published Grafana port when Docker can identify the local Compose service, followed by Grafana health at `http://localhost:3000/api/health` by default;
 - required security metrics such as `seshat_security_mode`;
 - forbidden high-cardinality or sensitive Prometheus label names.
 
@@ -22,4 +23,4 @@ Override endpoints when needed:
 API_URL=http://localhost:8080 FRONTEND_URL=http://localhost:5173 npm run smoke
 ```
 
-The default smoke path assumes the demo/local config where writes are open. For a token-enabled manual smoke, start the Go runtime with an env-backed admin token, then verify that `POST /api/ingest` rejects missing tokens and accepts `Authorization: Bearer <token>`.
+The default smoke path writes demo logs to the local stack. Use a disposable instance. To use an alternate Grafana port, set `SESHAT_GRAFANA_PORT` in the same shell for both Compose build and smoke. An explicit `GRAFANA_URL` takes precedence for smoke. For a token-enabled manual smoke, start the Go runtime with an env-backed admin token, then verify that `POST /api/ingest` rejects missing tokens and accepts `Authorization: Bearer <token>`.

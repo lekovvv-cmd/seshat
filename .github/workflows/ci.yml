@@ -42,11 +42,13 @@ jobs:
       - name: Build CLI
         run: npm run build:cli
 
-      - name: Run root tests
-        run: npm run test
+      - name: Vet Go packages
+        run: go vet ./...
+        working-directory: seshat-core-go
 
-      - name: Run Go tests
-        run: npm run test:go
+      - name: Run Go tests with the race detector
+        run: go test -race ./...
+        working-directory: seshat-core-go
 
       - name: Validate Docker Compose
         run: docker compose config
@@ -66,8 +68,10 @@ jobs:
       - name: Check CLI UNKNOWN analysis
         run: ./bin/seshat unknowns ./examples/logs.txt --schema ./examples/events.yaml
 
-      - name: Compile FastAPI Lab
-        run: python -m compileall app
+      - name: Test FastAPI Lab
+        run: |
+          python -m pip install '.[test]'
+          python -m pytest -q
         working-directory: seshat-lab-fastapi
 
   docker-smoke:
