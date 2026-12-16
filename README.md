@@ -60,7 +60,7 @@ Loki   -> raw log storage and search
 Seshat -> semantic event classification and Prometheus metrics
 ```
 
-Seshat does not store or search raw logs. It redacts first, classifies deterministically, and exports bounded metrics.
+Seshat applies built-in redaction rules, classifies the resulting lines and exports metrics. Verify masking on representative synthetic data before connecting sensitive logs.
 
 ## Architecture
 
@@ -70,10 +70,8 @@ sources
   -> redaction
   -> deterministic classifier
   -> in-memory semantic event store
-  -> stats and /metrics
-  -> Prometheus
-  -> Grafana
-  -> React Console
+       |-> HTTP API -> React Console
+       |-> /metrics -> Prometheus -> Grafana
 ```
 
 See [docs/architecture.md](docs/architecture.md).
@@ -83,7 +81,7 @@ See [docs/architecture.md](docs/architecture.md).
 ### Docker Demo
 
 ```bash
-npm install
+npm ci
 docker compose up --build -d
 npm run smoke
 ```
@@ -97,6 +95,8 @@ Open:
 - Prometheus: `http://localhost:9090`
 - Grafana: `http://localhost:3000`
 
+The demo publishes ports on `127.0.0.1` only. If another Grafana already uses port 3000, set `SESHAT_GRAFANA_PORT` before building and running smoke checks in the same shell. For example, use `$env:SESHAT_GRAFANA_PORT = "13000"` in PowerShell or `export SESHAT_GRAFANA_PORT=13000` in Bash. Rebuild the frontend after changing the port.
+
 Stop:
 
 ```bash
@@ -104,6 +104,8 @@ docker compose down
 ```
 
 ### Local CLI Build
+
+Use Go 1.22+ and Node.js 20+. For a local backend and console, run `npm ci` and `npm run dev` from the repository root, then open `http://127.0.0.1:5173`. Prometheus and Grafana are optional for this workflow.
 
 Build a local `seshat` binary from the repository:
 
@@ -203,7 +205,7 @@ Current API surface, subject to change before v1.0:
 - `PUT /api/schema`
 - source mutation endpoints under `/api/sources`
 
-Mutating endpoints are protected by the security baseline when token enforcement is enabled, and are blocked in `read_only` mode.
+Mutating endpoints require a token when token enforcement is enabled. The `read_only` mode blocks writes. Demo reset clears **all** recent events and aggregate counters in the event store, including data from other sources.
 
 Examples:
 
@@ -269,7 +271,7 @@ Seshat supports:
 
 - `local_dev`: local demos and development; writes are open unless token enforcement is enabled.
 - `read_only`: safe viewing; runtime-mutating endpoints return `403`.
-- `admin`: explicit administrative mode; use with token enforcement.
+- `admin` requires token enforcement when listening outside loopback.
 
 Token-protected requests accept:
 
@@ -303,7 +305,9 @@ Key metric families include:
 - `seshat_security_mode`
 - `seshat_request_rejections_total`
 
-Allowed labels are bounded values such as:
+Keep label values in a small, known set. Seshat limits service name length but currently retains counters for each distinct service until reset. Use a fixed service for untrusted or highly variable prefixes.
+
+Allowed labels include:
 
 - `event_type`
 - `severity`
@@ -360,6 +364,7 @@ npm run build:cli
 npm run test
 npm run test:go
 npm run test:all
+npm run bench
 docker compose config
 docker compose up --build -d
 npm run smoke
@@ -399,9 +404,7 @@ The original product concept note is stored in [CSH_Seshat_Concept_Note.md](CSH_
 
 ## Roadmap
 
-The next planned stage is Stage 6: Typed Fields and Data Extraction.
-
-See [ROADMAP.md](ROADMAP.md).
+The [next release](ROADMAP.md#next-release-priorities) focuses on consistent counts between Overview and Events, safe YAML drafts and reliable refresh. Server-side queries and charts follow in Stage 6. The [single-host pilot](ROADMAP.md#runtime-requirements-for-the-pilot) also requires bounded metric growth, enforced redaction and file access policies, and controls for demo actions.
 
 ## Contributing
 

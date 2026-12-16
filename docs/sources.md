@@ -130,7 +130,9 @@ Failure behavior:
 - Empty line: dropped and counted.
 - Overlong line: dropped and counted without crashing the backend.
 
-Rotation support is best-effort. If the current file size is smaller than the remembered offset, Seshat treats it as truncation/rotation and resumes from byte `0`.
+The worker reads regular files in 32 KiB blocks up to the size observed at each poll. It carries an incomplete line into the next poll. When a line exceeds `limits.max_line_bytes`, it counts one drop and skips through the next newline. LF and CRLF terminators are excluded from the limit.
+
+The worker resumes at byte zero when the file identity changes or the file shrinks below the current offset. It discards any unfinished line from the old file. A file truncated and regrown in place between polls can still lose lines. Offsets are in memory. Restarting a source applies `start_at` again.
 
 ## Service Detection
 

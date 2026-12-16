@@ -15,8 +15,21 @@ Seshat is pre-1.0. Breaking changes may happen before a stable release, but they
 
 ### Changed
 
+- Local defaults and Compose port mappings use loopback. Set `SESHAT_GRAFANA_PORT` before building to change the demo Grafana host port.
+- Off-loopback admin mode now requires token enforcement at startup. Conflicting metrics paths fail config validation.
+- The console follows the configured metrics path and keeps the overview usable when export is disabled.
+- Resetting the event store requires an explicit confirmation in the console and explains the impact on live data.
+- Event history uses the configured retention and a ring buffer. The classifier reuses keyword and pattern matches for diagnostics.
+- CI runs Go race detection, vet and Lab tests. Smoke checks query Prometheus for event samples.
 - README and demo docs now present the built `seshat` CLI as the primary user path.
 - Release and CI docs now include local CLI build checks.
+
+### Fixed
+
+- File tail reads bounded chunks, detects replacement files and skips overlong lines through the next newline.
+- HTTP JSON handlers reject trailing data and enforce the byte limit across the entire request.
+- Redaction covers quoted fields and common token keys. Log previews preserve UTF-8 boundaries.
+- The optional Lab groups messages without leading log levels.
 
 ## 0.9.0
 

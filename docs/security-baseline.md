@@ -12,7 +12,7 @@ This is not enterprise auth. Seshat still has no users, sessions, RBAC, OAuth, O
 - `read_only`: safe viewing mode. Runtime-mutating endpoints return `403`.
 - `admin`: administrative mode. Use it with `security.ingest_token.enabled: true`.
 
-`admin` on a non-loopback listen address without token enforcement is a `config doctor` error.
+`admin` on a non-loopback listen address without token enforcement fails both `config doctor` and server startup. Local defaults bind to `127.0.0.1`. The demo containers listen inside their network and publish ports on host loopback only.
 
 ## Token Policy
 

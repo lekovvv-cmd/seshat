@@ -1,6 +1,6 @@
 # Continuous Integration
 
-Seshat CI validates the Go default runtime, React frontend, optional FastAPI Lab compile step, Docker Compose config, and Docker smoke checks.
+Seshat CI checks the Go runtime, React build, FastAPI Lab tests and Docker Compose demo.
 
 The workflow lives in `.github/workflows/ci.yml` and runs on pushes and pull requests to `main`.
 
@@ -12,16 +12,14 @@ The build job runs:
 npm ci
 npm run build
 npm run build:cli
-npm run test
-npm run test:go
+(cd seshat-core-go && go vet ./... && go test -race ./...)
 docker compose config
 ./bin/seshat --help
 ./bin/seshat config doctor ./configs/seshat.dev.yaml
-./bin/seshat config print --config ./configs/seshat.dev.yaml
 ./bin/seshat test ./fixtures/payment.basic.yaml ./fixtures/auth.basic.yaml ./fixtures/api-gateway.basic.yaml
 ./bin/seshat schema coverage ./examples/events.yaml
 ./bin/seshat unknowns ./examples/logs.txt --schema ./examples/events.yaml
-cd seshat-lab-fastapi && python -m compileall app
+(cd seshat-lab-fastapi && python -m pip install '.[test]' && python -m pytest -q)
 ```
 
 ## Docker Smoke Job
@@ -35,7 +33,7 @@ npm run smoke
 docker compose down -v
 ```
 
-`npm run smoke` verifies the frontend, Go health endpoint, Go metrics endpoint, Prometheus readiness, Grafana health, demo ingest, required Go metrics, and forbidden Prometheus label names.
+`npm run smoke` checks the console HTML, Go health, runtime configuration, demo ingestion, metric families, forbidden label names and Grafana health. It queries Prometheus for a healthy Seshat target with nonzero event counts after ingestion.
 
 Smoke also verifies that `/api/runtime/config` exposes safe security posture fields without secret values, and that the Go metrics endpoint exposes bounded security metric families.
 
@@ -67,4 +65,4 @@ CI expects:
 - Grafana on `3000`;
 - no legacy Node backend requirement.
 
-FastAPI Lab remains optional and mock-only. CI compiles it but does not make it part of the default stack.
+FastAPI Lab remains optional and mock-only. CI runs its tests in the build job. The default stack runs without it.

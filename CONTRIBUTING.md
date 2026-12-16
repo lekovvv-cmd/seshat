@@ -14,12 +14,12 @@ Requirements:
 - npm
 - Go 1.22+
 - Docker Desktop for full stack smoke checks
-- Python 3.12+ only for the optional FastAPI Lab compile check
+- Python 3.12+ for the optional FastAPI Lab tests
 
 Install dependencies:
 
 ```bash
-npm install
+npm ci
 ```
 
 Build the local CLI:
@@ -48,11 +48,17 @@ npm run smoke
 Run:
 
 ```bash
-npm run build
-npm run test
-npm run test:go
 npm run test:all
 docker compose config
+```
+
+For Go changes, run `go vet ./...` and `go test -race ./...` inside `seshat-core-go` on a host with cgo and a compatible C compiler. Use `npm run bench -- -count=5` from the root to compare classifier and event storage changes.
+
+For Lab changes, activate a Python virtual environment and run the following from `seshat-lab-fastapi`.
+
+```bash
+python -m pip install '.[test]'
+python -m pytest -q
 ```
 
 If Docker is available:

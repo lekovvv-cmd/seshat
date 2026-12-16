@@ -1,73 +1,95 @@
 # Seshat Roadmap
 
-Seshat is early-stage. The roadmap is intentionally staged so each step preserves deterministic runtime behavior, redaction, and safe Prometheus labels.
+Seshat turns logs into deterministic semantic events and Prometheus metrics. The console should help an operator **spot a change in Overview, inspect the matching Events, explain the classification and safely test a rule in Schema**.
 
-Seshat is cloud-native inspired and Prometheus/Grafana compatible. It is not claiming CNCF, production-grade, Kubernetes-native, or enterprise-ready status yet.
+Seshat is early-stage. The first deployment target is a repeatable single-host pilot. Classification stays local and deterministic. Redact before storing or displaying events, bound Prometheus label cardinality and keep the default stack independent of databases and AI providers.
 
-## Completed
+## Current state
 
-- Stage 0: Finish GitHub State
-- Stage 1: Frontend Refork, Seshat Console 2.0
-- Stage 2: Real Ingestion Layer with `file_tail`
-- Stage 3: Runtime Configuration and Policy through `seshat.yaml`
-- Stage 4: Security Baseline
-- Stage 5: Public Open-Source Readiness
-- Stage 5.1: Finalize Apache License 2.0
+**Completed foundations** — Stage 0 established the repository, Stage 1 introduced Console 2.0, Stage 2 added `file_tail`, Stage 3 added `seshat.yaml`, Stage 4 established the security baseline and Stages 5–5.1 prepared the project for public use under Apache-2.0.
 
-## Next
+### Stage 5.2 — Console redesign in progress
 
-### Stage 6: Typed Fields and Data Extraction
+The [current demo](DEMO.md) covers Overview charts, service and time filters, event diagnostics, Sources, Schema and Integrations. The console already supports quick search, polling, Sample data and Runtime modes, a YAML editor, quality checks, Rule Debugger and basic `UNKNOWN` analysis.
 
-Extract safe typed fields from sanitized logs without exposing high-cardinality values as Prometheus labels.
+Three different counts matter when investigating an incident.
 
-### Stage 7: Event Time and Temporal Metrics
+| Scope | Current behavior |
+| --- | --- |
+| Recent events | Overview summarizes up to 500 records in the browser. Events can apply service, type and severity on the server before that limit, then search text and time locally. |
+| Retained history | The Go store keeps up to `storage.retention.semantic_events` events in memory. The [default is 500](docs/configuration.md). Increasing retention does not raise the 500-row response limit. The API has no page cursor yet. |
+| Runtime totals | `/api/stats` and **Runtime status → All totals** include evicted events since the last reset or restart. These totals cannot tell the console how many records remain searchable. |
 
-Handle event timestamps separately from ingestion time and document time semantics clearly.
+## Next release priorities
 
-### Stage 8: UNKNOWN Workflow
+### Stage 5.3 — Stabilize the console
 
-Improve deterministic UNKNOWN review, grouping, and schema feedback loops.
+**P0** blocks the next console release. **P1** completes the investigation workflow. Each change should include a browser regression test.
 
-### Stage 9: Schema Lifecycle
+| Order | Change | Acceptance test |
+| --- | --- | --- |
+| P0 · 1 | Keep Overview and Events on the same snapshot. Carry over the service and time window. Label a capped view explicitly and keep wider searches a separate action. | Run the [600-event case](#600-event-regression-case). Clicking High returns exactly the count shown on the chart, even when another event arrives between clicks. |
+| P0 · 2 | Protect unapplied YAML across navigation. Confirm before replacing a draft and guard against late responses. | Edit a rule, open Events, return via browser Back and reopen the rule from an event. The draft survives. Cancelling import or reload preserves it. A failed apply leaves it editable. |
+| P0 · 3 | Separate dashboard polling from optional metrics and schema quality requests. Set deadlines and cancel obsolete requests. | With 5-second polling, stall `/metrics` for 11 seconds and ingest a line. The count updates, manual refresh works and the stalled panel reports its own status. Repeat with schema quality unavailable. |
+| P1 · 4 | Give text search and structured filters the same scope. Show the search boundary until Stage 6 supports all retained events. | A unique match outside the recent window stays outside it when a matching service filter is added. Distinguish an incomplete search from zero matches across retained history. |
+| P1 · 5 | Make Rule Debugger evaluation a dry run. Keep [`POST /api/classify`](docs/contracts.md) as an explicit, protected write. | Evaluate a sample event. Return sanitized diagnostics without adding an event or changing classification counters. Verify that explicit ingestion still records exactly one event. |
+| P1 · 6 | Clear sample-only filters when switching to Runtime, including automatic transitions. | In the automatic preview, filter by `worker` and ingest the first real `billing` event. It appears on the next refresh. An explicitly selected Sample data view stays selected. |
 
-Add schema versioning, validation workflows, and safer schema changes.
+### 600-event regression case
 
-### Stage 10: Optional Persistence
+Start with an empty store, retention of 1,000 and the [example schema](examples/events.yaml). Ingest 100 `[billing] payment failed: provider timeout` lines, 499 `[api] routine note` lines and one more billing timeout. Append `qa-matching-sentinel` to the first line only. Select the full available time range.
 
-Evaluate minimal persistence for selected runtime state without making a database mandatory.
+| Expected scope | Total | High on Overview | High in Events | Marker matches |
+| --- | ---: | ---: | ---: | ---: |
+| Stage 5.3 recent window | 500 | 1 | 1 | 0 |
+| Stage 6 all retained | 600 | 101 | 101 | 1 |
 
-### Stage 11: Alerts and Runbooks
+Today the same click can take an operator from **1** to **101**. Keep this case in the suite after server-side queries ship. Repeat with retention of 500 to verify that eviction leaves 500 searchable events and 600 processed in Runtime totals.
 
-Add practical alert examples and operational runbooks around semantic metrics.
+### Runtime requirements for the pilot
 
-### Stage 12: Grafana Dashboards 2.0
+Work on these P0 items alongside console stabilization. Before connecting real logs, replay a synthetic file from an approved directory, investigate an `UNKNOWN` event, test a rule and verify the resulting event counts in Prometheus on an isolated host.
 
-Improve dashboards for source health, schema quality, UNKNOWN pressure, and security posture.
+- **Bound metric growth.** Define a series budget and overflow behavior in the [runtime contracts](docs/contracts.md). Exercise 10,000 distinct inputs through HTTP, service prefixes, file sources and schema changes. Assert a fixed ceiling across event and source metrics and reconcile totals with accepted lines.
+- **Enforce operator policy.** Implement or reject unsupported redaction settings such as `redaction.fields` and `redaction.fail_on_leak` in config validation and `config doctor`. Test nested JSON, multiline input, IPv6 and invalid encodings with synthetic secrets. Check events, diagnostics, CLI output and metrics. Restrict file sources to approved directories and test symlink escapes.
+- **Isolate demo actions.** Let operators disable demo load and store-wide reset. Verify protected writes, read-only mode, disabled metrics and custom metrics paths. Set HTTP deadlines, stop workers on shutdown and test interruption during file replay.
 
-### Stage 13: Demo Scenarios
+## Planned stages
 
-Add stronger demo packs for common application domains.
+### Stage 6 — Server-side event queries and charts
 
-### Stage 14: Benchmarks
+Move filtering and aggregation into Go. Define one query over retained, sanitized events for service, severity, type, text and ingestion time. Apply filters before pagination. Keep the existing `GET /api/events` contract compatible and cap each page at 500 rows.
 
-Measure classification throughput, memory use, file-tail behavior, and metrics rendering.
+- Return matching and retained counts, time bounds, a snapshot identifier and a page cursor. Distinguish evicted history from a page with more results.
+- Compute totals, severity and service breakdowns, `UNKNOWN` ratio and time buckets from the same snapshot. Fetch only the rows needed by the table.
+- Pass the 600-event case. Test equal timestamps, concurrent ingestion, ring wraparound and reset. Pagination must return each matching event once or report an expired snapshot and offer refresh.
 
-### Stage 15: Packaging and Releases
+### Stages 7–12 — From monitoring to safe schema changes
 
-Add release binaries, checksums, SBOM policy, Docker image tag policy, and install scripts.
+| Stage | Deliverable | Done when |
+| --- | --- | --- |
+| 7 | Live updates via Server-Sent Events with polling fallback | Disconnect and reconnect during ingestion. Resume without duplicates or refresh an expired snapshot. A paused investigation keeps its original results. |
+| 8 | Typed fields and event time | Extract duration and HTTP status from sanitized data. Define units, missing values, parse failures and timezone handling. Keep ingestion time separate. Existing fixtures pass and histograms use fixed buckets without per-value labels. |
+| 9 | UNKNOWN Explorer | Group sanitized examples by normalized pattern and service. Open a group in Rule Debugger and turn it into a regression fixture. Verify grouping against the [CLI](docs/unknown-analysis.md) and shared examples for the optional Lab. |
+| 10 | Versioned schema drafts and rollback | Compare draft and active decisions on the same fixtures without recording events. Validate, lint, reject stale revisions, apply, export and roll back. The previous revision reproduces its original results. |
+| 11 | Optional persistence and recovery | Define replay and duplicate semantics before adding checkpoints. Test restart, rename, copy-truncate and missing files. Keep the in-memory mode usable on its own. |
+| 12 | Alerts, Grafana and operational runbooks | Replay a source outage and an `UNKNOWN` spike. Verify the provisioned dashboard, alert and recovery steps against actual Prometheus samples, then trace each issue back to the console. |
 
-### Stage 16: FastAPI Lab Real Provider
+### Later work
 
-Keep runtime deterministic. Explore optional offline/lab provider work outside the core classification path.
+| Stage | Scope |
+| --- | --- |
+| 13 | Publish reproducible demo scenarios for common application domains. |
+| 14 | Benchmark end-to-end file replay with small and large schemas. Record lines/s, bytes/line, peak memory and scrape latency. |
+| 15 | Package tagged binaries, checksums, a minimal config and install scripts. Document SBOM and image tag policies. Test installation and rollback on a clean host. |
+| 16 | Evaluate optional offline FastAPI Lab providers outside the runtime classification path. |
+| 17 | Evaluate additional sources and exporters. Keep Loki and OpenTelemetry optional. |
+| 18 | Assess production readiness through deployment, security and recovery tests before considering Kubernetes or Helm support. |
+| 19 | Improve contributor workflows, examples and maintainer processes using community feedback. |
 
-### Stage 17: Integrations
+## Release checks
 
-Evaluate additional source and export integrations without adding Loki or OpenTelemetry as required dependencies.
-
-### Stage 18: Production Readiness
-
-Harden deployment, operations, and security posture. Kubernetes and Helm remain future work.
-
-### Stage 19: Community
-
-Improve contributor workflows, examples, docs, and maintainer processes after the project has public users.
+- Run `npm ci`, `npm run test:all` and `npm run build:cli`. Follow the [release checklist](docs/release-checklist.md) for fixtures, coverage, security and platform checks.
+- Add the Stage 5.3 browser cases to [CI](docs/ci.md). The existing Compose smoke test checks the console HTML and services. Exercise the investigation workflow on desktop and mobile layouts.
+- For runtime changes, compare `npm run bench -- -count=5` on both revisions under comparable load. Report classification and storage separately.
+- Start a fresh Compose demo, run `npm run smoke` and verify real event samples in Prometheus and Grafana. Record untested platforms, formats and recovery modes in the release notes.

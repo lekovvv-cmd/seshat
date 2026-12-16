@@ -8,10 +8,8 @@ sources
   -> redaction
   -> deterministic classifier
   -> in-memory semantic event store
-  -> stats and /metrics
-  -> Prometheus
-  -> Grafana
-  -> React Console
+       |-> HTTP API -> React Console
+       |-> /metrics -> Prometheus -> Grafana
 ```
 
 ## Runtime Components
@@ -39,13 +37,13 @@ Planned source adapters such as Docker logs and streaming HTTP are not implement
 
 Seshat currently uses in-memory state only:
 
-- recent sanitized semantic events;
+- recent sanitized semantic events in a ring buffer sized by `storage.retention.semantic_events`;
 - counters and stats;
 - source registry state;
 - config status;
 - security counters.
 
-Raw sensitive logs are not stored.
+The store keeps the output of the built-in redactor. Validate the rules against representative synthetic logs before handling sensitive input. Aggregate counters outlive evicted events and reset when the store is reset or the process restarts.
 
 ## Configuration
 

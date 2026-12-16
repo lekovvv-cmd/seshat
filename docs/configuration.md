@@ -26,7 +26,7 @@ CLI flags win over environment variables. Environment variables win over config 
 
 ## Startup
 
-No config file is required:
+With no config file, the server listens on `127.0.0.1:8080`. The Docker example listens on all interfaces inside the container and Compose publishes the port on host loopback.
 
 ```bash
 npm run build:cli
@@ -104,7 +104,7 @@ This endpoint returns safe status only:
 - config path;
 - listen address;
 - schema path;
-- storage mode;
+- storage mode and semantic event retention;
 - redaction state;
 - metrics path and allowed labels;
 - UI mode;
@@ -132,7 +132,7 @@ Seshat supports a focused `seshat.io/v1alpha1` subset:
 - `sources[]` with `file_tail`
 - `redaction`
 - `metrics`
-- `storage.mode: memory`
+- `storage.mode: memory` and `storage.retention.semantic_events`
 - `security.ingest_token.env`
 - `security.ui.mode`
 - `limits`
@@ -141,6 +141,14 @@ Seshat supports a focused `seshat.io/v1alpha1` subset:
 - `integrations.lab`
 
 Only `file_tail` is a real managed source. Docker logs, HTTP streaming ingest, and daemon stdin remain planned.
+
+## History and metrics
+
+`storage.retention.semantic_events` sets the number of recent events in memory. The default is 500. A non-positive value falls back to the default. Filters search the retained history, newest first. `GET /api/events` returns 100 matches by default and at most 500 per response. Eviction does not reduce cumulative statistics or metric counts.
+
+`metrics.path` must be a clean, literal absolute path such as `/ops/prom`. The runtime reserves `/health` and the `/api` namespace. The console uses the configured path. If it changes, update the Prometheus scrape configuration too. Setting `metrics.enabled` to false leaves event ingestion and the console available.
+
+The runtime currently applies fixed redaction rules. The redaction settings do not select custom rules or implement leak rejection. Verify expected masks with synthetic samples before using a new log format.
 
 ## Security
 
@@ -168,7 +176,7 @@ Authorization: Bearer <token>
 X-Seshat-Token: <token>
 ```
 
-`read_only` rejects runtime mutations even when a token is present.
+`read_only` rejects runtime mutations even when a token is present. Starting `admin` on a non-loopback address requires an enabled token and a populated environment variable.
 
 ## CORS
 
@@ -191,7 +199,7 @@ limits:
   max_request_bytes: 1048576
 ```
 
-These are enforced for JSON body endpoints, manual ingest, classify input, schema apply, source creation payloads, demo load, and file-tail line processing.
+JSON body endpoints accept a single JSON document. The request size includes trailing whitespace. Invalid bodies return 400 and oversized bodies return 413 before mutation. The line and batch limits also apply to demo ingestion. File sources enforce the line limit.
 
 ## Source Config
 

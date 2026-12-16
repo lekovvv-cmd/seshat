@@ -5,14 +5,11 @@ Use this checklist before tagging or announcing a Seshat release.
 ## Local Checks
 
 ```bash
-npm install
-npm run build
+npm ci
 npm run build:cli
-npm run test
-npm run test:go
 npm run test:all
 docker compose config
-cd seshat-core-go && go test ./...
+(cd seshat-core-go && go vet ./... && go test -race ./...)
 ./bin/seshat --help
 ./bin/seshat version
 ./bin/seshat config doctor ./configs/seshat.dev.yaml
@@ -20,7 +17,7 @@ cd seshat-core-go && go test ./...
 ./bin/seshat test ./fixtures/payment.basic.yaml ./fixtures/auth.basic.yaml ./fixtures/api-gateway.basic.yaml
 ./bin/seshat schema coverage ./examples/events.yaml
 ./bin/seshat unknowns ./examples/logs.txt --schema ./examples/events.yaml
-cd seshat-lab-fastapi && python -m compileall app
+(cd seshat-lab-fastapi && python -m pip install '.[test]' && python -m pytest -q)
 ```
 
 ## Docker Checks

@@ -11,7 +11,7 @@ The demo uses the Go runtime, React Console, `seshat.yaml`, `file_tail`, Securit
 ## 1. Start the Stack
 
 ```bash
-npm install
+npm ci
 docker compose up --build -d
 npm run smoke
 ```
@@ -26,12 +26,14 @@ Open:
 - Prometheus: `http://localhost:9090`
 - Grafana: `http://localhost:3000`
 
+If port 3000 is taken, set `SESHAT_GRAFANA_PORT` to a free port such as `13000` before running both Compose and smoke. Use that port to open Grafana. The variable is included in the frontend build.
+
 ## 2. Open the Console
 
 The top-level navigation is:
 
 ```txt
-Overview / Sources / Events / Schema / Integrations
+Overview / Events / Sources / Schema / Integrations
 ```
 
 Use:
@@ -42,9 +44,15 @@ Use:
 - `Schema` for editor, quality, rule debugger, and UNKNOWN analysis;
 - `Integrations` for Prometheus, Grafana, raw metrics, runtime config, and security posture.
 
+On localhost, an empty development runtime with no running sources opens **Sample data**. This read-only browser preview also works when the local backend is unavailable. Switch to **Runtime** beside the page title to inspect the event store. The console switches automatically when real events arrive unless you selected the sample preview explicitly.
+
+The service and time filters carry over from Overview to Events. The graphs use up to 500 recent events. **Runtime status → All totals** shows aggregate counters since the last reset or restart. Click a severity to inspect its events, then open a row for diagnostics. Use Ctrl+K or Command+K to search from any page.
+
 ## 3. Load Demo Logs
 
-Default local/dev mode allows demo writes without an admin token.
+In Overview, open the **…** menu and choose **Load local demo data**. Confirm to add the example logs to the runtime. Default local/dev mode allows demo writes without an admin token.
+
+Each demo load adds to the current totals. **Reset event store** clears event history and counters for all sources after confirmation. Use an isolated instance for this demo.
 
 ```bash
 curl -X POST http://localhost:8080/api/demo/load
