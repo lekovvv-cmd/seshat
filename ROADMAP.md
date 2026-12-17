@@ -1,8 +1,29 @@
 # Seshat Roadmap
 
-Seshat turns logs into deterministic semantic events and Prometheus metrics. The console should help an operator **spot a change in Overview, inspect the matching Events, explain the classification and safely test a rule in Schema**.
+**Can the next release still detect an incident we have already seen?** Save a reviewed incident, run the same application scenario on the next build and compare the resulting signals before merging.
 
-Seshat is early-stage. The first deployment target is a repeatable single-host pilot. Classification stays local and deterministic. Redact before storing or displaying events, bound Prometheus label cardinality and keep the default stack independent of databases and AI providers.
+Try [Semantic Diff and Incident Replay](docs/verification.md). The payment example misses a timeout and reports a false alarm at startup. Both releases have identical event totals. One file per scenario makes the two mistakes visible.
+
+## Release verification roadmap
+
+The initial audience is a service team running integration tests with text logs and log-based alerts. Developers can check a release locally with the same Go classifier as the console. Operators can turn events into regression tests. The next pilot will test whether teams keep these checks in their own CI.
+
+| Stage | Status | Acceptance criteria |
+| --- | --- | --- |
+| 20 · Product focus | Direction chosen | Demonstrate a missed incident and a false positive with equal aggregate metrics. Compare the usefulness of the report with existing tests. |
+| 21 · Real formats | Next pilot | Select one service from Taski or Kittygram. Collect approved, pre-sanitized normal and failure samples outside Git. Keep a second release for evaluation. Follow the [pilot guide](docs/pilot.md). |
+| 22 · Incident Replay | First version available | Capture masked incidents from the CLI or event drawer. Review expected decisions and replay offline or against a candidate. Expand from the payment example to 10–20 independently labelled incidents and negative controls. |
+| 23 · Semantic Diff | First version available | Match by scenario ID, compare signal counts and fields, report label growth and missing or unexpected scenarios. Validate the results on two builds of the pilot service. |
+| 24 · Monitoring contracts | Exact signals available | Add selective requirements, forbidden events and tolerances. Generate timed series and check alert firing and clearing with promtool, including scrape intervals and the alert's pending period. |
+| 25 · CI integration | Repository checks available | Run the CLI from a consumer repository with a protected baseline. Publish a reusable Action and a concise PR summary linking each regression to a scenario. Exercise both passing and failing changes. |
+| 26 · Release Diff UI | Planned | Compare two reports, inspect a changed decision and save a reviewed regression case. Keep synthetic examples visibly separate from live data. |
+| 27 · Independent evaluation | Planned | Observe first setup, record misses and false alarms, and check whether teams retain the job after the trial. |
+
+### Pilot decision
+
+Start with a two-week trial. Record an incident that existing tests missed, time a new user's setup against a 15-minute target and ask at least two independent teams whether they kept the check enabled. Revisit the workflow if setup or false alarms prevent adoption. Synthetic cases establish reproducibility. Only a pilot can establish demand.
+
+Preserve local classification, masking, bounded metric labels and optional infrastructure. Before a wider rollout, repeat the [benchmarks](docs/benchmarks.md) under representative load and review the [deployment limits](docs/roadmap-checks.md#release-limits).
 
 ## Current state
 
@@ -27,11 +48,11 @@ The [verification log](docs/roadmap-checks.md) records local checks through Stag
 | Retained history | The default search covers all retained events, with a default retention of 500. The API reports eviction separately and limits each page to 500. Chart navigation pauses updates. Expired snapshots require refresh. |
 | Runtime totals | **Runtime status → All totals** includes evicted events since restart or reset. Label budgets group excess dimensions under a shared overflow value. |
 
-## Console acceptance criteria
+## Existing console regression cases
 
 ### Stage 5.3 — Stabilize the console
 
-**P0** blocks the next console release. **P1** completes the investigation workflow. Each change should include a browser regression test.
+Stages 5.3–19 below document the original acceptance criteria. Keep these checks when changing the investigation workflow.
 
 | Order | Change | Acceptance test |
 | --- | --- | --- |
@@ -96,7 +117,7 @@ Move filtering and aggregation into Go. Define one query over retained, sanitize
 
 ## Release checks
 
-- Run `npm ci`, `npm run test:all` and `npm run build:cli`. Follow the [release checklist](docs/release-checklist.md) for fixtures, coverage, security and platform checks.
+- Run `npm ci` and `npm run verify`. The deliberately broken candidate must fail both checks with exactly the two expected scenario IDs. Follow the [release checklist](docs/release-checklist.md) for coverage, security and platform checks.
 - Keep the Stage 5.3 browser cases in [CI](docs/ci.md). The existing Compose smoke test checks the console HTML and services. Exercise the investigation workflow on desktop and mobile layouts.
 - For runtime changes, compare `npm run bench -- -count=5` on both revisions under comparable load. Report classification and storage separately.
 - Start a fresh Compose demo, run `npm run smoke` and verify real event samples in Prometheus and Grafana. Record untested platforms, formats and recovery modes in the release notes.

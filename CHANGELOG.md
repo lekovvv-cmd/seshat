@@ -4,6 +4,8 @@ Seshat is pre-1.0. Breaking changes may happen before a stable release, but they
 
 ## Unreleased
 
+- Added [Semantic Diff and Incident Replay](docs/verification.md) with offline CLI checks, JSON output, event drawer export and a payment regression example. Existing fixture and runtime commands remain available.
+
 ### Pilot changes and compatibility
 
 - Build the Go runtime with Go 1.25 or newer. Review file roots, demo permissions and redaction settings before upgrading. Unsupported masking policies fail validation. See [configuration](docs/configuration.md).

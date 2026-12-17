@@ -6,11 +6,25 @@
 ![Prometheus](https://img.shields.io/badge/Prometheus-compatible-E6522C)
 ![License](https://img.shields.io/badge/license-Apache--2.0-blue)
 
-Deterministic semantic metrics from logs.
+**Catch regressions in log-based monitoring before you deploy.**
 
 [Replay the example packs](examples/README.md) · [Contribute](CONTRIBUTING.md) · [Review pilot results](docs/roadmap-checks.md)
 
-Seshat turns messy application logs into strict semantic events and safe Prometheus-compatible metrics.
+Seshat compares the signals emitted by two builds and replays reviewed incidents against a YAML event schema. The same Go classifier powers the offline checks and the monitoring console.
+
+## Try a release comparison
+
+From the repository root with Node.js 20+ and Go 1.25+, build the CLI and run the [three payment scenarios](docs/verification.md).
+
+```sh
+npm run build:cli
+./bin/seshat replay examples/release/incidents --schema examples/packs/payment/events.yaml
+./bin/seshat diff --baseline examples/release/baseline --candidate examples/release/candidate --schema examples/packs/payment/events.yaml
+```
+
+Replay passes. The example candidate deliberately fails with exit code 1. A timeout disappears and a startup message takes its place. The totals stay equal. Use `--json` for CI. Both checks run offline.
+
+## Runtime
 
 ```txt
 raw logs
@@ -406,7 +420,7 @@ The original product concept note is stored in [CSH_Seshat_Concept_Note.md](CSH_
 
 ## Roadmap
 
-The [roadmap](ROADMAP.md#console-and-runtime-progress) tracks local verification through Stage 19. Start a [single-service pilot](docs/pilot.md) to measure classification accuracy, redaction and processing delay on a representative log format. Review the [deployment limits](docs/roadmap-checks.md#release-limits) before expanding the pilot.
+The [release verification roadmap](ROADMAP.md#release-verification-roadmap) covers incident replay, cross-release comparisons and alert testing. Start a [single-service pilot](docs/pilot.md) and review the [deployment limits](docs/roadmap-checks.md#release-limits) before expanding it.
 
 ## Contributing
 
