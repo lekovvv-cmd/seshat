@@ -12,6 +12,10 @@ The build job runs:
 npm ci
 npm run build
 npm run build:cli
+npm run scenarios
+python tools/smoke/recovery.py
+npx playwright install --with-deps chromium
+npm run test:browser
 (cd seshat-core-go && go vet ./... && go test -race ./...)
 docker compose config
 ./bin/seshat --help
@@ -65,4 +69,8 @@ CI expects:
 - Grafana on `3000`;
 - no legacy Node backend requirement.
 
-FastAPI Lab remains optional and mock-only. CI runs its tests in the build job. The default stack runs without it.
+FastAPI Lab remains optional and deterministic. CI runs its tests in the build job. The default stack runs without it.
+
+## Console regressions
+
+After npm ci and npm run build:cli, run npx playwright install chromium and npm run test:browser. Playwright starts dedicated loopback servers on ports 15173 and 18080. It resets only the test runtime. Desktop and mobile projects cover snapshot consistency, draft races, optional panel deadlines, search scope, dry runs and preview transitions.

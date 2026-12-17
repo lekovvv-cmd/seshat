@@ -17,25 +17,29 @@ It covers:
 ## Validate The Schema
 
 ```bash
-npm run cli -- schema validate examples/packs/api-gateway/events.yaml
+./bin/seshat schema validate examples/packs/api-gateway/events.yaml
 ```
 
 ## Ingest Through CLI
 
 ```bash
-npm run cli -- file examples/packs/api-gateway/logs.txt --schema examples/packs/api-gateway/events.yaml
+./bin/seshat file examples/packs/api-gateway/logs.txt --schema examples/packs/api-gateway/events.yaml
 ```
 
 With an explicit service override:
 
 ```bash
-npm run cli -- file examples/packs/api-gateway/logs.txt --service gateway --schema examples/packs/api-gateway/events.yaml
+./bin/seshat file examples/packs/api-gateway/logs.txt --service gateway --schema examples/packs/api-gateway/events.yaml
 ```
 
 ## Ingest Through HTTP
 
+Start a disposable runtime with this schema on an unused port before sending data.
+
+    ./bin/seshat serve --listen 127.0.0.1:18081 --schema examples/packs/api-gateway/events.yaml
+
 ```bash
-curl -X POST http://localhost:8080/api/ingest \
+curl -X POST http://127.0.0.1:18081/api/ingest \
   -H "Content-Type: application/json" \
   -d '{"service":"gateway","lines":["[gateway] ERROR upstream timeout after 3000ms path=/api/users/123456/orders","[gateway] WARN rate limit exceeded status=429 client_ip=203.0.113.22"]}'
 ```

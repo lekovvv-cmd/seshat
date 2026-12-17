@@ -17,25 +17,29 @@ It covers:
 ## Validate The Schema
 
 ```bash
-npm run cli -- schema validate examples/packs/auth/events.yaml
+./bin/seshat schema validate examples/packs/auth/events.yaml
 ```
 
 ## Ingest Through CLI
 
 ```bash
-npm run cli -- file examples/packs/auth/logs.txt --schema examples/packs/auth/events.yaml
+./bin/seshat file examples/packs/auth/logs.txt --schema examples/packs/auth/events.yaml
 ```
 
 With an explicit service override:
 
 ```bash
-npm run cli -- file examples/packs/auth/logs.txt --service auth --schema examples/packs/auth/events.yaml
+./bin/seshat file examples/packs/auth/logs.txt --service auth --schema examples/packs/auth/events.yaml
 ```
 
 ## Ingest Through HTTP
 
+Start a disposable runtime with this schema on an unused port before sending data.
+
+    ./bin/seshat serve --listen 127.0.0.1:18081 --schema examples/packs/auth/events.yaml
+
 ```bash
-curl -X POST http://localhost:8080/api/ingest \
+curl -X POST http://127.0.0.1:18081/api/ingest \
   -H "Content-Type: application/json" \
   -d '{"service":"auth","lines":["[auth] WARN login failed for user_id=100003: invalid credentials","[auth] WARN mfa failed for user_id=100009"]}'
 ```

@@ -16,7 +16,7 @@ It includes:
 ## Validate The Schema
 
 ```bash
-npm run cli -- schema validate examples/packs/payment/events.yaml
+./bin/seshat schema validate examples/packs/payment/events.yaml
 ```
 
 ## Ingest Through CLI
@@ -24,31 +24,35 @@ npm run cli -- schema validate examples/packs/payment/events.yaml
 Use the payment pack schema:
 
 ```bash
-npm run cli -- file examples/packs/payment/logs.txt --schema examples/packs/payment/events.yaml
+./bin/seshat file examples/packs/payment/logs.txt --schema examples/packs/payment/events.yaml
 ```
 
 Use a service override:
 
 ```bash
-npm run cli -- file examples/packs/payment/logs.txt --schema examples/packs/payment/events.yaml --service billing
+./bin/seshat file examples/packs/payment/logs.txt --schema examples/packs/payment/events.yaml --service billing
 ```
 
 Windows PowerShell stdin:
 
 ```powershell
-Get-Content examples/packs/payment/logs.txt | npm run cli -- stdin --schema examples/packs/payment/events.yaml --service billing
+Get-Content examples/packs/payment/logs.txt | ./bin/seshat stdin --schema examples/packs/payment/events.yaml --service billing
 ```
 
 Unix stdin:
 
 ```bash
-cat examples/packs/payment/logs.txt | npm run cli -- stdin --schema examples/packs/payment/events.yaml --service billing
+cat examples/packs/payment/logs.txt | ./bin/seshat stdin --schema examples/packs/payment/events.yaml --service billing
 ```
 
 ## Ingest Through HTTP
 
+Start a disposable runtime with this schema on an unused port before sending data.
+
+    ./bin/seshat serve --listen 127.0.0.1:18081 --schema examples/packs/payment/events.yaml
+
 ```bash
-curl -X POST http://localhost:8080/api/ingest \
+curl -X POST http://127.0.0.1:18081/api/ingest \
   -H "Content-Type: application/json" \
   -d '{"lines":["[billing] ERROR payment failed: provider timeout for order_id=812306 payment_id=pay_100010"]}'
 ```
