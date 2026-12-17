@@ -1,12 +1,14 @@
 # Seshat
 
 [![CI](https://github.com/lekovvv-cmd/seshat/actions/workflows/ci.yml/badge.svg)](https://github.com/lekovvv-cmd/seshat/actions/workflows/ci.yml)
-![Go](https://img.shields.io/badge/Go-1.22+-00ADD8)
+![Go](https://img.shields.io/badge/Go-1.25+-00ADD8)
 ![React](https://img.shields.io/badge/React-Vite-61DAFB)
 ![Prometheus](https://img.shields.io/badge/Prometheus-compatible-E6522C)
 ![License](https://img.shields.io/badge/license-Apache--2.0-blue)
 
 Deterministic semantic metrics from logs.
+
+[Replay the example packs](examples/README.md) · [Contribute](CONTRIBUTING.md) · [Review pilot results](docs/roadmap-checks.md)
 
 Seshat turns messy application logs into strict semantic events and safe Prometheus-compatible metrics.
 
@@ -105,7 +107,7 @@ docker compose down
 
 ### Local CLI Build
 
-Use Go 1.22+ and Node.js 20+. For a local backend and console, run `npm ci` and `npm run dev` from the repository root, then open `http://127.0.0.1:5173`. Prometheus and Grafana are optional for this workflow.
+Use Go 1.25+ and Node.js 20+. For a local backend and console, run `npm ci` and `npm run dev` from the repository root, then open `http://127.0.0.1:5173`. Prometheus and Grafana are optional for this workflow.
 
 Build a local `seshat` binary from the repository:
 
@@ -404,7 +406,7 @@ The original product concept note is stored in [CSH_Seshat_Concept_Note.md](CSH_
 
 ## Roadmap
 
-The [next release](ROADMAP.md#next-release-priorities) focuses on consistent counts between Overview and Events, safe YAML drafts and reliable refresh. Server-side queries and charts follow in Stage 6. The [single-host pilot](ROADMAP.md#runtime-requirements-for-the-pilot) also requires bounded metric growth, enforced redaction and file access policies, and controls for demo actions.
+The [roadmap](ROADMAP.md#console-and-runtime-progress) tracks local verification through Stage 19. Start a [single-service pilot](docs/pilot.md) to measure classification accuracy, redaction and processing delay on a representative log format. Review the [deployment limits](docs/roadmap-checks.md#release-limits) before expanding the pilot.
 
 ## Contributing
 

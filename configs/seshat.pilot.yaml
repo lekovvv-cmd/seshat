@@ -1,0 +1,33 @@
+version: "seshat.io/v1alpha1"
+
+server:
+  listen: "127.0.0.1:18081"
+  cors:
+    enabled: true
+    allowed_origins:
+      - "http://127.0.0.1:15174"
+
+schema:
+  path: "./examples/events.yaml"
+
+sources:
+  - name: "pilot-file"
+    type: "file_tail"
+    service: "pilot"
+    enabled: true
+    config:
+      path: "./tmp/pilot/app.log"
+      start_at: "end"
+      poll_interval_ms: 1000
+
+security:
+  disable_demo: true
+  file_roots:
+    - "./tmp/pilot"
+  ui:
+    mode: "read_only"
+
+storage:
+  mode: "memory"
+  retention:
+    semantic_events: 500
