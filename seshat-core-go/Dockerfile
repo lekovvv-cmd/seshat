@@ -1,4 +1,4 @@
-FROM golang:1.22-alpine AS build
+FROM golang:1.25-alpine AS build
 
 WORKDIR /app
 COPY seshat-core-go/go.mod ./seshat-core-go/go.mod
@@ -7,7 +7,7 @@ COPY examples ./examples
 COPY fixtures ./fixtures
 COPY configs ./configs
 WORKDIR /app/seshat-core-go
-RUN go test ./... && go build -o /seshat-go ./cmd/seshat
+RUN --mount=type=cache,target=/root/.cache/go-build go test -p 2 ./... && go build -p 2 -o /seshat-go ./cmd/seshat
 
 FROM alpine:3.20
 WORKDIR /app

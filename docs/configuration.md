@@ -148,7 +148,11 @@ Only `file_tail` is a real managed source. Docker logs, HTTP streaming ingest, a
 
 `metrics.path` must be a clean, literal absolute path such as `/ops/prom`. The runtime reserves `/health` and the `/api` namespace. The console uses the configured path. If it changes, update the Prometheus scrape configuration too. Setting `metrics.enabled` to false leaves event ingestion and the console available.
 
-The runtime currently applies fixed redaction rules. The redaction settings do not select custom rules or implement leak rejection. Verify expected masks with synthetic samples before using a new log format.
+Redaction always runs. The fields list declares required built-in masks. Removing a name leaves the corresponding mask enabled. Validation and doctor reject unknown names, disabled redaction and fail_on_leak set to true. The masks cover individual records. Split secrets spanning independent file lines require upstream multiline framing.
+
+File sources require an explicit security.file_roots list, including disabled sources. An empty list denies access. Relative roots resolve from the process working directory. Keep roots and their parents under operator control. Use dedicated directories without hard links, device files or nested mounts. The runtime opens each file through Go's os.Root to contain symlinks.
+
+Set security.disable_demo to true to reject both demo endpoints, including store-wide reset, even for an authenticated operator.
 
 ## Security
 
@@ -206,6 +210,10 @@ JSON body endpoints accept a single JSON document. The request size includes tra
 Example:
 
 ```yaml
+security:
+  disable_demo: true
+  file_roots:
+    - "./tmp"
 sources:
   - name: "local-app-log"
     type: "file_tail"
@@ -273,3 +281,7 @@ security:
 ```
 
 The runtime validates obvious secret literals and enforces the token policy when enabled.
+
+## Optional recovery
+
+Set storage.checkpoint_path to an absolute file outside all log roots. The directory must exist and be private to this process. Leave it empty for memory-only operation. See [recovery semantics](recovery.md) before enabling it.

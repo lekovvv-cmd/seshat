@@ -44,6 +44,12 @@ func ConfigSnapshotFromResolved(resolved runtimeconfig.Resolved) ConfigSnapshot 
 
 func Render(snapshot store.MetricsSnapshot, sourceSnapshot sources.MetricsSnapshot, configSnapshot ConfigSnapshot, securitySnapshot SecuritySnapshot, startedAt time.Time) string {
 	var b strings.Builder
+	b.WriteString("# HELP seshat_duration_seconds Duration from sanitized log records.\n# TYPE seshat_duration_seconds histogram\n")
+	for i, le := range store.DurationBounds {
+		fmt.Fprintf(&b, "seshat_duration_seconds_bucket{le=\"%g\"} %d\n", le, snapshot.Duration.Buckets[i])
+	}
+	count := snapshot.Duration.Buckets[len(store.DurationBounds)]
+	fmt.Fprintf(&b, "seshat_duration_seconds_bucket{le=\"+Inf\"} %d\nseshat_duration_seconds_sum %g\nseshat_duration_seconds_count %d\n", count, snapshot.Duration.Sum, count)
 	b.WriteString("# HELP seshat_processed_logs_total Total processed log lines by service.\n")
 	b.WriteString("# TYPE seshat_processed_logs_total counter\n")
 	for _, key := range sortedKeys(snapshot.Stats.ByService) {

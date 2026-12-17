@@ -50,6 +50,7 @@ type Diagnostic struct {
 }
 
 type Result struct {
+	Fields
 	ID                 string          `json:"id"`
 	EventType          string          `json:"eventType"`
 	Severity           schema.Severity `json:"severity"`
@@ -278,6 +279,7 @@ func rankedScores(scores []CandidateScore) []CandidateScore {
 
 func toResult(event schema.EventDefinition, service string, confidence float64, matchedBy MatchedBy, sanitized string, diagnostic Diagnostic) Result {
 	return Result{
+		Fields:             extractFields(sanitized),
 		ID:                 uuidV4(),
 		EventType:          event.Name,
 		Severity:           event.Severity,
@@ -294,7 +296,7 @@ func toResult(event schema.EventDefinition, service string, confidence float64, 
 
 func extractService(sanitized string, explicit string) string {
 	if strings.TrimSpace(explicit) != "" {
-		return safeService(explicit)
+		return safeService(redaction.Redact(explicit).Sanitized)
 	}
 	matches := servicePrefixPattern.FindStringSubmatch(sanitized)
 	if len(matches) > 1 {

@@ -66,6 +66,10 @@ func parseRuntimeConfigYAML(raw string, cfg *RuntimeConfig) error {
 			}
 			continue
 		}
+		if indent == 2 && (section == "security" || section == "storage") {
+			subsection = ""
+			listTarget = ""
+		}
 		if err := applyScalar(cfg, currentSource, section, subsection, key, cleanValue(value)); err != nil {
 			return lineError(lineNumber, err)
 		}
@@ -208,12 +212,25 @@ func applyScalar(cfg *RuntimeConfig, currentSource *SourceConfig, section string
 			cfg.Storage.Retention.SemanticEvents = parsed
 			return nil
 		}
+		if key == "checkpoint_path" {
+			cfg.Storage.CheckpointPath = value
+			return nil
+		}
 		if key != "mode" {
 			return fmt.Errorf("unsupported storage field %q", key)
 		}
 		cfg.Storage.Mode = value
 	case "security":
 		switch subsection {
+		case "":
+			if key != "disable_demo" {
+				return fmt.Errorf("unsupported security field %q", key)
+			}
+			parsed, err := parseBool(value)
+			if err != nil {
+				return err
+			}
+			cfg.Security.DisableDemo = parsed
 		case "ingest_token":
 			switch key {
 			case "enabled":
@@ -313,6 +330,8 @@ func applyListItem(cfg *RuntimeConfig, currentSource **SourceConfig, target stri
 	}
 	value := cleanValue(item)
 	switch target {
+	case "security.file_roots":
+		cfg.Security.FileRoots = append(cfg.Security.FileRoots, value)
 	case "server.cors.allowed_origins":
 		cfg.Server.CORS.AllowedOrigins = append(cfg.Server.CORS.AllowedOrigins, value)
 	case "redaction.fields":
@@ -329,6 +348,8 @@ func applyListItem(cfg *RuntimeConfig, currentSource **SourceConfig, target stri
 
 func listTargetFor(section string, subsection string) string {
 	switch section + "." + subsection {
+	case "security.file_roots":
+		return "security.file_roots"
 	case "server.allowed_origins", "server.cors.allowed_origins":
 		return "server.cors.allowed_origins"
 	case "redaction.fields":
@@ -346,6 +367,8 @@ func resetListTarget(cfg *RuntimeConfig, target string) {
 	switch target {
 	case "server.cors.allowed_origins":
 		cfg.Server.CORS.AllowedOrigins = []string{}
+	case "security.file_roots":
+		cfg.Security.FileRoots = nil
 	case "redaction.fields":
 		cfg.Redaction.Fields = []string{}
 	case "metrics.allowed_labels":

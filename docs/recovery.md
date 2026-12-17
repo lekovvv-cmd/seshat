@@ -1,0 +1,11 @@
+# Recovery contract
+
+After npm run build:cli, run python tools/smoke/recovery.py from the repository root. The test starts its own loopback server and kills only that subprocess after a completed checkpoint. It resumes a partial file and verifies that the first event ID survives.
+
+The default memory mode writes no checkpoint. For a single runtime, set storage.checkpoint_path to an absolute file in a private, persistent operator-owned directory outside the log roots. The directory must exist. Use one writer per path and a local filesystem supporting rename. Protect the file as sensitive operational data. It contains sanitized records, offsets and content fingerprints. No original file content, incomplete line, bearer credential or draft schema is persisted.
+
+The runtime replaces the snapshot every five seconds when data changes and once after graceful shutdown. A missing checkpoint starts empty. A corrupt or unsupported checkpoint fails startup. Restore loads the newest retained records in insertion order, preserves IDs and timestamps and reconstructs counters from those records. Evicted totals, runtime schema changes and source health are not persisted. Restart invalidates snapshots. HTTP writes since the last durable save may be lost. Reset takes effect on disk at the next successful save.
+
+Only configured file sources resume automatically. The key binds the configured name, path and service. A saved position covers complete physical lines. Checkpointing reads positions before event history, so a concurrent batch may appear again on restart. A crash or interrupted read can replay uncheckpointed lines. Consumers must tolerate duplicates. No exactly-once guarantee is made.
+
+A new source honors start_at. After a successful checkpoint, a matching prefix and checkpoint boundary resume at the saved offset. A smaller file, changed fingerprint or live rename starts at byte zero. Missing files degrade the source and retry without discarding its checkpoint. Rotation does not drain an old renamed inode. Changes between sampled regions or a replacement with identical sampled bytes can be indistinguishable after restart. Archive files separately if exhaustive recovery is required.

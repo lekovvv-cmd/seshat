@@ -1,6 +1,7 @@
 package schemaquality
 
 import (
+	"encoding/json"
 	"os"
 	"testing"
 
@@ -69,4 +70,30 @@ func splitTestLines(input string) []string {
 		lines = append(lines, current)
 	}
 	return lines
+}
+
+func TestSharedPatterns(t *testing.T) {
+	raw, err := os.ReadFile(schema.ResolveInputPath("fixtures/unknown-patterns.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var pairs [][2]string
+	if err = json.Unmarshal(raw, &pairs); err != nil {
+		t.Fatal(err)
+	}
+	lines := []string{}
+	for _, p := range pairs {
+		lines = append(lines, p[0])
+		if normalizeUnknownPattern(p[0]) != p[1] {
+			t.Fatal(p)
+		}
+	}
+	loaded, err := schema.LoadSchemaFromFile("examples/events.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := AnalyzeUnknownLines(lines, loaded.Schema, "").TopPatterns[0]
+	if first.Service != "worker" || first.Count != 2 || first.Pattern != "retry [duration]" {
+		t.Fatal(first)
+	}
 }

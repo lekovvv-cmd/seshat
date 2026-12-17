@@ -68,6 +68,9 @@ storage:
     semantic_events: 500
 
 security:
+  disable_demo: false
+  file_roots:
+    - "/logs"
   # Demo-safe default. Set enabled=true and export SESHAT_INGEST_TOKEN for protected write APIs.
   ingest_token:
     enabled: false

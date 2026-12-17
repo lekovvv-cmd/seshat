@@ -40,14 +40,13 @@ npm run build:cli
 
 ## Runtime Import and Export
 
-The UI uses:
+GET /api/schema/revision returns the active YAML, parsed schema, opaque revision and canRollback flag together. The original GET /api/schema, /api/schema/raw and /api/schema/quality routes remain available.
 
-- `GET /api/schema`
-- `GET /api/schema/raw`
-- `PUT /api/schema`
-- `GET /api/schema/quality`
+Compare draft posts yaml and revision to /api/schema/compare. It lints the draft, then compares both classifiers on the union of positive and negative examples. Pass a lines array for custom fixtures. The result contains sanitized previews and decisions. No events or counters change.
 
-Schema updates are in-memory for the current runtime process.
+PUT /api/schema now requires yaml and revision. Missing revisions return 428, stale revisions return 409, and validation or lint errors return 400. Download a stale draft before refreshing. POST /api/schema/rollback requires the current revision and swaps the active and previous schemas under the same lock. Both writes use the configured authorization policy. Every swap generates a fresh revision, including rollback.
+
+Only one previous schema is held in memory. Restart loads the configured schema file. Use Download to save editor contents before restart.
 
 ## Determinism
 

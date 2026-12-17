@@ -1,6 +1,8 @@
 package runtimeapi
 
 import (
+	"context"
+	"crypto/rand"
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
@@ -8,12 +10,16 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
+	"unicode/utf8"
 
+	"github.com/lekovvv-cmd/seshat/seshat-core-go/internal/buildinfo"
 	runtimeconfig "github.com/lekovvv-cmd/seshat/seshat-core-go/internal/config"
 	"github.com/lekovvv-cmd/seshat/seshat-core-go/internal/ingestion"
 	"github.com/lekovvv-cmd/seshat/seshat-core-go/internal/metrics"
@@ -24,12 +30,15 @@ import (
 )
 
 type schemaState struct {
-	mu     sync.RWMutex
-	raw    string
-	schema schema.EventSchema
+	revision string
+	previous *version
+	mu       sync.RWMutex
+	raw      string
+	schema   schema.EventSchema
 }
 
 type server struct {
+	stopping       chan struct{}
 	state          *schemaState
 	store          *store.EventStore
 	sourceRegistry *sources.Registry
@@ -64,7 +73,41 @@ func ServeResolved(resolved runtimeconfig.Resolved) error {
 	} else {
 		fmt.Println("No seshat.yaml loaded; using built-in defaults")
 	}
-	return http.ListenAndServe(resolved.Config.Server.Listen, handler)
+	runtime := handler.(*runtimeHandler)
+	defer runtime.registry.Shutdown()
+	srv := &http.Server{Addr: resolved.Config.Server.Listen, Handler: handler, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	done := make(chan error, 1)
+	go func() { done <- srv.ListenAndServe() }()
+	ticker := time.NewTicker(5 * time.Second)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ticker.C:
+			if err := runtime.save(); err != nil {
+				fmt.Fprintln(os.Stderr, "Checkpoint save failed. Check storage permissions and free space.")
+			}
+		case err := <-done:
+			return err
+		case <-ctx.Done():
+			close(runtime.stopping)
+			deadline, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			defer cancel()
+			err := srv.Shutdown(deadline)
+			runtime.registry.Shutdown()
+			return errors.Join(err, runtime.save())
+		}
+	}
+}
+
+type runtimeHandler struct {
+	path, lastRevision string
+	events             *store.EventStore
+	lastPositions      map[string]sources.Position
+	http.Handler
+	stopping chan struct{}
+	registry *sources.Registry
 }
 
 func NewHandler(schemaPath string) (http.Handler, error) {
@@ -85,8 +128,13 @@ func NewHandlerWithConfig(resolved runtimeconfig.Resolved) (http.Handler, error)
 		return nil, err
 	}
 	eventStore := store.NewEventStoreWithRetention(resolved.Config.Storage.Retention.SemanticEvents)
+	positions, err := restore(resolved.Config.Storage.CheckpointPath, eventStore)
+	if err != nil {
+		return nil, err
+	}
 	s := &server{
-		state: &schemaState{
+		stopping: make(chan struct{}),
+		state: &schemaState{revision: rand.Text(),
 			raw:    loaded.RawYAML,
 			schema: loaded.Schema,
 		},
@@ -107,12 +155,14 @@ func NewHandlerWithConfig(resolved runtimeconfig.Resolved) (http.Handler, error)
 			EventType:  output.Result.EventType,
 			Redactions: output.RedactionCounts.Email + output.RedactionCounts.Token + output.RedactionCounts.UUID + output.RedactionCounts.ID + output.RedactionCounts.IP + output.RedactionCounts.Secret,
 		}, nil
-	}, sources.RegistryOptions{
+	}, sources.RegistryOptions{Positions: positions,
+		FileRoots:       append([]string{}, resolved.Config.Security.FileRoots...),
 		MinPollInterval: time.Duration(resolved.Config.Limits.SourcePollIntervalMinMS) * time.Millisecond,
 		MaxPollInterval: time.Duration(resolved.Config.Limits.SourcePollIntervalMaxMS) * time.Millisecond,
 		MaxLineBytes:    resolved.Config.Limits.MaxLineBytes,
 	})
 	if err := s.createConfiguredSources(); err != nil {
+		s.sourceRegistry.Shutdown()
 		return nil, err
 	}
 	mux := http.NewServeMux()
@@ -125,23 +175,29 @@ func NewHandlerWithConfig(resolved runtimeconfig.Resolved) (http.Handler, error)
 	mux.HandleFunc("/api/security/status", s.securityStatus)
 	mux.HandleFunc("/api/schema", s.schemaHandler)
 	mux.HandleFunc("/api/schema/raw", s.schemaRaw)
+	mux.HandleFunc("/api/schema/revision", s.revision)
+	mux.HandleFunc("/api/schema/rollback", s.rollback)
+	mux.HandleFunc("/api/schema/compare", s.compare)
 	mux.HandleFunc("/api/schema/quality", s.schemaQuality)
 	mux.HandleFunc("/api/classify", s.classify)
+	mux.HandleFunc("/api/evaluate", s.classify)
 	mux.HandleFunc("/api/ingest", s.ingest)
 	mux.HandleFunc("/api/events", s.events)
+	mux.HandleFunc("/api/events/stream", s.changes)
+	mux.HandleFunc("/api/unknowns", s.unknowns)
 	mux.HandleFunc("/api/stats", s.stats)
 	mux.HandleFunc("/api/demo/load", s.demoLoad)
 	mux.HandleFunc("/api/demo/reset", s.demoReset)
 	mux.HandleFunc("/api/sources", s.sources)
 	mux.HandleFunc("/api/sources/", s.sourceByID)
-	return s.withHTTPPolicy(mux), nil
+	return &runtimeHandler{Handler: s.withHTTPPolicy(mux), stopping: s.stopping, registry: s.sourceRegistry, path: resolved.Config.Storage.CheckpointPath, events: s.store}, nil
 }
 
 func (s *server) health(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"status":  "ok",
 		"service": "seshat-core-go",
-		"version": "0.9.0",
+		"version": buildinfo.Version,
 		"mode":    "default",
 		"sources": s.sourceRegistry.Summary(),
 		"config":  runtimeconfig.SafeStatus(s.config).Source,
@@ -192,34 +248,7 @@ func (s *server) schemaHandler(w http.ResponseWriter, r *http.Request) {
 		s.state.mu.RUnlock()
 		writeJSON(w, http.StatusOK, eventSchema)
 	case http.MethodPut:
-		if !s.authorizeWrite(w, r) {
-			return
-		}
-		var body struct {
-			YAML string `json:"yaml"`
-		}
-		if !s.decodeJSON(w, r, &body) {
-			return
-		}
-		if body.YAML == "" {
-			writeSafeError(w, http.StatusBadRequest, "invalid_request", "schema yaml is required")
-			return
-		}
-		if len(body.YAML) > s.config.Config.Limits.MaxRequestBytes {
-			s.recordRequestRejection("request_too_large")
-			writeSafeError(w, http.StatusRequestEntityTooLarge, "request_too_large", "schema payload exceeds configured limit")
-			return
-		}
-		parsed, err := schema.ParseEventSchemaFromYAML(body.YAML)
-		if err != nil {
-			writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "message": "Schema validation failed", "issues": []map[string]string{{"path": "", "message": err.Error()}}})
-			return
-		}
-		s.state.mu.Lock()
-		s.state.raw = body.YAML
-		s.state.schema = parsed
-		s.state.mu.Unlock()
-		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "message": "Schema updated", "schema": parsed})
+		s.changeSchema(w, r, false)
 	default:
 		w.WriteHeader(http.StatusMethodNotAllowed)
 	}
@@ -254,7 +283,8 @@ func (s *server) classify(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusMethodNotAllowed)
 		return
 	}
-	if !s.authorizeWrite(w, r) {
+	dryRun := r.URL.Path == "/api/evaluate"
+	if !dryRun && !s.authorizeWrite(w, r) {
 		return
 	}
 	var body struct {
@@ -276,7 +306,11 @@ func (s *server) classify(w http.ResponseWriter, r *http.Request) {
 	s.state.mu.RLock()
 	eventSchema := s.state.schema
 	s.state.mu.RUnlock()
-	output, ok := ingestion.ProcessLine(body.LogLine, body.Service, eventSchema, s.store)
+	target := s.store
+	if dryRun {
+		target = nil
+	}
+	output, ok := ingestion.ProcessLine(body.LogLine, body.Service, eventSchema, target)
 	if !ok {
 		writeJSON(w, http.StatusBadRequest, errorResponse("Invalid classify request"))
 		return
@@ -321,14 +355,52 @@ func (s *server) ingest(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) events(w http.ResponseWriter, r *http.Request) {
-	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
-	events := s.store.RecentEvents(store.EventFilters{
-		EventType: r.URL.Query().Get("eventType"),
-		Service:   r.URL.Query().Get("service"),
-		Severity:  r.URL.Query().Get("severity"),
-		Limit:     limit,
-	})
-	writeJSON(w, http.StatusOK, map[string]any{"events": events})
+	if r.Method != http.MethodGet {
+		w.WriteHeader(http.StatusMethodNotAllowed)
+		return
+	}
+	v := r.URL.Query()
+	limit, _ := strconv.Atoi(v.Get("limit"))
+	q := store.Query{EventFilters: store.EventFilters{EventType: v.Get("eventType"), Service: v.Get("service"), Severity: v.Get("severity"), Limit: limit}, Text: v.Get("q"), Snapshot: v.Get("snapshot"), Ascending: v.Get("order") == "asc", Recent: v.Get("scope") == "recent"}
+	invalid := func() { writeSafeError(w, 400, "invalid_query", "Invalid event query or cursor") }
+	if cursor := v.Get("cursor"); cursor != "" {
+		snapshot, offset, ok := strings.Cut(cursor, ":")
+		n, err := strconv.Atoi(offset)
+		if !ok || snapshot == "" || err != nil || n < 0 || q.Snapshot != "" && q.Snapshot != snapshot {
+			invalid()
+			return
+		}
+		q.Snapshot = snapshot
+		q.Offset = n
+	}
+	for key, dst := range map[string]*time.Time{"from": &q.From, "until": &q.Until} {
+		if raw := v.Get(key); raw != "" {
+			t, err := time.Parse(time.RFC3339Nano, raw)
+			if err != nil {
+				invalid()
+				return
+			}
+			*dst = t
+		}
+	}
+	if raw := v.Get("minutes"); raw != "" {
+		n, err := strconv.Atoi(raw)
+		if err != nil || n < 0 || n > 5256000 || !q.From.IsZero() {
+			invalid()
+			return
+		}
+		q.Minutes = n
+	}
+	if !q.Until.IsZero() && q.Until.Before(q.From) {
+		invalid()
+		return
+	}
+	page, err := s.store.Query(q)
+	if err != nil {
+		writeSafeError(w, 409, "snapshot_expired", err.Error())
+		return
+	}
+	writeJSON(w, 200, page)
 }
 
 func (s *server) stats(w http.ResponseWriter, r *http.Request) {
@@ -336,6 +408,10 @@ func (s *server) stats(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) demoLoad(w http.ResponseWriter, r *http.Request) {
+	if s.config.Config.Security.DisableDemo {
+		writeSafeError(w, 403, "demo_disabled", "Demo actions disabled")
+		return
+	}
 	if r.Method != http.MethodPost {
 		w.WriteHeader(http.StatusMethodNotAllowed)
 		return
@@ -372,6 +448,10 @@ func (s *server) demoLoad(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) demoReset(w http.ResponseWriter, r *http.Request) {
+	if s.config.Config.Security.DisableDemo {
+		writeSafeError(w, 403, "demo_disabled", "Demo actions disabled")
+		return
+	}
 	if r.Method != http.MethodPost {
 		w.WriteHeader(http.StatusMethodNotAllowed)
 		return
@@ -573,7 +653,7 @@ func (s *server) decodeJSON(w http.ResponseWriter, r *http.Request, target any) 
 		writeSafeError(w, http.StatusBadRequest, "invalid_json", "request body is required")
 		return false
 	}
-	if err := json.Unmarshal(body, target); err != nil {
+	if !utf8.Valid(body) || json.Unmarshal(body, target) != nil {
 		writeSafeError(w, http.StatusBadRequest, "invalid_json", "request body must be valid JSON")
 		return false
 	}

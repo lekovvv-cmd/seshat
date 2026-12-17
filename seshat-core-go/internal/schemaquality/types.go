@@ -55,6 +55,8 @@ type QualityReport struct {
 }
 
 type UnknownPattern struct {
+	Service string `json:"service"`
+	Example string `json:"example"`
 	Pattern string `json:"pattern"`
 	Count   int    `json:"count"`
 }

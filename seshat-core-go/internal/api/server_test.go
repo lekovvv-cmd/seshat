@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -83,11 +84,9 @@ func TestRequireSingleJSONBodyWithinLimit(t *testing.T) {
 }
 
 func TestSourcesAPIResponseShapeAndLifecycle(t *testing.T) {
-	handler, err := NewHandler("")
-	if err != nil {
-		t.Fatal(err)
-	}
-	logPath := filepath.Join(t.TempDir(), "app.log")
+	root := t.TempDir()
+	handler := secureHandlerForTest(t, func(cfg *runtimeconfig.RuntimeConfig) { cfg.Security.FileRoots = []string{root} })
+	logPath := filepath.Join(root, "app.log")
 	if err := os.WriteFile(logPath, []byte(""), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -122,15 +121,13 @@ func TestSourcesAPIResponseShapeAndLifecycle(t *testing.T) {
 }
 
 func TestSourcesAPIMissingFileDegraded(t *testing.T) {
-	handler, err := NewHandler("")
-	if err != nil {
-		t.Fatal(err)
-	}
+	root := t.TempDir()
+	handler := secureHandlerForTest(t, func(cfg *runtimeconfig.RuntimeConfig) { cfg.Security.FileRoots = []string{root} })
 	createPayload := map[string]any{
 		"name": "missing",
 		"type": "file_tail",
 		"config": map[string]any{
-			"path":             filepath.Join(t.TempDir(), "missing.log"),
+			"path":             filepath.Join(root, "missing.log"),
 			"start_at":         "end",
 			"poll_interval_ms": 250,
 		},
@@ -161,11 +158,9 @@ func TestManualIngestStillWorks(t *testing.T) {
 }
 
 func TestMetricsExposeSourceMetricsWithSafeLabels(t *testing.T) {
-	handler, err := NewHandler("")
-	if err != nil {
-		t.Fatal(err)
-	}
-	logPath := filepath.Join(t.TempDir(), "app.log")
+	root := t.TempDir()
+	handler := secureHandlerForTest(t, func(cfg *runtimeconfig.RuntimeConfig) { cfg.Security.FileRoots = []string{root} })
+	logPath := filepath.Join(root, "app.log")
 	if err := os.WriteFile(logPath, []byte(""), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -244,6 +239,7 @@ func TestConfigDrivenFileTailSourceAppearsAndIngests(t *testing.T) {
 		Source:   runtimeconfig.ConfigSource{Path: "test", Loaded: true, Explicit: true},
 		LoadedAt: time.Now(),
 	}
+	resolved.Config.Security.FileRoots = []string{filepath.Dir(logPath)}
 	resolved.Config.Sources = []runtimeconfig.SourceConfig{
 		{
 			Name:    "configured-tail",
@@ -290,6 +286,7 @@ func TestDisabledConfigSourceStaysConfigured(t *testing.T) {
 		Source:   runtimeconfig.ConfigSource{Path: "test", Loaded: true, Explicit: true},
 		LoadedAt: time.Now(),
 	}
+	resolved.Config.Security.FileRoots = []string{filepath.Dir(logPath)}
 	resolved.Config.Sources = []runtimeconfig.SourceConfig{
 		{
 			Name:    "disabled-tail",
@@ -419,6 +416,7 @@ func TestFileTailUsesConfiguredLineLimit(t *testing.T) {
 		t.Fatal(err)
 	}
 	handler := secureHandlerForTest(t, func(cfg *runtimeconfig.RuntimeConfig) {
+		cfg.Security.FileRoots = []string{filepath.Dir(logPath)}
 		cfg.Limits.MaxLineBytes = 32
 	})
 	create := postJSONForTest(t, handler, "/api/sources", map[string]any{
@@ -595,5 +593,206 @@ func appendTestLine(t *testing.T, path string, line string) {
 	defer file.Close()
 	if _, err := file.WriteString(line); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestPilotPolicies(t *testing.T) {
+	handler := secureHandlerForTest(t, func(cfg *runtimeconfig.RuntimeConfig) { cfg.Security.DisableDemo = true })
+	for _, action := range []string{"load", "reset"} {
+		postJSONForTest(t, handler, "/api/demo/"+action, map[string]any{}, 403)
+	}
+	lines := []string{"{\"outer\":{\"secret\":[\"sensitive\", \"sensitive\"]}}", "password=\"first\nsensitive\"", "ip=2001:db8::1", "{\"outer\":{\"token\":\"sensitive\"}}"}
+	for _, line := range lines {
+		for _, path := range []string{"/api/evaluate", "/api/classify"} {
+			result := postJSONForTest(t, handler, path, map[string]any{"logLine": line, "service": "token=sensitive"}, 200)
+			raw, _ := json.Marshal(result)
+			if bytes.Contains(raw, []byte("sensitive")) || bytes.Contains(raw, []byte("2001:db8")) {
+				t.Fatal(string(raw))
+			}
+		}
+	}
+	for _, path := range []string{"/api/events", "/metrics", "/api/stats"} {
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, httptest.NewRequest("GET", path, nil))
+		if strings.Contains(w.Body.String(), "sensitive") || strings.Contains(w.Body.String(), "2001:db8") {
+			t.Fatal(path)
+		}
+	}
+	w := httptest.NewRecorder()
+	handler.ServeHTTP(w, httptest.NewRequest("POST", "/api/classify", strings.NewReader("{\"logLine\":\"\xff\"}")))
+	if w.Code != 400 {
+		t.Fatal("accepted invalid encoding")
+	}
+	if getJSONForTest(t, handler, "/api/stats", 200)["totalProcessed"] != float64(len(lines)) {
+		t.Fatal("dry run wrote events")
+	}
+}
+
+func TestHTTPSeriesBudget(t *testing.T) {
+	handler := secureHandlerForTest(t, func(cfg *runtimeconfig.RuntimeConfig) {})
+	for batch := range 10 {
+		lines := make([]string, 1000)
+		for i := range lines {
+			lines[i] = "[service" + strconv.Itoa(batch*1000+i) + "] routine note"
+		}
+		if postJSONForTest(t, handler, "/api/ingest", map[string]any{"lines": lines}, 200)["processed"] != float64(len(lines)) {
+			t.Fatal("missing lines")
+		}
+	}
+	w := httptest.NewRecorder()
+	handler.ServeHTTP(w, httptest.NewRequest("GET", "/metrics", nil))
+	for _, prefix := range []string{"seshat_log_events_total{", "seshat_processed_logs_total{", "seshat_unknown_events_total{"} {
+		n, total := 0, 0
+		for _, line := range strings.Split(w.Body.String(), "\n") {
+			if strings.HasPrefix(line, prefix) {
+				n++
+				v, err := strconv.Atoi(line[strings.LastIndex(line, " ")+1:])
+				if err != nil {
+					t.Fatal(err)
+				}
+				total += v
+			}
+		}
+		if n != 129 || total != 10000 {
+			t.Fatal(prefix, n, total)
+		}
+	}
+}
+
+func TestWindowAfterEviction(t *testing.T) {
+	h := secureHandlerForTest(t, func(cfg *runtimeconfig.RuntimeConfig) { cfg.Storage.Retention.SemanticEvents = 500 })
+	lines := make([]string, 600)
+	for i := range lines {
+		lines[i] = "[api] routine note"
+		if i < 100 || i == 599 {
+			lines[i] = "[billing] payment failed: provider timeout"
+		}
+	}
+	lines[0] += " qa-matching-sentinel"
+	postJSONForTest(t, h, "/api/ingest", map[string]any{"lines": lines}, 200)
+	recent := getJSONForTest(t, h, "/api/events?limit=500", 200)["events"].([]any)
+	high := getJSONForTest(t, h, "/api/events?severity=high&limit=500", 200)["events"].([]any)
+	stats := getJSONForTest(t, h, "/api/stats", 200)
+	if len(recent) != 500 || len(high) != 1 || stats["totalProcessed"] != float64(600) {
+		t.Fatal(len(recent), len(high), stats)
+	}
+	if strings.Contains(high[0].(map[string]any)["sanitizedLog"].(string), "sentinel") {
+		t.Fatal("oldest event survived eviction")
+	}
+}
+
+func TestReadOnlyEvaluate(t *testing.T) {
+	h := secureHandlerForTest(t, func(cfg *runtimeconfig.RuntimeConfig) { cfg.Security.UI.Mode = runtimeconfig.UIModeReadOnly })
+	body := map[string]any{"logLine": "[billing] payment failed: provider timeout"}
+	postJSONForTest(t, h, "/api/evaluate", body, 200)
+	for _, path := range []string{"classify", "demo/load", "demo/reset"} {
+		postJSONForTest(t, h, "/api/"+path, body, 403)
+	}
+	if getJSONForTest(t, h, "/api/stats", 200)["totalProcessed"] != float64(0) {
+		t.Fatal("read-only mutation")
+	}
+}
+
+func TestPageContract(t *testing.T) {
+	h := secureHandlerForTest(t, func(cfg *runtimeconfig.RuntimeConfig) { cfg.Storage.Retention.SemanticEvents = 3 })
+	postJSONForTest(t, h, "/api/ingest", map[string]any{"lines": []string{"[api] first password=hidden", "[api] second", "[billing] other"}}, 200)
+	const path = "/api/events?service=api&limit=1&order=asc"
+	first := getJSONForTest(t, h, path, 200)
+	if first["matching"] != float64(2) || first["retained"] != float64(3) {
+		t.Fatal(first)
+	}
+	cursor := first["nextCursor"].(string)
+	next := getJSONForTest(t, h, path+"&cursor="+cursor, 200)
+	if next["events"].([]any)[0].(map[string]any)["sanitizedLog"] != "[api] second" {
+		t.Fatal(next)
+	}
+	for _, filter := range []string{"q=hidden", "until=2000-01-01T00:00:00Z", "from=2100-01-01T00:00:00Z"} {
+		if getJSONForTest(t, h, path+"&"+filter, 200)["matching"] != float64(0) {
+			t.Fatal(filter)
+		}
+	}
+	for _, filter := range []string{"cursor=bad", "from=bad", "minutes=-1"} {
+		getJSONForTest(t, h, path+"&"+filter, 400)
+	}
+	postJSONForTest(t, h, "/api/classify", map[string]any{"logLine": "new"}, 200)
+	getJSONForTest(t, h, path+"&cursor="+cursor, 409)
+}
+
+func TestTypedIngestHistogram(t *testing.T) {
+	h := secureHandlerForTest(t, func(cfg *runtimeconfig.RuntimeConfig) {})
+	postJSONForTest(t, h, "/api/ingest", map[string]any{"lines": []string{"duration=20ms status=204 timestamp=2001-02-01T10:00:00Z", "duration=2s", "duration=invalid", "nothing"}}, 200)
+	e := getJSONForTest(t, h, "/api/events?order=asc", 200)["events"].([]any)[0].(map[string]any)
+	if e["httpStatus"] != float64(204) || e["durationMs"] != float64(20) || e["eventTime"] == e["timestamp"] {
+		t.Fatal(e)
+	}
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, httptest.NewRequest("GET", "/metrics", nil))
+	for _, line := range []string{"seshat_duration_seconds_count 2", "seshat_duration_seconds_sum 2.02", "seshat_duration_seconds_bucket{le=\"0.025\"} 1", "seshat_duration_seconds_bucket{le=\"+Inf\"} 2"} {
+		if !strings.Contains(w.Body.String(), line) {
+			t.Fatal(line)
+		}
+	}
+}
+
+func TestVersionedDraft(t *testing.T) {
+	h := secureHandlerForTest(t, func(cfg *runtimeconfig.RuntimeConfig) {})
+	first := getJSONForTest(t, h, "/api/schema/revision", 200)
+	raw := first["yaml"].(string)
+	next := strings.ReplaceAll(raw, "PAYMENT_PROVIDER_TIMEOUT", "PILOT_TIMEOUT")
+	payload := map[string]any{"yaml": next, "revision": first["revision"], "lines": []string{"[billing] payment failed: provider timeout token=masked-value"}}
+	cmp := postJSONForTest(t, h, "/api/schema/compare", payload, 200)
+	row := cmp["rows"].([]any)[0].(map[string]any)
+	if row["active"] != "PAYMENT_PROVIDER_TIMEOUT" || row["draft"] != "PILOT_TIMEOUT" || strings.Contains(row["example"].(string), "masked-value") {
+		t.Fatal(row)
+	}
+	putJSONForTest(t, h, "/api/schema", map[string]any{"yaml": next}, 428)
+	applied := putJSONForTest(t, h, "/api/schema", payload, 200)
+	putJSONForTest(t, h, "/api/schema", payload, 409)
+	postJSONForTest(t, h, "/api/schema/rollback", payload, 409)
+	reverted := postJSONForTest(t, h, "/api/schema/rollback", map[string]any{"revision": applied["revision"]}, 200)
+	if reverted["yaml"] != raw || reverted["revision"] == first["revision"] {
+		t.Fatal("rollback must issue a new revision")
+	}
+	payload["revision"] = reverted["revision"]
+	after := postJSONForTest(t, h, "/api/schema/compare", payload, 200)
+	if after["rows"].([]any)[0].(map[string]any)["active"] != row["active"] {
+		t.Fatal("rollback changed classification")
+	}
+	if getJSONForTest(t, h, "/api/stats", 200)["totalProcessed"] != float64(0) {
+		t.Fatal("comparison wrote data")
+	}
+}
+
+func TestHTTPRevisionBudget(t *testing.T) {
+	if os.Getenv("SESHAT_TEST_CHURN") != "1" {
+		t.Skip("set SESHAT_TEST_CHURN=1 for 10,000 YAML replacements")
+	}
+	h := secureHandlerForTest(t, func(cfg *runtimeconfig.RuntimeConfig) {})
+	first := getJSONForTest(t, h, "/api/schema/revision", 200)
+	raw := first["yaml"].(string)
+	// Keep only the timeout and fallback rules.
+	raw = raw[:strings.Index(raw, "  - name: PAYMENT_DECLINED")] + raw[strings.Index(raw, "  - name: UNKNOWN"):]
+	revision := first["revision"]
+	for i := range 10000 {
+		name := "TIMEOUT_" + strconv.Itoa(i)
+		yaml := strings.ReplaceAll(raw, "PAYMENT_PROVIDER_TIMEOUT", name)
+		revision = putJSONForTest(t, h, "/api/schema", map[string]any{"yaml": yaml, "revision": revision}, 200)["revision"]
+		postJSONForTest(t, h, "/api/classify", map[string]any{"logLine": "[billing] payment failed: provider timeout"}, 200)
+	}
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, httptest.NewRequest("GET", "/metrics", nil))
+	n, total := 0, 0
+	for _, line := range strings.Split(w.Body.String(), "\n") {
+		if strings.HasPrefix(line, "seshat_log_events_total{") {
+			n++
+			value, err := strconv.Atoi(line[strings.LastIndex(line, " ")+1:])
+			if err != nil {
+				t.Fatal(err)
+			}
+			total += value
+		}
+	}
+	if n != 129 || total != 10000 {
+		t.Fatal(n, total)
 	}
 }

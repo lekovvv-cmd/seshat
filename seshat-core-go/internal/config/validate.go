@@ -6,9 +6,12 @@ import (
 	"net/url"
 	"os"
 	"path"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/lekovvv-cmd/seshat/seshat-core-go/internal/filepolicy"
 )
 
 var envNamePattern = regexp.MustCompile(`^[A-Z_][A-Z0-9_]*$`)
@@ -35,6 +38,19 @@ func ValidateRawYAML(raw string) error {
 
 func Validate(cfg RuntimeConfig) []ValidationIssue {
 	issues := []ValidationIssue{}
+	if !cfg.Redaction.Enabled {
+		issues = append(issues, ValidationIssue{Path: "redaction.enabled", Message: "redaction cannot be disabled"})
+	}
+	if cfg.Redaction.FailOnLeak {
+		issues = append(issues, ValidationIssue{Path: "redaction.fail_on_leak", Message: "strict leak detection is unsupported"})
+	}
+	for _, field := range cfg.Redaction.Fields {
+		switch field {
+		case "email", "ip", "token", "user_id", "order_id", "request_id", "secret", "password", "api_key", "access_token", "refresh_token", "payment_id", "refund_id", "customer_id", "uuid":
+		default:
+			issues = append(issues, ValidationIssue{Path: "redaction.fields", Message: "unsupported redaction field"})
+		}
+	}
 	if cfg.Version != SupportedVersion {
 		issues = append(issues, ValidationIssue{Path: "version", Message: "unsupported config version"})
 	}
@@ -47,6 +63,13 @@ func Validate(cfg RuntimeConfig) []ValidationIssue {
 	issues = append(issues, validateCORS(cfg.Server.CORS)...)
 	issues = append(issues, validateSources(cfg)...)
 	issues = append(issues, validateMetrics(cfg.Metrics)...)
+	if file := cfg.Storage.CheckpointPath; file != "" {
+		_, _, inside := filepolicy.Resolve(file, cfg.Security.FileRoots)
+		dir, err := os.Stat(filepath.Dir(file))
+		if !filepath.IsAbs(file) || inside || err != nil || !dir.IsDir() {
+			issues = append(issues, ValidationIssue{Path: "storage.checkpoint_path", Message: "use an absolute file path in an existing private directory outside log roots"})
+		}
+	}
 	if cfg.Storage.Mode != "memory" {
 		issues = append(issues, ValidationIssue{Path: "storage.mode", Message: "only memory storage is supported"})
 	}
@@ -109,6 +132,9 @@ func validateSources(cfg RuntimeConfig) []ValidationIssue {
 		}
 		if strings.TrimSpace(source.Config.Path) == "" {
 			issues = append(issues, ValidationIssue{Path: base + ".config.path", Message: "file_tail path is required"})
+		}
+		if _, _, ok := filepolicy.Resolve(source.Config.Path, cfg.Security.FileRoots); !ok {
+			issues = append(issues, ValidationIssue{Path: base + ".config.path", Message: "source must be inside security.file_roots"})
 		}
 		if source.Config.StartAt != "end" && source.Config.StartAt != "beginning" {
 			issues = append(issues, ValidationIssue{Path: base + ".config.start_at", Message: "must be end or beginning"})

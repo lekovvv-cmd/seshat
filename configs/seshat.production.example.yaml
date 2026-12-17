@@ -67,6 +67,9 @@ storage:
     semantic_events: 500
 
 security:
+  disable_demo: true
+  file_roots:
+    - "/var/log/app"
   ingest_token:
     enabled: true
     env: "SESHAT_INGEST_TOKEN"

@@ -68,6 +68,9 @@ storage:
     semantic_events: 500
 
 security:
+  disable_demo: false
+  file_roots:
+    - "./tmp"
   # Local development keeps writes open. Do not expose this config publicly.
   ingest_token:
     enabled: false

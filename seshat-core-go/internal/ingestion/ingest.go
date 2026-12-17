@@ -29,7 +29,9 @@ func ProcessLine(line string, service string, eventSchema schema.EventSchema, ev
 		return classifier.Output{}, false
 	}
 	output := classifier.Classify(trimmed, service, eventSchema)
-	eventStore.RecordEvent(output.Result, output.RedactionCounts)
+	if eventStore != nil {
+		eventStore.RecordEvent(output.Result, output.RedactionCounts)
+	}
 	return output, true
 }
 

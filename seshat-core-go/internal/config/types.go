@@ -67,8 +67,9 @@ type MetricsConfig struct {
 }
 
 type StorageConfig struct {
-	Mode      string                 `json:"mode" yaml:"mode"`
-	Retention StorageRetentionConfig `json:"retention" yaml:"retention"`
+	CheckpointPath string                 `json:"-" yaml:"checkpoint_path"`
+	Mode           string                 `json:"mode" yaml:"mode"`
+	Retention      StorageRetentionConfig `json:"retention" yaml:"retention"`
 }
 
 type StorageRetentionConfig struct {
@@ -76,6 +77,8 @@ type StorageRetentionConfig struct {
 }
 
 type SecurityConfig struct {
+	DisableDemo bool              `json:"disable_demo" yaml:"disable_demo"`
+	FileRoots   []string          `json:"file_roots" yaml:"file_roots"`
 	IngestToken IngestTokenConfig `json:"ingest_token" yaml:"ingest_token"`
 	UI          UIConfig          `json:"ui" yaml:"ui"`
 }

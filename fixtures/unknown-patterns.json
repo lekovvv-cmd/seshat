@@ -1,0 +1,26 @@
+[
+  [
+    "[worker] WARN retry 42ms",
+    "retry [duration]"
+  ],
+  [
+    "[worker] ERROR retry 7ms",
+    "retry [duration]"
+  ],
+  [
+    "[api] Info retry 8ms",
+    "retry [duration]"
+  ],
+  [
+    "info panel error 23",
+    "panel error [number]"
+  ],
+  [
+    "information",
+    "information"
+  ],
+  [
+    "[api] WARNING",
+    "unknown pattern"
+  ]
+]

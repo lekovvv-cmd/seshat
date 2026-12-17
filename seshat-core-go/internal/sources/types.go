@@ -91,6 +91,8 @@ type ProcessResult struct {
 type Processor func(line string, service string) (ProcessResult, error)
 
 type FileTailConfig struct {
+	checkpointKey  string
+	root, relative string
 	Path           string
 	StartAt        FileTailStartAt
 	PollInterval   time.Duration
@@ -98,6 +100,8 @@ type FileTailConfig struct {
 }
 
 type RegistryOptions struct {
+	Positions       map[string]Position
+	FileRoots       []string
 	MinPollInterval time.Duration
 	MaxPollInterval time.Duration
 	MaxLineBytes    int

@@ -40,3 +40,24 @@ func TestRedactsSensitiveValues(t *testing.T) {
 		t.Fatalf("unexpected redaction counts: %+v", result.Counts)
 	}
 }
+
+func TestUntrustedFormats(t *testing.T) {
+	for _, line := range []string{"password=\"qa-secret\nqa-secret\"", "{\"object\":{\"token\":[\"qa-secret\",\"qa-secret\"]}}", "token=\xffqa-secret", "{\"pass\\u0077ord\":\"qa-secret\"}"} {
+		if strings.Contains(Redact(line).Sanitized, "qa-secret") {
+			t.Error("secret leaked")
+		}
+	}
+	for _, address := range []string{"2001:db8:0:1::1", "::1", "::ffff:192.0.2.128", "fe80::ace"} {
+		got := Redact("remote=[" + address + "]:443")
+		if got.Sanitized != "remote=[[REDACTED_IP]]:443" || got.Counts.IP != 1 {
+			t.Error(got)
+		}
+	}
+}
+
+func TestSanitizedReplay(t *testing.T) {
+	once := Redact("[worker] retry token=sample password=sample user_id=sample")
+	if again := Redact(once.Sanitized); again.Sanitized != once.Sanitized {
+		t.Fatal(again)
+	}
+}

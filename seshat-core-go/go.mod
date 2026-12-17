@@ -1,3 +1,3 @@
 module github.com/lekovvv-cmd/seshat/seshat-core-go
 
-go 1.22
+go 1.25

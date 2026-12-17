@@ -1,8 +1,10 @@
 package redaction
 
 import (
+	"net/netip"
 	"regexp"
 	"strings"
+	"unicode/utf8"
 )
 
 type Counts struct {
@@ -25,8 +27,10 @@ const (
 )
 
 var (
-	emailPattern  = regexp.MustCompile(`(?i)\b[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,}\b`)
-	bearerPattern = regexp.MustCompile(`(?i)\bBearer\s+[A-Za-z0-9._~+/=\-]+`)
+	ipv6Pattern    = regexp.MustCompile("[a-fA-F0-9:.]*:[a-fA-F0-9:.]*:[a-fA-F0-9:.]*")
+	compoundSecret = regexp.MustCompile("(?i)[\"']?\\b(" + fieldKeys + ")[\"']?\\s*[:=]\\s*[\\[{]")
+	emailPattern   = regexp.MustCompile(`(?i)\b[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,}\b`)
+	bearerPattern  = regexp.MustCompile(`(?i)\bBearer\s+[A-Za-z0-9._~+/=\-]+`)
 	// Match a complete quoted value, including spaces and escaped quotes. An
 	// unfinished quoted field is masked to the end of the line.
 	jsonFieldPattern  = regexp.MustCompile(`(?i)(["'](` + fieldKeys + `)["']\s*:\s*)(` + quotedValue + `|[^\s,}\]]+)`)
@@ -37,7 +41,23 @@ var (
 	longNumberPattern = regexp.MustCompile(`\b\d{6,}\b`)
 )
 
+var maskedValue = regexp.MustCompile("\\[REDACTED_(TOKEN|SECRET|ID|IP|EMAIL)\\]")
+
+func compoundValue(input string) bool {
+	if !strings.ContainsAny(input, "[{") {
+		return false
+	}
+	if strings.Contains(input, "[REDACTED_") {
+		input = maskedValue.ReplaceAllString(input, "masked")
+	}
+	return compoundSecret.MatchString(input)
+}
+
 func Redact(input string) Result {
+	// A compound value can span many tokens. Fail closed instead of masking its first token.
+	if !utf8.ValidString(input) || compoundValue(input) || (strings.Contains(input, "\\u") && strings.Contains(input, ":")) {
+		return Result{Sanitized: "[REDACTED_SECRET]", Counts: Counts{Secret: 1}}
+	}
 	counts := Counts{}
 	sanitized := input
 
@@ -70,6 +90,16 @@ func Redact(input string) Result {
 	}
 	sanitized = replaceWithGroups(sanitized, jsonFieldPattern, maskField)
 	sanitized = replaceWithGroups(sanitized, fieldPattern, maskField)
+	if strings.Count(sanitized, ":") >= 2 {
+		sanitized = ipv6Pattern.ReplaceAllStringFunc(sanitized, func(value string) string {
+			addr := strings.TrimRight(value, ".")
+			if ip, err := netip.ParseAddr(addr); err == nil && ip.Is6() {
+				counts.IP++
+				return "[REDACTED_IP]" + value[len(addr):]
+			}
+			return value
+		})
+	}
 	sanitized = replaceWithGroups(sanitized, ipKeyPattern, func(groups []string) string {
 		counts.IP++
 		return groups[1] + "=[REDACTED_IP]"

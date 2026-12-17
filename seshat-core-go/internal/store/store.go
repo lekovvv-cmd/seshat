@@ -35,27 +35,47 @@ type MetricEventCounter struct {
 }
 
 type MetricsSnapshot struct {
+	Duration          DurationHistogram
 	Stats             Stats
 	EventCounters     []MetricEventCounter
 	UnknownByService  map[string]int
 	ConfidenceBuckets map[string]map[string]int
 }
 
+// Admission lasts until restart, including across resets and schema changes.
+const SeriesBudget = 128
+const overflow = "__overflow__"
+
+func admit[K comparable](seen map[K]struct{}, key, fallback K) K {
+	if _, ok := seen[key]; ok {
+		return key
+	}
+	if len(seen) >= SeriesBudget {
+		return fallback
+	}
+	seen[key] = struct{}{}
+	return key
+}
+
 type EventStore struct {
-	mu                sync.RWMutex
-	recentEvents      []classifier.Result
-	retention         int
-	next              int
-	totalProcessed    int
-	unknownCount      int
-	byEventType       map[string]int
-	byService         map[string]int
-	bySeverity        map[string]int
-	redactions        redaction.Counts
-	lastIngestedAt    string
-	eventCounters     map[eventKey]int
-	unknownByService  map[string]int
-	confidenceBuckets map[string]map[string]int
+	duration                    DurationHistogram
+	epoch                       string
+	services, types, severities map[string]struct{}
+	tuples                      map[eventKey]struct{}
+	mu                          sync.RWMutex
+	recentEvents                []classifier.Result
+	retention                   int
+	next                        int
+	totalProcessed              int
+	unknownCount                int
+	byEventType                 map[string]int
+	byService                   map[string]int
+	bySeverity                  map[string]int
+	redactions                  redaction.Counts
+	lastIngestedAt              string
+	eventCounters               map[eventKey]int
+	unknownByService            map[string]int
+	confidenceBuckets           map[string]map[string]int
 }
 
 type eventKey struct {
@@ -73,7 +93,8 @@ func NewEventStoreWithRetention(retention int) *EventStore {
 		retention = defaultRetention
 	}
 	return &EventStore{
-		retention:         retention,
+		epoch: generation(), retention: retention,
+		services: map[string]struct{}{}, types: map[string]struct{}{}, severities: map[string]struct{}{}, tuples: map[eventKey]struct{}{},
 		byEventType:       map[string]int{},
 		byService:         map[string]int{},
 		bySeverity:        map[string]int{},
@@ -96,19 +117,25 @@ func (s *EventStore) RecordEvent(result classifier.Result, counts redaction.Coun
 	s.next = (s.next + 1) % s.retention
 	s.totalProcessed++
 	s.lastIngestedAt = result.Timestamp
-	s.byEventType[result.EventType]++
-	s.byService[result.Service]++
-	s.bySeverity[string(result.Severity)]++
+	service := admit(s.services, result.Service, overflow)
+	kind := admit(s.types, result.EventType, overflow)
+	severity := admit(s.severities, string(result.Severity), overflow)
+	s.byEventType[kind]++
+	s.byService[service]++
+	s.bySeverity[severity]++
 	s.redactions = redaction.Merge(s.redactions, counts)
 
 	key := eventKey{result.EventType, string(result.Severity), result.Component, result.Service}
-	s.eventCounters[key]++
+	s.eventCounters[admit(s.tuples, key, eventKey{overflow, overflow, overflow, overflow})]++
 
 	if result.EventType == "UNKNOWN" {
 		s.unknownCount++
-		s.unknownByService[result.Service]++
+		s.unknownByService[service]++
 	}
-	s.recordConfidence(result.EventType, result.Confidence)
+	if result.DurationMS != nil {
+		s.duration.Observe(*result.DurationMS)
+	}
+	s.recordConfidence(kind, result.Confidence)
 }
 
 func (s *EventStore) RecentEvents(filters EventFilters) []classifier.Result {
@@ -161,7 +188,7 @@ func (s *EventStore) MetricsSnapshot() MetricsSnapshot {
 			EventType: key.eventType, Severity: key.severity, Component: key.component, Service: key.service, Count: count,
 		})
 	}
-	return MetricsSnapshot{
+	return MetricsSnapshot{Duration: s.duration,
 		Stats:             s.statsLocked(),
 		EventCounters:     counters,
 		UnknownByService:  cloneMap(s.unknownByService),
@@ -172,6 +199,8 @@ func (s *EventStore) MetricsSnapshot() MetricsSnapshot {
 func (s *EventStore) Reset() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.duration = DurationHistogram{}
+	s.epoch = generation()
 	s.recentEvents = nil
 	s.next = 0
 	s.totalProcessed = 0

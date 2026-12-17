@@ -18,7 +18,7 @@ sources
 - React Console: local operator UI for sources, events, schema, diagnostics, and integrations.
 - Prometheus: scrapes Seshat metrics.
 - Grafana: renders provisioned dashboards.
-- FastAPI Lab: optional, offline, mock-only lab service outside the default runtime path.
+- FastAPI Lab: optional, offline, deterministic lab service outside the default runtime path.
 
 ## Ingestion
 
@@ -104,8 +104,8 @@ This is not enterprise identity management. There are no users, sessions, RBAC, 
 
 ## Current Limits
 
-- Memory store only.
+- In-memory store with optional [local checkpoints](recovery.md).
 - `file_tail` is the only managed source adapter.
 - No Kubernetes or Helm support yet.
-- No Loki or OpenTelemetry integration yet.
-- No persistence or multi-user security model yet.
+- Loki and OTLP export are limited to a [disposable integration test](roadmap-checks.md#stage-17).
+- No replicated storage or multi-user security model.

@@ -23,6 +23,7 @@ type Status struct {
 		AllowedLabels []string `json:"allowed_labels"`
 	} `json:"metrics"`
 	Security struct {
+		DisableDemo         bool   `json:"disable_demo"`
 		Mode                string `json:"mode"`
 		UIMode              string `json:"ui_mode"`
 		ReadOnly            bool   `json:"read_only"`
@@ -71,6 +72,7 @@ func SafeStatus(resolved Resolved) Status {
 	status.Metrics.Enabled = cfg.Metrics.Enabled
 	status.Metrics.Path = cfg.Metrics.Path
 	status.Metrics.AllowedLabels = append([]string{}, cfg.Metrics.AllowedLabels...)
+	status.Security.DisableDemo = cfg.Security.DisableDemo
 	status.Security.UIMode = cfg.Security.UI.Mode
 	status.Security.Mode = cfg.Security.UI.Mode
 	status.Security.ReadOnly = cfg.Security.UI.Mode == UIModeReadOnly

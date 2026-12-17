@@ -39,6 +39,9 @@ server:
   listen: "127.0.0.1:18080"
 schema:
   path: "./examples/events.yaml"
+security:
+  file_roots:
+    - "./tmp"
 sources:
   - name: "local-app-log"
     type: "file_tail"
@@ -300,4 +303,14 @@ func hasDoctorCheck(checks []DoctorCheck, level DoctorLevel, code string) bool {
 		}
 	}
 	return false
+}
+
+func TestRejectUnsupportedRedaction(t *testing.T) {
+	for _, policy := range []RedactionConfig{{Enabled: false}, {Enabled: true, FailOnLeak: true}, {Enabled: true, Fields: []string{"unsupported"}}} {
+		cfg := DefaultConfig()
+		cfg.Redaction = policy
+		if len(Validate(cfg)) == 0 || Doctor(cfg, ConfigSource{})[0].Level != DoctorError {
+			t.Fatal("ignored redaction policy")
+		}
+	}
 }

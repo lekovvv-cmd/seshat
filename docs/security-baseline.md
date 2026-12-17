@@ -52,6 +52,7 @@ POST   /api/sources/{id}/start
 POST   /api/sources/{id}/stop
 DELETE /api/sources/{id}
 PUT    /api/schema
+POST   /api/schema/rollback
 ```
 
 `POST /api/classify` is protected because it records semantic events and updates counters.

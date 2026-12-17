@@ -8,6 +8,8 @@ The runtime redacts sensitive values before storing or classifying logs. Sensiti
 
 The UI and API expose sanitized event data only. Raw sensitive log lines must not be persisted or returned.
 
+Operator-provided metadata is visible. Use public service aliases, source names, paths, rule descriptions and synthetic examples. Never put secrets in these fields. Token enforcement protects writes. Isolate read endpoints and metrics from untrusted networks. Only submit already sanitized logs to Lab.
+
 ## Metrics Boundary
 
 Prometheus metrics must not use high-cardinality or sensitive labels.
@@ -67,4 +69,4 @@ Configured request, batch, and line limits are enforced for JSON write endpoints
 
 ## Offline Runtime
 
-The default runtime does not call LLMs, OpenAI, external AI APIs, databases, queues, or remote services for classification. FastAPI Lab is optional, offline, and mock-only.
+The default runtime does not call LLMs, OpenAI, external AI APIs, databases, queues, or remote services for classification. FastAPI Lab is optional, offline, and deterministic.

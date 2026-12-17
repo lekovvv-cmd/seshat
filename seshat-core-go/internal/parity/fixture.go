@@ -1,6 +1,7 @@
 package parity
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -132,6 +133,10 @@ func valueAfterColon(input string) string {
 
 func cleanFixtureValue(input string) string {
 	value := strings.TrimSpace(input)
+	var decoded string
+	if strings.HasPrefix(value, "\"") && json.Unmarshal([]byte(value), &decoded) == nil {
+		return decoded
+	}
 	if len(value) >= 2 {
 		if (value[0] == '"' && value[len(value)-1] == '"') || (value[0] == '\'' && value[len(value)-1] == '\'') {
 			value = value[1 : len(value)-1]

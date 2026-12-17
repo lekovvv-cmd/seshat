@@ -20,11 +20,12 @@ func (f sourceFailure) Error() string {
 }
 
 type tailCursor struct {
-	file     os.FileInfo
-	offset   int64
-	partial  []byte
-	dropping bool
-	buffer   []byte
+	committed int64
+	file      os.FileInfo
+	offset    int64
+	partial   []byte
+	dropping  bool
+	buffer    []byte
 }
 
 func (r *Registry) runFileTail(ctx context.Context, id string, config FileTailConfig) {
@@ -59,18 +60,27 @@ func waitForNextPoll(ctx context.Context, ticker *time.Ticker) bool {
 }
 
 func (r *Registry) pollFile(ctx context.Context, id string, config FileTailConfig, cursor *tailCursor) error {
-	info, err := os.Stat(config.Path)
+	stat, open, path := os.Stat, os.Open, config.Path
+	if config.root != "" {
+		root, err := os.OpenRoot(config.root)
+		if err != nil {
+			return classifyFileError(err)
+		}
+		defer root.Close()
+		stat, open, path = root.Stat, root.Open, config.relative
+	}
+	info, err := stat(path)
 	if err != nil {
 		return classifyFileError(err)
 	}
 	if !info.Mode().IsRegular() {
 		return sourceFailure{reason: "invalid_path", message: "file_tail requires a regular file"}
 	}
-	if cursor.file != nil && os.SameFile(info, cursor.file) && info.Size() == cursor.offset {
+	if config.checkpointKey == "" && cursor.file != nil && os.SameFile(info, cursor.file) && info.Size() == cursor.offset {
 		return nil
 	}
 
-	file, err := os.Open(config.Path)
+	file, err := open(path)
 	if err != nil {
 		return classifyFileError(err)
 	}
@@ -80,10 +90,29 @@ func (r *Registry) pollFile(ctx context.Context, id string, config FileTailConfi
 	if err != nil {
 		return classifyFileError(err)
 	}
-	if cursor.file == nil && config.StartAt == StartAtEnd {
-		cursor.offset = info.Size()
-	} else if cursor.file == nil || !os.SameFile(info, cursor.file) || info.Size() < cursor.offset {
+	reset := cursor.file == nil || !os.SameFile(info, cursor.file) || info.Size() < cursor.offset
+	saved, exists := r.saved(config.checkpointKey)
+	resume := false
+	if exists && saved.Offset <= info.Size() {
+		position, err := positionAt(file, saved.Offset)
+		if err != nil {
+			return classifyFileError(err)
+		}
+		resume = position == saved
+		if !resume {
+			reset = true
+		}
+	}
+	if reset {
 		cursor.offset = 0
+		if cursor.file == nil {
+			if resume {
+				cursor.offset = saved.Offset
+			} else if !exists && config.StartAt == StartAtEnd {
+				cursor.offset = info.Size()
+			}
+		}
+		cursor.committed = cursor.offset
 		cursor.partial = nil
 		cursor.dropping = false
 	}
@@ -101,6 +130,12 @@ func (r *Registry) pollFile(ctx context.Context, id string, config FileTailConfi
 		n, err := file.ReadAt(cursor.buffer[:size], cursor.offset)
 		if n > 0 {
 			r.processFileTailBytes(ctx, id, cursor.buffer[:n], cursor)
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			if last := bytes.LastIndexByte(cursor.buffer[:n], 10); last >= 0 {
+				cursor.committed = cursor.offset + int64(last+1)
+			}
 			cursor.offset += int64(n)
 		}
 		if err == io.EOF {
@@ -109,6 +144,13 @@ func (r *Registry) pollFile(ctx context.Context, id string, config FileTailConfi
 		if err != nil {
 			return classifyFileError(err)
 		}
+	}
+	if config.checkpointKey != "" && (reset || cursor.committed != saved.Offset) {
+		p, err := positionAt(file, cursor.committed)
+		if err != nil {
+			return classifyFileError(err)
+		}
+		r.remember(config.checkpointKey, p)
 	}
 	return nil
 }

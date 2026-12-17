@@ -29,8 +29,10 @@ func PrintResolved(resolved Resolved) (string, error) {
 	b.WriteString("  forbidden_labels:\n")
 	writeStringList(&b, 4, cfg.Metrics.ForbiddenLabels)
 
-	fmt.Fprintf(&b, "\nstorage:\n  mode: %q\n  retention:\n    semantic_events: %d\n", cfg.Storage.Mode, cfg.Storage.Retention.SemanticEvents)
-	fmt.Fprintf(&b, "\nsecurity:\n  ingest_token:\n    enabled: %t\n    env: %q\n    resolved: %q\n  ui:\n    mode: %q\n", cfg.Security.IngestToken.Enabled, cfg.Security.IngestToken.Env, secretState(cfg.Security.IngestToken.Env), cfg.Security.UI.Mode)
+	fmt.Fprintf(&b, "\nstorage:\n  mode: %q\n  checkpoint_path: %q\n  retention:\n    semantic_events: %d\n", cfg.Storage.Mode, cfg.Storage.CheckpointPath, cfg.Storage.Retention.SemanticEvents)
+	fmt.Fprintf(&b, "\nsecurity:\n  disable_demo: %t\n  file_roots:\n", cfg.Security.DisableDemo)
+	writeStringList(&b, 4, cfg.Security.FileRoots)
+	fmt.Fprintf(&b, "  ingest_token:\n    enabled: %t\n    env: %q\n    resolved: %q\n  ui:\n    mode: %q\n", cfg.Security.IngestToken.Enabled, cfg.Security.IngestToken.Env, secretState(cfg.Security.IngestToken.Env), cfg.Security.UI.Mode)
 	fmt.Fprintf(&b, "\nlimits:\n  max_line_bytes: %d\n  max_batch_lines: %d\n  max_request_bytes: %d\n  source_poll_interval_min_ms: %d\n  source_poll_interval_max_ms: %d\n", cfg.Limits.MaxLineBytes, cfg.Limits.MaxBatchLines, cfg.Limits.MaxRequestBytes, cfg.Limits.SourcePollIntervalMinMS, cfg.Limits.SourcePollIntervalMaxMS)
 	fmt.Fprintf(&b, "\nintegrations:\n  prometheus:\n    enabled: %t\n  grafana:\n    enabled: %t\n    url: %q\n  lab:\n    enabled: %t\n    url: %q\n", cfg.Integrations.Prometheus.Enabled, cfg.Integrations.Grafana.Enabled, cfg.Integrations.Grafana.URL, cfg.Integrations.Lab.Enabled, cfg.Integrations.Lab.URL)
 	return b.String(), nil

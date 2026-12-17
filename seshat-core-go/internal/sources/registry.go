@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+
+	"github.com/lekovvv-cmd/seshat/seshat-core-go/internal/filepolicy"
 	"sort"
 	"strings"
 	"sync"
@@ -18,13 +20,17 @@ const (
 )
 
 type sourceRecord struct {
-	source Source
-	config FileTailConfig
-	cancel context.CancelFunc
-	done   chan struct{}
+	metricService string
+	source        Source
+	config        FileTailConfig
+	cancel        context.CancelFunc
+	done          chan struct{}
 }
 
 type Registry struct {
+	positions       map[string]Position
+	roots           []string
+	services        map[string]bool
 	mu              sync.RWMutex
 	processor       Processor
 	sources         map[string]*sourceRecord
@@ -50,7 +56,8 @@ func NewRegistryWithOptions(processor Processor, options RegistryOptions) *Regis
 	if options.MaxLineBytes <= 0 {
 		options.MaxLineBytes = defaultMaxLineBytes
 	}
-	return &Registry{
+	return &Registry{positions: options.Positions,
+		services: map[string]bool{}, roots: options.FileRoots,
 		processor:       processor,
 		sources:         map[string]*sourceRecord{},
 		maxLineBytes:    options.MaxLineBytes,
@@ -84,9 +91,18 @@ func (r *Registry) Create(request CreateRequest) (Source, error) {
 	now := time.Now().UTC().Format(time.RFC3339Nano)
 
 	r.mu.Lock()
+	if origin == OriginConfig && r.positions != nil {
+		config.checkpointKey = sourceKey(name, config.Path, service)
+	}
+	label := sourceServiceLabel(service)
+	if !r.services[label] && len(r.services) >= 128 {
+		label = "__overflow__"
+	} else {
+		r.services[label] = true
+	}
 	r.nextID++
 	id := fmt.Sprintf("src_%06d", r.nextID)
-	record := &sourceRecord{
+	record := &sourceRecord{metricService: label,
 		source: Source{
 			ID:            id,
 			Name:          name,
@@ -274,7 +290,7 @@ func (r *Registry) MetricsSnapshot() MetricsSnapshot {
 		statusCounter.Count++
 		statusCounts[statusKey] = statusCounter
 
-		service := sourceServiceLabel(source.Service)
+		service := record.metricService
 		serviceKey := string(source.Type) + "\x00" + service
 		readCounter := linesRead[serviceKey]
 		readCounter.SourceType = source.Type
@@ -426,6 +442,12 @@ func (r *Registry) parseFileTailConfig(config map[string]any) (FileTailConfig, e
 		return out, errors.New("file_tail config.path is required")
 	}
 	out.Path = strings.TrimSpace(path)
+	if r.roots != nil {
+		out.root, out.relative, ok = filepolicy.Resolve(out.Path, r.roots)
+		if !ok {
+			return out, errors.New("source path outside approved directories")
+		}
+	}
 	if startAt, ok := stringValue(config["start_at"]); ok && strings.TrimSpace(startAt) != "" {
 		switch FileTailStartAt(strings.ToLower(strings.TrimSpace(startAt))) {
 		case StartAtEnd:

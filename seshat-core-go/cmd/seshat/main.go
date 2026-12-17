@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	runtimeapi "github.com/lekovvv-cmd/seshat/seshat-core-go/internal/api"
+	"github.com/lekovvv-cmd/seshat/seshat-core-go/internal/buildinfo"
 	runtimeconfig "github.com/lekovvv-cmd/seshat/seshat-core-go/internal/config"
 	"github.com/lekovvv-cmd/seshat/seshat-core-go/internal/ingestion"
 	"github.com/lekovvv-cmd/seshat/seshat-core-go/internal/parity"
@@ -73,9 +74,9 @@ Run 'seshat <command> --help' for command-specific help.`)
 }
 
 func printVersion() {
-	fmt.Println("seshat version dev")
-	fmt.Println("commit unknown")
-	fmt.Println("built unknown")
+	fmt.Println("seshat version", buildinfo.Version)
+	fmt.Println("commit", buildinfo.Commit)
+	fmt.Println("built", buildinfo.Built)
 }
 
 func serve(args []string) error {
@@ -356,7 +357,7 @@ func unknownsCommand(args []string) error {
 	fmt.Printf("UNKNOWN ratio: %.2f%%\n\n", result.UnknownRatio*100)
 	fmt.Println("Top normalized UNKNOWN patterns:")
 	for i, pattern := range result.TopPatterns {
-		fmt.Printf("%d. %q count=%d\n", i+1, pattern.Pattern, pattern.Count)
+		fmt.Printf("%d. [%s] %q count=%d\n", i+1, pattern.Service, pattern.Pattern, pattern.Count)
 	}
 	return nil
 }
