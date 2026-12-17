@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -180,6 +181,38 @@ test("UNKNOWN groups export a runnable sanitized fixture", async ({page,request}
   await group.getByText("Debug example").click();
   await expect(page.getByRole("textbox",{name:"Log line",exact:true})).toHaveValue(/REDACTED_TOKEN/);
   await expect(page.getByRole("combobox",{name:"Service override"})).toHaveValue("worker");
+});
+
+test("download a masked incident and replay it offline", async ({page, request}, info) => {
+  await post(request, "ingest", {lines: [billing + " duration=5ms status=504 token=sensitive-test-value user_id=771923"]});
+  await page.goto("/#events");
+  await page.getByLabel("View why · PAYMENT_PROVIDER_TIMEOUT").click();
+  await page.getByText("Save as regression test").click();
+  await page.getByLabel("Scenario name").fill("billing-203.0.113.42");
+  await expect(button(page, "Download incident")).toBeDisabled();
+  await page.getByLabel("Scenario name").fill("billing-timeout");
+  const command = page.getByText("seshat replay billing-timeout.json --schema events.yaml");
+  expect(await command.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await page.screenshot({path:join(tmpdir(), "seshat-replay-" + info.project.name + ".png")});
+  const pending = page.waitForEvent("download");
+  await button(page, "Download incident").click();
+  const download = await pending;
+  expect(download.suggestedFilename()).toBe("billing-timeout.json");
+  const file = await download.path();
+  const raw = readFileSync(file, "utf8");
+  expect(raw).not.toMatch(/sensitive-test-value|771923|originalLogPreview|diagnostic/);
+  expect(JSON.parse(raw).expect[0]).toMatchObject({masks:"ID=1,TOKEN=1", httpStatus:504, hasDuration:true});
+  const cli = process.platform === "win32" ? "bin/seshat.exe" : "./bin/seshat";
+  const result = execFileSync(cli, ["replay", file, "--json", "--schema", "examples/events.yaml"], {encoding:"utf8", windowsHide:true});
+  expect(JSON.parse(result)).toMatchObject({passed:true, scenarios:1});
+  const shifted = info.outputPath("billing-timeout.txt");
+  writeFileSync(shifted, JSON.parse(raw).lines[0].replace("[billing]", "[worker]"));
+  const change = spawnSync(cli, ["replay", file, "--json", "--candidate", shifted], {encoding:"utf8", windowsHide:true});
+  expect(change.status).toBe(1);
+  expect(JSON.parse(change.stdout).changes[0]).toMatchObject({
+    lost:[{service:"billing"}], added:[{service:"worker"}]
+  });
+  expect((await (await request.get(api+"stats")).json()).totalProcessed).toBe(1);
 });
 
 test("compare, apply, reject a stale revision and roll back",async ({page,request})=>{

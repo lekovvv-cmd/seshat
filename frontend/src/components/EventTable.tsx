@@ -4,6 +4,7 @@ import type { ClassificationResult } from "../types";
 import { timeLabel } from "../utils/monitoring";
 import { Button } from "./Button";
 import { DiagnosticPanel } from "./DiagnosticPanel";
+import { IncidentExport } from "./IncidentExport";
 import { SeverityBadge } from "./SeverityBadge";
 import { Drawer } from "./ui/Drawer";
 import { EmptyState } from "./ui/EmptyState";
@@ -60,6 +61,7 @@ function Details({ event, sample, onClose, onOpenRuleDebugger, onOpenSchemaRule,
           </div>
           <pre className="rounded-md border border-line bg-inset p-3 whitespace-pre-wrap text-xs leading-5 [overflow-wrap:anywhere]">{event.sanitizedLog}</pre>
         </div>
+        {!sample && <IncidentExport key={event.id} event={event} />}
         <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3">
           {rows.map(([label, value]) => <div key={label} className="min-w-0">
             <dt className="text-xs text-muted">{label}</dt>
