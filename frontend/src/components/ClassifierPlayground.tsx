@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { classifyLog } from "../api/client";
+import { evaluateLog } from "../api/client";
 import { ClassifyResponse } from "../types";
 import { Button } from "./Button";
 import { CodeBlock } from "./CodeBlock";
@@ -21,10 +21,9 @@ type ClassifierPlaygroundProps = {
   initialLogLine?: string;
   initialService?: string;
   focusKey?: number;
-  writeBlockedReason?: string | null;
 };
 
-export function ClassifierPlayground({ initialLogLine, initialService, focusKey, writeBlockedReason }: ClassifierPlaygroundProps) {
+export function ClassifierPlayground({ initialLogLine, initialService, focusKey }: ClassifierPlaygroundProps) {
   const [logLine, setLogLine] = useState(initialLogLine ?? examples[0]);
   const [service, setService] = useState(initialService ?? "");
   const [advancedOpen, setAdvancedOpen] = useState(Boolean(initialService));
@@ -35,14 +34,10 @@ export function ClassifierPlayground({ initialLogLine, initialService, focusKey,
   const diagnostic = response?.diagnostic ?? result?.diagnostic;
 
   async function runClassifier() {
-    if (writeBlockedReason) {
-      setError(writeBlockedReason);
-      return;
-    }
     setLoading(true);
     setError(null);
     try {
-      const nextResult = await classifyLog(logLine, service);
+      const nextResult = await evaluateLog(logLine, service);
       setResponse(nextResult);
     } catch (nextError) {
       setError(nextError instanceof Error ? nextError.message : "Classification failed");
@@ -67,7 +62,7 @@ export function ClassifierPlayground({ initialLogLine, initialService, focusKey,
       <Card padding="md">
         <CardHeader
           title="Rule input"
-          description="Evaluate a log against the active runtime schema. This records an event."
+          description="Evaluate a log against the active runtime schema. Dry run only."
         />
         <div className="grid gap-4">
           <label className="mt-4 grid gap-2">
@@ -122,7 +117,7 @@ export function ClassifierPlayground({ initialLogLine, initialService, focusKey,
           </details>
 
           <div className="flex flex-wrap gap-2">
-            <Button variant="primary" onClick={runClassifier} disabled={loading || Boolean(writeBlockedReason) || !logLine.trim()}>
+            <Button variant="primary" onClick={runClassifier} disabled={loading || !logLine.trim()}>
               {loading ? "Evaluating..." : "Evaluate rule path"}
             </Button>
             <Button onClick={() => setResponse(null)} disabled={!response}>
@@ -133,7 +128,6 @@ export function ClassifierPlayground({ initialLogLine, initialService, focusKey,
             Logs are redacted before classification. UNKNOWN is returned when no deterministic rule matches.
           </div>
           {error ? <div className="rounded-lg border border-red/30 bg-red/10 px-3 py-2 text-sm text-red">{error}</div> : null}
-          {writeBlockedReason ? <div className="rounded-lg border border-amber/30 bg-amber/10 px-3 py-2 text-sm text-amber">{writeBlockedReason}</div> : null}
         </div>
       </Card>
 

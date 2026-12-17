@@ -6,8 +6,8 @@ import { Popover, Select } from "./ui/Popover";
 import { Button } from "./Button";
 import { Alert } from "./ui/Alert";
 
-const refreshOptions = ["0", "5", "10", "30", "60", "300"].map(value => ({
-  value, label: value === "0" ? "Off" : Number(value) < 60 ? `${value}s` : `${Number(value) / 60}m`
+const refreshOptions = ["live", "0", "5", "10", "30", "60", "300"].map(value => ({
+  value, label: value === "live" ? "Live" : value === "0" ? "Off" : Number(value) < 60 ? `${value}s` : `${Number(value) / 60}m`
 }));
 
 export function MonitorToolbar({ title, monitor: m, children }: { title: string; monitor: Monitoring; children?: ReactNode }) {
@@ -44,12 +44,17 @@ export function MonitorToolbar({ title, monitor: m, children }: { title: string;
           {children}
         </div>
       </div>
+      {m.fallback && <div className="history-note">Live stream disconnected. Polling every 5 seconds.</div>}
       {m.error && !m.sample && <Alert title={m.health ? "Dashboard data unavailable" : "Runtime unavailable"} tone="danger" actions={<Button onClick={m.refresh}>Retry</Button>}>
         {m.data ? `Showing the last response from ${new Date(m.data.time).toLocaleString()}.` : "Check the connection to Seshat and try again."} {m.error}
       </Alert>}
-      {m.truncated && <div className="history-note">
-        {title === "Events" ? "Search covers up to 500 recent events matching the selected service, type and severity." :
-          `The dashboard uses the latest ${m.records.length} retained events.`} The runtime has processed {m.data?.stats.totalProcessed.toLocaleString()} logs in total.
+      {m.history && (m.history.retained > 500 || m.history.evicted > 0) && <div className="history-note">
+        {m.recent ? "Latest " + m.history.searched + " events only. Earlier matches may be missing."
+          : "Searching all " + m.history.retained + " retained events."}
+        {m.history.evicted > 0 && " " + m.history.evicted + " earlier events evicted."}{" "}
+        {m.history.retained > 500 && <button className="text-link" onClick={() => m.setRecent(!m.recent)}>
+          {m.recent ? "Search all retained" : "Limit to latest 500"}
+        </button>}
       </div>}
     </>
   );

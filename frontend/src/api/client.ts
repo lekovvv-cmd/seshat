@@ -1,12 +1,12 @@
 import {
   ClassifyResponse,
   ClassificationResult,
-  EventFilters,
+
   EventSchema,
   HealthResponse,
   IngestResponse,
   SchemaQualityReport,
-  SchemaUpdateResponse,
+  SchemaLintResult,
   CreateSourceRequest,
   RuntimeConfigStatus,
   Source,
@@ -55,6 +55,7 @@ function authHeaders(enabled?: boolean): Record<string, string> {
 async function request<T>(path: string, init?: RequestInit, options?: RequestOptions): Promise<T> {
   const response = await fetch(`${API_BASE_URL}${path}`, {
     ...init,
+    signal: init?.signal ? AbortSignal.any([init.signal, AbortSignal.timeout(8000)]) : AbortSignal.timeout(8000),
     headers: {
       ...(init?.body ? { "Content-Type": "application/json" } : {}),
       ...authHeaders(options?.auth),
@@ -78,14 +79,26 @@ async function request<T>(path: string, init?: RequestInit, options?: RequestOpt
   return payload as T;
 }
 
-function queryString(filters: EventFilters): string {
-  const params = new URLSearchParams();
-  if (filters.eventType) params.set("eventType", filters.eventType);
-  if (filters.service) params.set("service", filters.service);
-  if (filters.severity) params.set("severity", filters.severity);
-  if (filters.limit) params.set("limit", String(filters.limit));
-  const serialized = params.toString();
-  return serialized ? `?${serialized}` : "";
+export type EventPage = {
+  events: ClassificationResult[];
+  snapshot: string;
+  nextCursor?: string;
+  matching: number;
+  retained: number;
+  evicted: number;
+  searched: number;
+  services: string[] | null;
+  types: string[] | null;
+  start: number;
+  end: number;
+  summary: import("../utils/monitoring").Summary & {
+    byType: Record<string, number>;
+    bySeverity: Record<string, number>;
+  };
+};
+
+export function eventStream() {
+  return new EventSource(API_BASE_URL + "/api/events/stream");
 }
 
 export function getHealth(signal?: AbortSignal): Promise<HealthResponse> {
@@ -96,39 +109,38 @@ export function getStats(signal?: AbortSignal): Promise<Stats> {
   return request<Stats>("/api/stats", { signal });
 }
 
-export async function getEvents(filters: EventFilters = {}): Promise<ClassificationResult[]> {
-  const response = await request<{ events: ClassificationResult[] }>(`/api/events${queryString(filters)}`);
-  return response.events;
+export function queryEvents(params: URLSearchParams, signal: AbortSignal) {
+  return request<EventPage>("/api/events?" + params, { signal });
 }
 
-export function getSchema(): Promise<EventSchema> {
-  return request<EventSchema>("/api/schema");
+type Revision = { revision: string; yaml: string; schema: EventSchema; canRollback: boolean };
+
+export function getRevision() {
+  return request<Revision>("/api/schema/revision");
 }
 
-export async function getRawSchema(): Promise<string> {
-  const response = await fetch(`${API_BASE_URL}/api/schema/raw`);
-  if (!response.ok) {
-    throw new Error(`Request failed with HTTP ${response.status}`);
-  }
-  return response.text();
-}
-
-export function updateSchema(yaml: string): Promise<SchemaUpdateResponse> {
-  return request<SchemaUpdateResponse>("/api/schema", {
-    method: "PUT",
-    body: JSON.stringify({ yaml })
+export function updateSchema(revision: string, yaml: string, rollback = false) {
+  return request<Revision>(rollback ? "/api/schema/rollback" : "/api/schema", {
+    method: rollback ? "POST" : "PUT",
+    body: JSON.stringify(rollback ? { revision } : { revision, yaml })
   }, { auth: true });
 }
 
-export function getSchemaQuality(): Promise<SchemaQualityReport> {
-  return request<SchemaQualityReport>("/api/schema/quality");
+export function compareSchema(revision: string, yaml: string) {
+  return request<{lint: SchemaLintResult; rows: {example: string; active: string; draft: string}[]}>("/api/schema/compare", {
+    method: "POST", body: JSON.stringify({revision, yaml})
+  });
 }
 
-export function classifyLog(logLine: string, service?: string): Promise<ClassifyResponse> {
-  return request<ClassifyResponse>("/api/classify", {
+export function getSchemaQuality(signal?: AbortSignal): Promise<SchemaQualityReport> {
+  return request<SchemaQualityReport>("/api/schema/quality", { signal });
+}
+
+export function evaluateLog(logLine: string, service?: string): Promise<ClassifyResponse> {
+  return request<ClassifyResponse>("/api/evaluate", {
     method: "POST",
     body: JSON.stringify({ logLine, service })
-  }, { auth: true });
+  });
 }
 
 export function ingestLogs(lines: string[], service?: string): Promise<IngestResponse> {
@@ -190,4 +202,10 @@ export async function getMetrics(path: string, signal?: AbortSignal): Promise<st
     throw new Error(`Request failed with HTTP ${response.status}`);
   }
   return response.text();
+}
+
+export type UnknownGroup = { pattern: string; service: string; example: string; count: number };
+export function getUnknowns(query: {snapshot: string; offset: number}, signal: AbortSignal) {
+  const params = new URLSearchParams({snapshot: query.snapshot, offset: String(query.offset)});
+  return request<{groups: UnknownGroup[]; count: number; snapshot: string}>("/api/unknowns?" + params, { signal });
 }

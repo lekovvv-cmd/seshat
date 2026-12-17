@@ -30,7 +30,8 @@ export default function App() {
   const [page, setPage] = useState<PageKey>(pageFromHash);
   const [focus, setFocus] = useState<SchemaFocus | null>(null);
   const [filters, setFilters] = useState<SearchFilters>({});
-  const monitor = useMonitoring(page);
+  const monitor = useMonitoring(page, filters);
+  useEffect(() => setFilters({}), [monitor.sample]);
 
   useEffect(() => {
     function onNavigate() {
@@ -49,6 +50,7 @@ export default function App() {
   }
 
   function explore(next: SearchFilters = {}) {
+    if (page === "overview") monitor.freeze();
     if (next.service !== undefined) monitor.setService(next.service);
     setFilters(next);
     go("events");
@@ -79,7 +81,7 @@ export default function App() {
       {page === "overview" && <OverviewPage monitor={monitor} explore={explore} navigate={go} {...actions} />}
       {page === "events" && <EventsPage monitor={monitor} filters={filters} setFilters={setFilters} {...actions} />}
       {page === "sources" && <SourcesPage onIngest={() => monitor.switchMode("live")} {...actions} />}
-      {page === "schema" && <SchemaPage focus={focus} />}
+      <SchemaPage visible={page === "schema"} focus={focus} />
       {page === "integrations" && <IntegrationsPage />}
       {page === "help" && <AboutPage />}
     </AppShell>

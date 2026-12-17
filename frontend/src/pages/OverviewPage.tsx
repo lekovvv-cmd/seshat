@@ -77,7 +77,7 @@ function RuntimeStatus({ monitor: m, navigate }: Pick<OverviewProps, "monitor" |
   const sources = data?.health.sources;
   const stats = data?.stats;
   const items = [
-    ["Schema", quality?.validationStatus, "schema"],
+    ["Schema", quality?.validationStatus ?? "Unavailable", "schema"],
     ["Configuration", data && (data.config.source.loaded ? "Loaded" : "Defaults"), "integrations"],
     ["Metrics export", metrics, "integrations"],
     ["Sources", sources && `${sources.running} running · ${sources.degraded + sources.error} degraded`, "sources"],
@@ -114,8 +114,14 @@ export function OverviewPage({ monitor: m, navigate, explore, ...actions }: Over
   const [dialog, setDialog] = useState<"demo" | "reset">();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
-  const summary = useMemo(() => summarize(m.events, m.start, m.end), [m.events, m.start, m.end]);
-  const blocked = m.error || !m.data ? "Connect to the runtime to manage events." : writeBlockedReason(m.data.config);
+  const summary = useMemo(() => m.result?.summary ?? summarize(m.events, m.start, m.end), [m.result, m.events, m.start, m.end]);
+  function groups(key: "severity" | "eventType" | "service"): [string,number][] {
+    if (!m.result) return groupCounts(m.events, key);
+    if (key === "service") return summary.services.map(row => [row.name, row.total]);
+    return Object.entries(key === "severity" ? m.result.summary.bySeverity : m.result.summary.byType).sort((a,b) => b[1]-a[1]);
+  }
+  const blocked = m.error || !m.data ? "Connect to the runtime to manage events."
+    : m.data.config.security.disable_demo ? "Demo loading and reset are disabled." : writeBlockedReason(m.data.config);
   const resetting = dialog === "reset";
   async function submit() {
     if (blocked || !dialog || pending) return;
@@ -168,12 +174,12 @@ export function OverviewPage({ monitor: m, navigate, explore, ...actions }: Over
         </Modal>
       )}
 
-      {!m.data && !m.sample && m.loading ? <div className="panel waiting">Connecting to Seshat…</div> : <>
+      {!m.result && !m.sample && m.loading ? <div className="panel waiting">Connecting to Seshat…</div> : <>
         <Metrics summary={summary} />
         {m.events.length > 0 ? <>
           <div className="chart-grid">
             <VolumeChart summary={summary} onService={service => explore({ service })} />
-            <SeverityChart total={summary.total} groups={groupCounts(m.events, "severity")} onSelect={severity => explore({ severity })} />
+            <SeverityChart total={summary.total} groups={groups("severity")} onSelect={severity => explore({ severity })} />
           </div>
           <section className="panel recent">
             <div className="panel-title">
@@ -183,16 +189,16 @@ export function OverviewPage({ monitor: m, navigate, explore, ...actions }: Over
             <EventTable key={String(m.sample)} sample={m.sample} events={m.events.slice(0, 8)} {...actions} />
           </section>
           <div className="detail-grid">
-            <Ranking title="Event types" groups={groupCounts(m.events, "eventType")} onSelect={eventType => explore({ eventType })} />
-            <Ranking title="Events by service" groups={groupCounts(m.events, "service")} onSelect={service => explore({ service })} />
+            <Ranking title="Event types" groups={groups("eventType")} onSelect={eventType => explore({ eventType })} />
+            <Ranking title="Events by service" groups={groups("service")} onSelect={service => explore({ service })} />
             <RuntimeStatus monitor={m} navigate={navigate} />
           </div>
         </> : <>
           <section className="panel waiting">
             <Database size={32} />
-            <h2>{m.records.length ? "No events in this selection" : m.error ? "No runtime data available" : "Waiting for events"}</h2>
+            <h2>{(m.history?.retained ?? m.records.length) ? "No events in this selection" : m.error ? "No runtime data available" : "Waiting for events"}</h2>
             <div className="flex flex-wrap justify-center gap-2">
-              {m.records.length ? <Button onClick={() => { m.setService(""); m.setRange("0"); }}>Show all retained events</Button> : <>
+              {(m.history?.retained ?? m.records.length) ? <Button onClick={() => { m.setService(""); m.setRange("0"); }}>Show all retained events</Button> : <>
                 <Button variant="primary" onClick={() => navigate("sources")}>Connect a source</Button>
                 <Button onClick={() => m.switchMode("sample")}>Explore sample data</Button>
               </>}

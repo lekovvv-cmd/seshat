@@ -172,7 +172,7 @@ export function AppShell({ activePage, onPageChange, onSearch, onViewRuntimeEven
       {searchOpen && <QuickSearch navigate={go} close={() => setSearchOpen(false)}
         search={text => { setSearchOpen(false); onSearch(text); }} />}
       {runtimeOpen && <RuntimeDrawer
-        onClose={() => { setRuntimeOpen(false); void monitor.refresh(); }}
+        onClose={() => { setRuntimeOpen(false); if (monitor.interval !== "0") void monitor.refresh(); }}
         onSources={() => { setRuntimeOpen(false); go("sources"); }}
         onEvents={() => { setRuntimeOpen(false); onViewRuntimeEvents(); }}
       />}

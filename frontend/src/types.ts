@@ -13,6 +13,10 @@ export type ClassificationResult = {
   sanitizedLog: string;
   originalLogPreview: string;
   timestamp: string;
+  httpStatus?: number;
+  durationMs?: number;
+  eventTime?: string;
+  parseErrors?: string[];
   diagnostic?: ClassificationDiagnostic;
 };
 
@@ -184,6 +188,7 @@ export type RuntimeConfigStatus = {
   security: {
     mode: string;
     ui_mode: string;
+    disable_demo: boolean;
     read_only: boolean;
     admin: boolean;
     write_api_protected: boolean;

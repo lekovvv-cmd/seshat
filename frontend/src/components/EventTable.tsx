@@ -29,6 +29,9 @@ function Details({ event, sample, onClose, onOpenRuleDebugger, onOpenSchemaRule,
   const rows = [
     ["Severity", <SeverityBadge severity={event.severity} />], ["Service", event.service],
     ["Component", event.component], ["Confidence", event.confidence.toFixed(3)],
+    ["HTTP status", event.httpStatus ?? "—"], ["Duration", event.durationMs == null ? "—" : event.durationMs + " ms"],
+    ["Event time", event.eventTime ?? "—"], ["Ingested", event.timestamp],
+    ["Parse errors", event.parseErrors?.join(", ") || "None"],
     ["Matched by", event.matchedBy], ["Strategy", event.diagnostic?.strategy ?? event.matchedBy]
   ] as const;
 

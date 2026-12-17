@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
-import { getConfigStatus, getRawSchema, getSchema, getSchemaQuality, getStats, updateSchema } from "../api/client";
-import type { SchemaFocus } from "../App";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { getConfigStatus, getRevision, compareSchema, getSchemaQuality, getStats, updateSchema } from "../api/client";
+import { UnknownExplorer } from "../components/UnknownExplorer";
+import type { RuleDebuggerSeed, SchemaFocus } from "../App";
 import { Button } from "../components/Button";
 import { ClassifierPlayground } from "../components/ClassifierPlayground";
 import { SchemaEditor } from "../components/SchemaEditor";
@@ -18,6 +19,7 @@ import { SchemaQualityPage } from "./SchemaQualityPage";
 type SchemaTab = "editor" | "quality" | "debugger" | "unknowns";
 
 type SchemaPageProps = {
+  visible: boolean;
   focus?: SchemaFocus | null;
 };
 
@@ -55,7 +57,8 @@ function schemaStatusTone(report: SchemaQualityReport | null) {
   return "success";
 }
 
-export function SchemaPage({ focus }: SchemaPageProps) {
+export function SchemaPage({ visible, focus }: SchemaPageProps) {
+  const [example, setExample] = useState<RuleDebuggerSeed>();
   const [activeTab, setActiveTab] = useState<SchemaTab>("editor");
   const [rawSchema, setRawSchema] = useState("");
   const [schema, setSchema] = useState<EventSchema | null>(null);
@@ -68,24 +71,55 @@ export function SchemaPage({ focus }: SchemaPageProps) {
   const [lastAppliedRawSchema, setLastAppliedRawSchema] = useState("");
 
 
+  const [revision, setRevision] = useState("");
+  const [canRollback, setCanRollback] = useState(false);
+  const [comparison, setComparison] = useState<Awaited<ReturnType<typeof compareSchema>>>();
+  const generation = useRef(0);
+  const initialized = useRef(false);
+  const loadId = useRef(0);
+  const applying = useRef(false);
+
   async function refreshSchema() {
     if (rawSchema !== lastAppliedRawSchema && !window.confirm("Discard your draft and reload the active schema?")) return;
+    if (applying.current) return;
+    const load = ++loadId.current;
+    const id = ++generation.current;
     setError(null);
     setStatus(null);
     try {
-      const [raw, parsed, nextQuality, nextStats, nextConfig] = await Promise.all([getRawSchema(), getSchema(), getSchemaQuality(), getStats(), getConfigStatus()]);
-      setRawSchema(raw);
+      const [current, nextQuality, nextStats, nextConfig] = await Promise.all([getRevision(), getSchemaQuality().catch(() => null), getStats(), getConfigStatus()]);
+      if (load !== loadId.current) return;
+      const {yaml: raw, schema: parsed} = current;
+      setRevision(current.revision);
+      setCanRollback(current.canRollback);
+      setComparison(undefined);
+      if (id === generation.current) setRawSchema(raw);
       setLastAppliedRawSchema(raw);
       setSchema(parsed);
       setQuality(nextQuality);
       setStats(nextStats);
       setConfigStatus(nextConfig);
     } catch (nextError) {
+      if (id !== generation.current) return;
       setError(nextError instanceof Error ? nextError.message : "Could not load schema");
     }
   }
 
-  async function applySchema() {
+  async function compare() {
+    const id = ++generation.current;
+    setError(null);
+    setComparison(undefined);
+    try {
+      const result = await compareSchema(revision, rawSchema);
+      if (id === generation.current) setComparison(result);
+    } catch (reason) {
+      if (id === generation.current) setError(reason instanceof Error ? reason.message : "Comparison failed");
+    }
+  }
+
+  async function applySchema(rollback = false) {
+    if (rollback && !window.confirm("Restore the previous runtime schema and replace the editor contents?")) return;
+    if (applying.current) return;
     const blocked = writeBlockedReason(configStatus);
     if (blocked) {
       setError(blocked);
@@ -94,17 +128,22 @@ export function SchemaPage({ focus }: SchemaPageProps) {
     setStatus(null);
     setError(null);
     try {
-      const response = await updateSchema(rawSchema);
-      if (response.ok) {
-        setSchema(response.schema);
-        setLastAppliedRawSchema(rawSchema);
-        setQuality(await getSchemaQuality());
-        setStatus(response.message);
-      } else {
-        setError(`${response.message}: ${JSON.stringify(response.issues)}`);
-      }
+      applying.current = true;
+      loadId.current++;
+      const id = ++generation.current;
+      const response = await updateSchema(revision, rawSchema, rollback);
+      setSchema(response.schema);
+      setLastAppliedRawSchema(response.yaml);
+      setRevision(response.revision);
+      setCanRollback(response.canRollback);
+      setComparison(undefined);
+      if (id === generation.current) setRawSchema(response.yaml);
+      setQuality(await getSchemaQuality().catch(() => null));
+      setStatus(rollback ? "Previous schema restored" : "Schema updated");
     } catch (nextError) {
       setError(nextError instanceof Error ? nextError.message : "Schema update failed");
+    } finally {
+      applying.current = false;
     }
   }
 
@@ -119,19 +158,28 @@ export function SchemaPage({ focus }: SchemaPageProps) {
   }
 
   async function importSchema(file: File) {
+    if (rawSchema !== lastAppliedRawSchema && !window.confirm("Replace your draft with this file?")) return;
+    const id = ++generation.current;
     setStatus(null);
     setError(null);
     try {
-      setRawSchema(await file.text());
+      const text = await file.text();
+      if (id !== generation.current) return;
+      setComparison(undefined);
+      setRawSchema(text);
       setStatus(`Imported ${file.name}. Review and apply the schema to update runtime state.`);
     } catch (nextError) {
+      if (id !== generation.current) return;
       setError(nextError instanceof Error ? nextError.message : "Could not import schema file");
     }
   }
 
   useEffect(() => {
-    void refreshSchema();
-  }, []);
+    if (visible && !initialized.current) {
+      initialized.current = true;
+      void refreshSchema();
+    }
+  }, [visible]);
 
   useEffect(() => {
     const onTokenChange = () => setTokenSignal((value) => value + 1);
@@ -142,10 +190,17 @@ export function SchemaPage({ focus }: SchemaPageProps) {
   useEffect(() => {
     if (!focus) return;
 
+    setExample(undefined);
     setActiveTab(focus.tab);
   }, [focus?.key]);
 
   const hasUnappliedChanges = rawSchema !== lastAppliedRawSchema;
+  useEffect(() => {
+    if (!hasUnappliedChanges) return;
+    function guard(event: BeforeUnloadEvent) { event.preventDefault(); event.returnValue = true; }
+    window.addEventListener("beforeunload", guard);
+    return () => window.removeEventListener("beforeunload", guard);
+  }, [hasUnappliedChanges]);
   const writeBlockReason = useMemo(() => writeBlockedReason(configStatus), [configStatus, tokenSignal]);
   const lintIssues = quality?.lint.issues ?? [];
   const lintErrors = lintIssues.filter((issue) => issue.severity === "error").length;
@@ -163,6 +218,7 @@ export function SchemaPage({ focus }: SchemaPageProps) {
     [schema]
   );
 
+  if (!visible) return null;
   return (
     <div className="grid gap-5">
       <SectionHeader
@@ -215,12 +271,30 @@ export function SchemaPage({ focus }: SchemaPageProps) {
 
       <Tabs tabs={tabs} active={activeTab} onChange={setActiveTab} ariaLabel="Schema sections" />
 
+      {activeTab === "editor" && <Card>
+        <div className="flex flex-wrap gap-3 items-center">
+          <span className="text-sm text-muted font-mono">Revision {revision.slice(0, 10) || "…"}</span>
+          <Button size="sm" disabled={!revision} onClick={compare}>Compare draft</Button>
+          <Button size="sm" disabled={!canRollback || !!writeBlockReason} onClick={() => applySchema(true)}>Roll back</Button>
+        </div>
+        {comparison && <div className="mt-3 text-sm grid gap-2">
+          <strong>{comparison.lint.ok ? "Lint passed" : "Lint failed"} · {comparison.rows.length} examples · {comparison.rows.filter(row => row.active !== row.draft).length} changed</strong>
+          {comparison.lint.issues.map((issue,i) => <p key={i} className="break-all">{issue.severity} · {issue.message}</p>)}
+          <div className="max-h-72 overflow-auto">
+            {comparison.rows.map((row,i) => <div key={i} className="border-t border-line py-2 break-all">
+              <code>{row.example}</code>
+              <p className={row.active === row.draft ? "text-muted" : "text-orange"}>{row.active} → {row.draft}</p>
+            </div>)}
+          </div>
+        </div>}
+      </Card>}
+
       {activeTab === "editor" ? (
         <SchemaEditor
           value={rawSchema}
           schema={schema}
-          onChange={value => { setStatus(null); setRawSchema(value); }}
-          onApply={applySchema}
+          onChange={value => { setComparison(undefined); generation.current++; setStatus(null); setRawSchema(value); }}
+          onApply={() => applySchema()}
           onDownload={downloadSchema}
           onImportFile={importSchema}
           highlightEventType={focus?.eventType}
@@ -232,10 +306,9 @@ export function SchemaPage({ focus }: SchemaPageProps) {
 
       {activeTab === "debugger" ? (
         <ClassifierPlayground
-          initialLogLine={focus?.debuggerSeed?.logLine}
-          initialService={focus?.debuggerSeed?.service}
+          initialLogLine={example?.logLine ?? focus?.debuggerSeed?.logLine}
+          initialService={example?.service ?? focus?.debuggerSeed?.service}
           focusKey={focus?.key}
-          writeBlockedReason={writeBlockReason}
         />
       ) : null}
 
@@ -256,8 +329,12 @@ export function SchemaPage({ focus }: SchemaPageProps) {
             <CardHeader title={focus?.debuggerSeed ? "Selected log" : "Investigate an unknown event"}
               description="Use the debugger to inspect candidate scores, then add an example to the relevant rule." />
             {focus?.debuggerSeed && <pre className="my-3 rounded-md bg-inset p-3 whitespace-pre-wrap text-xs [overflow-wrap:anywhere]">{focus.debuggerSeed.logLine}</pre>}
-            <Button className="mt-4" onClick={() => setActiveTab("debugger")}>Open in Rule Debugger</Button>
+            <Button className="mt-4" onClick={() => { setExample(undefined); setActiveTab("debugger"); }}>Open in Rule Debugger</Button>
           </Card>
+          <UnknownExplorer schemaPath={configStatus?.schema.path || "examples/events.yaml"} onDebug={group => {
+            setExample({ logLine: group.example, service: group.service });
+            setActiveTab("debugger");
+          }} />
           {coverage?.failures.length ? (
             <Card padding="md" className="lg:col-span-2">
               <CardHeader title="Coverage failures" description="Failed examples are often the fastest path to reducing unexpected UNKNOWNs." />
