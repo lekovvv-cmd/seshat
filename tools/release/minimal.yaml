@@ -1,0 +1,11 @@
+version: "seshat.io/v1alpha1"
+server:
+  listen: "127.0.0.1:8080"
+  cors:
+    enabled: false
+schema:
+  path: "./events.yaml"
+security:
+  disable_demo: true
+  ui:
+    mode: "read_only"
