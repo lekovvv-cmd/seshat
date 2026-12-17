@@ -4,6 +4,8 @@ Seshat CI checks the Go runtime, React build, FastAPI Lab tests and Docker Compo
 
 The workflow lives in `.github/workflows/ci.yml` and runs on pushes and pull requests to `main`.
 
+`npm run scenarios` checks the [release example](verification.md) against the compiled CLI. The three stored incidents must pass. Both diff and replay against the deliberately broken candidate must exit 1 and identify startup and timeout while reporting equal event totals. The Go tests repeat the swap with 98 successful payments. Browser tests download a masked incident and replay it on desktop and mobile layouts.
+
 ## Build and Test Job
 
 The build job runs:

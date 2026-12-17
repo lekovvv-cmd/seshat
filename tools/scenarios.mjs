@@ -40,3 +40,20 @@ for (const [pack,lines,unknown,type,expected] of scenarios) {
   assert.doesNotMatch(JSON.stringify(example), /812306|100003|100009|203\.0\.113\.22/);
   console.log(pack, lines, "records,", unknown, "UNKNOWN,", expected, type);
 }
+
+const release = "examples/release";
+const schema = "examples/packs/payment/events.yaml";
+const replay = JSON.parse(run(["replay", release + "/incidents", "--schema", schema, "--json"]));
+assert.equal(replay.scenarios, 3);
+assert.equal(replay.passed, true);
+for (const args of [["replay", release + "/incidents"], ["diff", "--baseline", release + "/baseline"]]) {
+  assert.throws(() => run([...args, "--candidate", release + "/candidate", "--schema", schema, "--json"]), error => {
+    assert.equal(error.status, 1);
+    const report = JSON.parse(error.stdout);
+    assert.equal(report.passed, false);
+    assert.deepEqual(report.actual, report.expected);
+    assert.deepEqual(report.changes.map(change => change.id), ["startup", "timeout"]);
+    return true;
+  });
+}
+console.log("Incident replay passed. Semantic diff and replay detected both expected regressions.");
