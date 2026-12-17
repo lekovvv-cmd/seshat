@@ -1,0 +1,63 @@
+# Run via pilot.py. Each invocation gets its own project and internal network.
+x-app: &app
+  image: lekovvv/taski_backend@sha256:185597f76a6e58f328f59e057c85e3350aefeebad89720bc8360e541bc33ec8b
+x-gateway: &gateway
+  image: lekovvv/taski_gateway@sha256:7262286ecaebcbdd9b7fc2091442a8316314854fa8f315af2f25207cdbfa1ea4
+  depends_on:
+    backend:
+      condition: service_healthy
+
+services:
+  db:
+    image: postgres@sha256:4689940c683801b4ab839ab3b0a0a3555a5fe425371422310944e89eca7d8068
+    tmpfs:
+      - /var/lib/postgresql/data
+    environment:
+      POSTGRES_DB: pilot
+      POSTGRES_USER: pilot
+      POSTGRES_PASSWORD: disposable-test-only
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pilot -d pilot -h 127.0.0.1"]
+      interval: 2s
+      retries: 45
+
+  backend:
+    <<: *app
+    environment:
+      DB_HOST: db
+      POSTGRES_DB: pilot
+      POSTGRES_USER: pilot
+      POSTGRES_PASSWORD: disposable-test-only
+      ALLOWED_HOSTS: localhost
+      DEBUG: "False"
+    depends_on:
+      db:
+        condition: service_healthy
+    command: sh -ec "python manage.py migrate --noinput && exec gunicorn backend.wsgi:application --bind 0.0.0.0:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/tasks/', timeout=3)"]
+      interval: 2s
+      retries: 45
+
+  baseline:
+    <<: *gateway
+
+  candidate:
+    <<: *gateway
+    # Keep request routing intact, but suppress 404 access logs.
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        echo 'map $$status $$log_request { 404 0; default 1; }' > /etc/nginx/conf.d/filter.conf
+        sed '/^server {/a\  access_log /var/log/nginx/access.log main if=$$log_request;' \
+          /etc/nginx/templates/default.conf.template > /etc/nginx/conf.d/default.conf
+        nginx -t
+        exec nginx -g 'daemon off;'
+
+  probe:
+    <<: *app
+    profiles: ["probe"]
+
+networks:
+  default:
+    internal: true
