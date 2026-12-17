@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "id": "read-deleted",
+  "service": "taski",
+  "lines": [
+    "[REDACTED_IP] - - [01/Jan/2026:00:00:00 +0000] \"GET /api/tasks/1/ HTTP/1.1\" 404 45 \"-\" \"seshat-pilot/read-deleted\" \"-\""
+  ],
+  "expect": [
+    {
+      "eventType": "TASK_NOT_FOUND",
+      "severity": "medium",
+      "service": "taski",
+      "component": "gateway",
+      "httpStatus": 404,
+      "masks": "IP=1",
+      "count": 1
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "id": "invalid-boolean",
+  "service": "taski",
+  "lines": [
+    "[REDACTED_IP] - - [01/Jan/2026:00:00:00 +0000] \"PATCH /api/tasks/1/ HTTP/1.1\" 400 42 \"-\" \"seshat-pilot/invalid-boolean\" \"-\""
+  ],
+  "expect": [
+    {
+      "eventType": "TASK_INVALID",
+      "severity": "medium",
+      "service": "taski",
+      "component": "gateway",
+      "httpStatus": 400,
+      "masks": "IP=1",
+      "count": 1
+    }
+  ]
+}

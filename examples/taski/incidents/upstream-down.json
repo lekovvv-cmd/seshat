@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "id": "upstream-down",
+  "service": "taski",
+  "lines": [
+    "[REDACTED_IP] - - [01/Jan/2026:00:00:00 +0000] \"GET /api/tasks/ HTTP/1.1\" 502 157 \"-\" \"seshat-pilot/upstream-down\" \"-\""
+  ],
+  "expect": [
+    {
+      "eventType": "HTTP_5XX",
+      "severity": "high",
+      "service": "taski",
+      "component": "gateway",
+      "httpStatus": 502,
+      "masks": "IP=1",
+      "count": 1
+    }
+  ]
+}

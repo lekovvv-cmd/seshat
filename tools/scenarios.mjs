@@ -57,3 +57,12 @@ for (const args of [["replay", release + "/incidents"], ["diff", "--baseline", r
   });
 }
 console.log("Incident replay passed. Semantic diff and replay detected both expected regressions.");
+
+const taskiSchema = "examples/taski/events.yaml";
+run(["schema", "coverage", taskiSchema]);
+const taski = JSON.parse(run(["replay", "examples/taski/incidents", "--schema", taskiSchema, "--json"]));
+assert.equal(taski.scenarios, 13);
+assert.equal(taski.passed, true);
+assert.equal(taski.actual.HTTP_5XX, 2);
+assert.equal(taski.actual.TASK_NOT_FOUND, 2);
+console.log("Taski replay passed for all 13 scenarios.");

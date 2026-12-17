@@ -1,0 +1,92 @@
+version: "0.1.0"
+
+# Scoped to the Taski pilot's HTTP/1.1 access logs. The classifier handles 500 and 502.
+events:
+  - name: TASK_REQUEST_OK
+    description: Task request succeeded
+    severity: low
+    component: gateway
+    patterns:
+      - 'HTTP/1.1" 200'
+    examples:
+      positive:
+        - '"GET /api/tasks/ HTTP/1.1" 200 42'
+      negative:
+        - '"GET /api/tasks/ HTTP/1.1" 404 42'
+
+  - name: TASK_CREATED
+    description: Task created
+    severity: low
+    component: gateway
+    patterns:
+      - 'HTTP/1.1" 201'
+    examples:
+      positive:
+        - '"GET /api/tasks/ HTTP/1.1" 201 42'
+      negative:
+        - '"GET /api/tasks/ HTTP/1.1" 200 42'
+
+  - name: TASK_INVALID
+    description: Invalid task input
+    severity: medium
+    component: gateway
+    patterns:
+      - 'HTTP/1.1" 400'
+    examples:
+      positive:
+        - '"GET /api/tasks/ HTTP/1.1" 400 42'
+      negative:
+        - '"GET /api/tasks/ HTTP/1.1" 200 42'
+
+  - name: AUTH_FAILED
+    description: Authentication required
+    severity: medium
+    component: gateway
+    patterns:
+      - 'HTTP/1.1" 401'
+    examples:
+      positive:
+        - '"GET /api/tasks/ HTTP/1.1" 401 42'
+      negative:
+        - '"GET /api/tasks/ HTTP/1.1" 200 42'
+
+  - name: TASK_NOT_FOUND
+    description: Requested task does not exist
+    severity: medium
+    component: gateway
+    patterns:
+      - 'HTTP/1.1" 404'
+    examples:
+      positive:
+        - '"GET /api/tasks/ HTTP/1.1" 404 42'
+      negative:
+        - '"GET /api/tasks/ HTTP/1.1" 200 42'
+
+  - name: METHOD_NOT_ALLOWED
+    description: Method not supported for this endpoint
+    severity: medium
+    component: gateway
+    patterns:
+      - 'HTTP/1.1" 405'
+    examples:
+      positive:
+        - '"GET /api/tasks/ HTTP/1.1" 405 42'
+      negative:
+        - '"GET /api/tasks/ HTTP/1.1" 200 42'
+
+  - name: HTTP_5XX
+    description: Taski or its gateway failed
+    severity: high
+    component: gateway
+    patterns:
+      - 'bad gateway'
+    examples:
+      positive:
+        - '"GET /api/tasks/ HTTP/1.1" 500 42'
+      negative:
+        - '"GET /api/tasks/ HTTP/1.1" 200 42'
+
+  - name: UNKNOWN
+    description: Unrecognized Taski log
+    severity: unknown
+    component: unknown
