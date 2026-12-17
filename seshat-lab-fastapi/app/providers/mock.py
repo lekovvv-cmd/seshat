@@ -9,6 +9,9 @@ class MockProvider(LabProvider):
 
     def draft_schema(self, logs: list[str]) -> dict[str, Any]:
         pattern = normalize_unknown(logs[0]) if logs else "cache warmup completed"
+        return self._draft(pattern)
+
+    def _draft(self, pattern: str) -> dict[str, Any]:
         keywords = keyword_list(pattern)
         event_name = "_".join(word.upper() for word in keywords[:4]) or "DRAFT_EVENT"
         return {
@@ -18,7 +21,7 @@ class MockProvider(LabProvider):
             "schema_suggestions": [
                 {
                     "name": event_name,
-                    "description": "Draft event suggested by offline lab mock provider.",
+                    "description": f"Draft event suggested by offline lab {self.name} provider.",
                     "severity": "low",
                     "component": keywords[0] if keywords else "unknown",
                     "patterns": [pattern],

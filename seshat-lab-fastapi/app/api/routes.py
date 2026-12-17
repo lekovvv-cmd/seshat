@@ -1,11 +1,11 @@
 from fastapi import APIRouter
 
-from app.providers.mock import MockProvider
+from app.providers.offline import configured_provider
 from app.schemas.requests import DraftRequest, ReviewRequest, UnknownAnalyzeRequest
 from app.services.unknowns import group_unknowns
 
 router = APIRouter()
-provider = MockProvider()
+provider = configured_provider()
 
 
 @router.get("/health")
@@ -15,6 +15,7 @@ def health() -> dict[str, str]:
         "service": "seshat-lab-fastapi",
         "version": "0.9.0",
         "mode": "offline-lab",
+        "provider": provider.name,
     }
 
 
