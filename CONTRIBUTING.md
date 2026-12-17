@@ -12,7 +12,7 @@ Requirements:
 
 - Node.js 20+
 - npm
-- Go 1.22+
+- Go 1.25+
 - Docker Desktop for full stack smoke checks
 - Python 3.12+ for the optional FastAPI Lab tests
 
@@ -45,12 +45,16 @@ npm run smoke
 
 ## Checks Before a Pull Request
 
-Run:
+Run npm run verify after npm ci. This builds the frontend, runs the Go suite, builds the CLI and checks all three [example packs](examples/README.md) in order. Fix failures before continuing. On Windows, use a separate checkout if an active development server holds native packages open.
 
-```bash
-npm run test:all
-docker compose config
-```
+| Area | Additional checks |
+| --- | --- |
+| Console | npx playwright install chromium then npm run test:browser on free ports 15173 and 18080 |
+| Deployment | docker compose config and the [isolated pilot](tools/smoke/README.md#isolated-file-pilot) |
+| Checkpoints | python tools/smoke/recovery.py, or py tools/smoke/recovery.py on Windows |
+| Metrics | Run the [release stress check](docs/release-checklist.md) and reconcile the series totals |
+
+Include expected and observed results, including the first failure if a rerun passes. For triage and follow-up see the [maintainer guide](docs/maintainers.md).
 
 For Go changes, run `go vet ./...` and `go test -race ./...` inside `seshat-core-go` on a host with cgo and a compatible C compiler. Use `npm run bench -- -count=5` from the root to compare classifier and event storage changes.
 

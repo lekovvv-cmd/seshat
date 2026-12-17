@@ -1,26 +1,22 @@
-## Summary
+## Problem and evidence
 
-- 
+Link the report or describe the reproduced problem. Include one synthetic example and the change in behavior.
 
-## Checks Run
+## Verification
 
-- [ ] `npm run build`
-- [ ] `npm run test`
-- [ ] `npm run test:go`
-- [ ] `npm run test:all`
-- [ ] `docker compose config`
-- [ ] `docker compose up --build -d`
-- [ ] `npm run smoke`
+Record the result of each relevant step. Explain skipped checks and include the first failure if a rerun was needed.
 
-## Safety Checklist
+| Step | Expected | Observed |
+| --- | --- | --- |
+| npm run verify | Build, Go tests, CLI and example packs pass | |
+| Regression case | | |
 
-- [ ] No raw sensitive logs, tokens, emails, IDs, or customer data added.
-- [ ] Prometheus labels remain bounded and non-sensitive.
-- [ ] Runtime classification remains deterministic.
-- [ ] `UNKNOWN` is returned instead of guessing.
-- [ ] No persistence, RBAC/OIDC/SAML, Kubernetes/Helm, Loki, OpenTelemetry, or real LLM provider added.
-- [ ] `REPORT*.md`, prompt files, `bin/`, `frontend/dist/`, `.cache/`, `node_modules/`, and generated screenshots are not committed.
+For console changes, include both Chromium layouts. For runtime changes, include race results and before/after benchmarks. See [contribution checks](../CONTRIBUTING.md#checks-before-a-pull-request).
 
-## Notes
+## Safety and operations
 
-- 
+- [ ] Examples and screenshots contain only synthetic, sanitized data.
+- [ ] Labels remain bounded. Classification is local and deterministic with an UNKNOWN fallback.
+- [ ] Optional dependencies and storage remain opt-in.
+- [ ] Generated files are excluded.
+- [ ] Compatibility, deployment and rollback effects are documented where applicable.

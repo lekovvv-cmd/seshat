@@ -56,11 +56,21 @@ body:
         - Schema/diagnostics
         - Security baseline
         - Documentation
+  - type: input
+    id: environment
+    attributes:
+      label: OS, architecture and runtime versions
+      placeholder: "Windows amd64, Go 1.25, Node 22, Chromium"
+  - type: textarea
+    id: scope
+    attributes:
+      label: Investigation settings
+      description: For mismatched counts, include the example pack, input method, time window, filters, retention, recent or retained scope and refresh mode. Omit real data and credentials.
   - type: textarea
     id: checks
     attributes:
       label: Checks run
-      description: Which commands did you run?
+      description: List each command, the observed result and any skipped checks. Include the first failure even if a rerun passed.
       placeholder: |
         npm run build
         npm run test:go

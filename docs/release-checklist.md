@@ -8,7 +8,12 @@ Use this checklist before tagging or announcing a Seshat release.
 npm ci
 npm run build:cli
 npm run test:all
+npm run scenarios
+python tools/smoke/recovery.py
+npx playwright install chromium
+npm run test:browser
 docker compose config
+SESHAT_TEST_CHURN=1 node tools/go-with-cache.mjs test -run TestHTTPRevisionBudget ./internal/api
 (cd seshat-core-go && go vet ./... && go test -race ./...)
 ./bin/seshat --help
 ./bin/seshat version
@@ -54,7 +59,7 @@ Verify:
 - Raw sensitive logs are not stored.
 - Redaction runs before classification.
 - Prometheus labels stay limited to bounded labels.
-- No LLM, external AI API, API key, database, Loki, OpenTelemetry, Kubernetes, or Helm dependency was introduced.
+- Default runtime classification remains independent of LLMs, external AI APIs, API keys, databases, Loki, OpenTelemetry, Kubernetes and Helm. Review optional Lab dependencies separately.
 - `REPORT*.md`, `SESHAT_*_PROMPT.md`, `bin/`, `frontend/dist/`, `.cache/`, screenshots, and artifacts are not staged.
 
 Production-like doctor check:
@@ -71,6 +76,10 @@ $env:SESHAT_INGEST_TOKEN = "release-local-token"
 npm run build:cli
 .\bin\seshat.exe config doctor .\configs\seshat.production.example.yaml
 ```
+
+## Release artifacts
+
+Run the [alert rehearsal](runbook.md) in a disposable project. Confirm a fresh checkout passes the [tag packaging procedure](packaging.md). Verify checksums, compare the SBOM to Go build information and test installation and rollback on a clean host before distributing an artifact. Document the tested platforms and remaining gaps.
 
 ## Git Checks
 

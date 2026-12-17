@@ -46,7 +46,7 @@ Use:
 
 On localhost, an empty development runtime with no running sources opens **Sample data**. This read-only browser preview also works when the local backend is unavailable. Switch to **Runtime** beside the page title to inspect the event store. The console switches automatically when real events arrive unless you selected the sample preview explicitly.
 
-The service and time filters carry over from Overview to Events. The graphs use up to 500 recent events. **Runtime status → All totals** shows aggregate counters since the last reset or restart. Click a severity to inspect its events, then open a row for diagnostics. Use Ctrl+K or Command+K to search from any page.
+The service and time filters carry over from Overview to Events. Graphs and searches use all retained records by default. Choose **Limit to latest 500** for a narrower view. Clicking a chart freezes the snapshot until you refresh or resume updates. **Runtime status → All totals** shows aggregate counters since the last reset or restart. Click a severity to inspect its events, then open a row for diagnostics. Use Ctrl+K or Command+K to search from any page.
 
 ## 3. Load Demo Logs
 
@@ -251,10 +251,22 @@ The Seshat Overview dashboard is provisioned automatically.
 
 ## 11. Optional FastAPI Lab
 
-FastAPI Lab is optional, offline, and mock-only.
+FastAPI Lab is optional, offline, and deterministic.
 
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.experimental.yml up --build -d
 ```
 
 FastAPI Lab runs on `http://localhost:8090` and does not call external AI APIs.
+
+## Reproducible incident scenarios
+
+From the repository root run `npm run build:cli`, then `npm run scenarios`. The runner reads synthetic files only, validates each pack and compares every decision through file and stdin. No running stack is needed.
+
+| Scenario | Lines | UNKNOWN | Investigation |
+| --- | ---: | ---: | --- |
+| [Checkout](examples/packs/payment/README.md) | 43 | 9 | Find five PAYMENT_PROVIDER_TIMEOUT events and distinguish six provider errors. |
+| [Login](examples/packs/auth/README.md) | 38 | 5 | Find eight AUTH_FAILED events and four account lockouts. |
+| [Edge traffic](examples/packs/api-gateway/README.md) | 40 | 8 | Compare six UPSTREAM_TIMEOUT events with five HTTP_5XX decisions. |
+
+For a console exercise, start an isolated runtime on port 8080 with the pack schema, open Sources, and import that pack's logs.txt without a service override. Inspect the event types above, open one UNKNOWN group, evaluate its example and verify the processed count stays unchanged. Stop the runtime between packs.

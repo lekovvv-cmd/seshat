@@ -8,19 +8,26 @@ Seshat is early-stage. The first deployment target is a repeatable single-host p
 
 **Completed foundations** — Stage 0 established the repository, Stage 1 introduced Console 2.0, Stage 2 added `file_tail`, Stage 3 added `seshat.yaml`, Stage 4 established the security baseline and Stages 5–5.1 prepared the project for public use under Apache-2.0.
 
-### Stage 5.2 — Console redesign in progress
+### Console and runtime progress
 
-The [current demo](DEMO.md) covers Overview charts, service and time filters, event diagnostics, Sources, Schema and Integrations. The console already supports quick search, polling, Sample data and Runtime modes, a YAML editor, quality checks, Rule Debugger and basic `UNKNOWN` analysis.
+The [verification log](docs/roadmap-checks.md) records local checks through Stage 19 on 2026-12-17. Use the [demo](DEMO.md) to reproduce an investigation.
 
-Three different counts matter when investigating an incident.
+| Stages | Local result |
+| --- | --- |
+| 5.3–8 | Console regression suite, synthetic pilot, server queries, live recovery and typed fields verified. |
+| 9–12 | UNKNOWN fixtures, schema comparison and rollback, [checkpoint recovery](docs/recovery.md) and [alert drills](docs/runbook.md) verified. |
+| 13–15 | [Example packs](examples/README.md) verified, [benchmarks](docs/benchmarks.md) recorded and [installation](docs/packaging.md) rehearsed with two local test tags. |
+| 16–17 | Offline Lab providers compared. Docker log input, Loki and OTLP tested in isolation. |
+| 18 | [Readiness assessment](docs/roadmap-checks.md#stage-18) supports a supervised single-host pilot. General deployment and orchestration remain deferred. |
+| 19 | [Contribution checks](CONTRIBUTING.md) and [maintainer review](docs/maintainers.md) updated using maintainer input. No outside reports were available for validation. |
 
 | Scope | Current behavior |
 | --- | --- |
-| Recent events | Overview summarizes up to 500 records in the browser. Events can apply service, type and severity on the server before that limit, then search text and time locally. |
-| Retained history | The Go store keeps up to `storage.retention.semantic_events` events in memory. The [default is 500](docs/configuration.md). Increasing retention does not raise the 500-row response limit. The API has no page cursor yet. |
-| Runtime totals | `/api/stats` and **Runtime status → All totals** include evicted events since the last reset or restart. These totals cannot tell the console how many records remain searchable. |
+| Recent events | **Limit to latest 500** narrows the source before applying filters. The browser requests eight rows for Overview. |
+| Retained history | The default search covers all retained events, with a default retention of 500. The API reports eviction separately and limits each page to 500. Chart navigation pauses updates. Expired snapshots require refresh. |
+| Runtime totals | **Runtime status → All totals** includes evicted events since restart or reset. Label budgets group excess dimensions under a shared overflow value. |
 
-## Next release priorities
+## Console acceptance criteria
 
 ### Stage 5.3 — Stabilize the console
 
@@ -44,7 +51,7 @@ Start with an empty store, retention of 1,000 and the [example schema](examples/
 | Stage 5.3 recent window | 500 | 1 | 1 | 0 |
 | Stage 6 all retained | 600 | 101 | 101 | 1 |
 
-Today the same click can take an operator from **1** to **101**. Keep this case in the suite after server-side queries ship. Repeat with retention of 500 to verify that eviction leaves 500 searchable events and 600 processed in Runtime totals.
+The regression suite exercises both scopes on desktop and mobile. Keep this case in the suite after server-side queries ship. Repeat with retention of 500 to verify that eviction leaves 500 searchable events and 600 processed in Runtime totals.
 
 ### Runtime requirements for the pilot
 
@@ -54,7 +61,7 @@ Work on these P0 items alongside console stabilization. Before connecting real l
 - **Enforce operator policy.** Implement or reject unsupported redaction settings such as `redaction.fields` and `redaction.fail_on_leak` in config validation and `config doctor`. Test nested JSON, multiline input, IPv6 and invalid encodings with synthetic secrets. Check events, diagnostics, CLI output and metrics. Restrict file sources to approved directories and test symlink escapes.
 - **Isolate demo actions.** Let operators disable demo load and store-wide reset. Verify protected writes, read-only mode, disabled metrics and custom metrics paths. Set HTTP deadlines, stop workers on shutdown and test interruption during file replay.
 
-## Planned stages
+## Implementation and verification criteria
 
 ### Stage 6 — Server-side event queries and charts
 
@@ -75,7 +82,7 @@ Move filtering and aggregation into Go. Define one query over retained, sanitize
 | 11 | Optional persistence and recovery | Define replay and duplicate semantics before adding checkpoints. Test restart, rename, copy-truncate and missing files. Keep the in-memory mode usable on its own. |
 | 12 | Alerts, Grafana and operational runbooks | Replay a source outage and an `UNKNOWN` spike. Verify the provisioned dashboard, alert and recovery steps against actual Prometheus samples, then trace each issue back to the console. |
 
-### Later work
+### Stages 13–19
 
 | Stage | Scope |
 | --- | --- |
@@ -90,6 +97,6 @@ Move filtering and aggregation into Go. Define one query over retained, sanitize
 ## Release checks
 
 - Run `npm ci`, `npm run test:all` and `npm run build:cli`. Follow the [release checklist](docs/release-checklist.md) for fixtures, coverage, security and platform checks.
-- Add the Stage 5.3 browser cases to [CI](docs/ci.md). The existing Compose smoke test checks the console HTML and services. Exercise the investigation workflow on desktop and mobile layouts.
+- Keep the Stage 5.3 browser cases in [CI](docs/ci.md). The existing Compose smoke test checks the console HTML and services. Exercise the investigation workflow on desktop and mobile layouts.
 - For runtime changes, compare `npm run bench -- -count=5` on both revisions under comparable load. Report classification and storage separately.
 - Start a fresh Compose demo, run `npm run smoke` and verify real event samples in Prometheus and Grafana. Record untested platforms, formats and recovery modes in the release notes.

@@ -43,6 +43,11 @@ body:
       label: Constraints
       description: Note any determinism, redaction, label-cardinality, or security constraints.
   - type: textarea
+    id: acceptance
+    attributes:
+      label: How would you verify the improvement?
+      description: Give one synthetic input, a command or action, and the expected result.
+  - type: textarea
     id: alternatives
     attributes:
       label: Alternatives considered

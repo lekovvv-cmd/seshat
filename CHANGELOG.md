@@ -4,6 +4,14 @@ Seshat is pre-1.0. Breaking changes may happen before a stable release, but they
 
 ## Unreleased
 
+### Pilot changes and compatibility
+
+- Build the Go runtime with Go 1.25 or newer. Review file roots, demo permissions and redaction settings before upgrading. Unsupported masking policies fail validation. See [configuration](docs/configuration.md).
+- Use [schema revisions](docs/schema.md) for writes. Stale revisions fail. Rollback retains one previous version in memory. Use POST /api/evaluate for diagnostics without ingestion.
+- Event queries now return paged summaries and support snapshots, live updates and typed fields. The console includes retained-history search, UNKNOWN grouping and fixture export. Excess metric labels share overflow series. See [runtime contracts](docs/contracts.md).
+- Optional [checkpoints](docs/recovery.md) restore retained events and configured file positions. A crash can lose recent HTTP writes or duplicate file events.
+- Added domain scenarios, Prometheus alerts, a Grafana investigation guide, offline Lab provider selection and [CLI packaging](docs/packaging.md). See the [verification log](docs/roadmap-checks.md) for evidence and deployment limits.
+
 ### Added
 
 - Apache License 2.0 project license with SPDX identifier `Apache-2.0`.
