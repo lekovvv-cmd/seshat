@@ -17,12 +17,30 @@ type Fields struct {
 var (
 	attribute     = regexp.MustCompile(`(?i)\b(duration_ms|duration|latency|http_status|status_code|status|event_time|timestamp)"?\s*[:=]\s*"?([^\s,}"']*)`)
 	httpResponse  = regexp.MustCompile(`(?i)\bHTTP/[0-9.]+\s+([0-9]{3})\b`)
+	accessRequest = regexp.MustCompile(`"[A-Z]+ [^"\s]+ HTTP/[0-9.]+" ([1-5][0-9]{2})(?:\s|$)`)
 	durationValue = regexp.MustCompile(`^([0-9]+(?:\.[0-9]+)?)(ns|us|µs|ms|s|m)?$`)
 )
+
+// A quoted access log request carries the response status after the closing
+// quote. A status parameter inside the request target must not override it.
+func accessStatus(line string) int {
+	if !strings.Contains(line, `" `) {
+		return 0
+	}
+	if m := accessRequest.FindStringSubmatch(line); m != nil {
+		n, _ := strconv.Atoi(m[1])
+		return n
+	}
+	return 0
+}
 
 func extractFields(sanitized string) Fields {
 	var f Fields
 	var durationSeen, statusSeen, timeSeen bool
+	if status := accessStatus(sanitized); status != 0 {
+		f.HTTPStatus = &status
+		statusSeen = true
+	}
 	for _, m := range attribute.FindAllStringSubmatch(sanitized, -1) {
 		key, value := strings.ToLower(m[1]), m[2]
 		switch key {

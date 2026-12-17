@@ -330,6 +330,14 @@ func safeService(input string) string {
 }
 
 func detectStatusCode(sanitized string) int {
+	if code := accessStatus(sanitized); code != 0 {
+		switch code {
+		case 500, 502, 503, 504:
+			return code
+		default:
+			return 0
+		}
+	}
 	matches := statusCodePattern.FindStringSubmatch(sanitized)
 	if len(matches) < 3 {
 		return 0
