@@ -11,9 +11,9 @@ The initial audience is a service team running integration tests with text logs 
 | Stage | Status | Acceptance criteria |
 | --- | --- | --- |
 | 20 · Product focus | Direction chosen | Demonstrate a missed incident and a false positive with equal aggregate metrics. Compare the usefulness of the report with existing tests. |
-| 21 · Real formats | Next pilot | Select one service from Taski or Kittygram. Collect approved, pre-sanitized normal and failure samples outside Git. Keep a second release for evaluation. Follow the [pilot guide](docs/pilot.md). |
-| 22 · Incident Replay | First version available | Capture masked incidents from the CLI or event drawer. Review expected decisions and replay offline or against a candidate. Expand from the payment example to 10–20 independently labelled incidents and negative controls. |
-| 23 · Semantic Diff | First version available | Match by scenario ID, compare signal counts and fields, report label growth and missing or unexpected scenarios. Validate the results on two builds of the pilot service. |
+| 21 · Real formats | Isolated pilot complete | [Taski](docs/taski-pilot.md) produced 13 real Nginx records on synthetic requests. The candidate dropped two 404s while returning the same HTTP statuses. Keep production sampling separate under the [pilot guide](docs/pilot.md). |
+| 22 · Incident Replay | 13 Taski cases in CI | The reviewed set includes five successful requests and eight failures. Replay passed on the control and identified both losses on the candidate. Seek independent review before expanding the set. |
+| 23 · Semantic Diff | Gateway change verified | Diff identified the same two losses. Next, freeze these contracts and evaluate two independent Taski builds. Separate intended fixes, including changes to token lookup, from unexpected loss of monitoring. |
 | 24 · Monitoring contracts | Exact signals available | Add selective requirements, forbidden events and tolerances. Generate timed series and check alert firing and clearing with promtool, including scrape intervals and the alert's pending period. |
 | 25 · CI integration | Repository checks available | Run the CLI from a consumer repository with a protected baseline. Publish a reusable Action and a concise PR summary linking each regression to a scenario. Exercise both passing and failing changes. |
 | 26 · Release Diff UI | Planned | Compare two reports, inspect a changed decision and save a reviewed regression case. Keep synthetic examples visibly separate from live data. |

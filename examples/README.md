@@ -8,6 +8,8 @@ Run npm ci once in a clean checkout, then npm run verify from the repository roo
 | [Authentication](packs/auth/README.md) | 38 | 5 | AUTH_FAILED | 8 |
 | [API gateway](packs/api-gateway/README.md) | 40 | 8 | UPSTREAM_TIMEOUT | 6 |
 
+The runner also checks the [payment release comparison](../docs/verification.md) and 13 [Taski incident contracts](../docs/taski-pilot.md). Both checks run offline.
+
 ## Investigate a mismatch
 
 1. Run the file command in the affected pack. Check processed, skipped and summary.byEventType first.

@@ -4,6 +4,8 @@ Start with a question about a specific outcome. For example, when a payment gate
 
 The CLI runs offline. It reads recorded lines and uses the same Go classifier as the runtime. No server, credentials, database or production writes are needed. Your integration tests drive the application and provide the recordings.
 
+See the [Taski integration run](taski-pilot.md) for a complete example of creating a recording per HTTP scenario, including an empty recording when a gateway suppresses an event.
+
 ## Reproduce a monitoring regression
 
 Run from the repository root. In PowerShell, use `npm.cmd` and `./bin/seshat.exe`.

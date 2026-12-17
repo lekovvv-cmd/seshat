@@ -24,6 +24,8 @@ npm run build:cli
 
 Replay passes. The example candidate deliberately fails with exit code 1. A timeout disappears and a startup message takes its place. The totals stay equal. Use `--json` for CI. Both checks run offline.
 
+In the [Taski pilot](docs/taski-pilot.md), all 13 HTTP status checks passed on both gateways. Semantic Diff and Incident Replay caught the two missing 404 records. Replay the reviewed examples offline or reproduce the change with an isolated Docker stack.
+
 ## Runtime
 
 ```txt
