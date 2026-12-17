@@ -28,6 +28,8 @@ func main() {
 
 	var err error
 	switch os.Args[1] {
+	case "diff", "capture", "replay":
+		os.Exit(verifyCommand(os.Args[1], os.Args[2:], os.Stdin, os.Stdout, os.Stderr))
 	case "serve":
 		err = serve(os.Args[2:])
 	case "config":
@@ -58,6 +60,9 @@ func printHelp() {
 	fmt.Println(`Seshat - deterministic semantic metrics from logs
 
 Usage:
+  seshat diff --baseline before/ --candidate after/ --schema events.yaml
+  seshat capture --id timeout --input timeout.log --out timeout.json --schema events.yaml
+  seshat replay timeout.json --schema events.yaml [--candidate after/] [--json]
   seshat serve --config ./configs/seshat.dev.yaml
   seshat config doctor ./configs/seshat.dev.yaml
   seshat config print --config ./configs/seshat.dev.yaml

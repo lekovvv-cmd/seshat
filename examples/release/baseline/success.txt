@@ -1,0 +1,1 @@
+[billing] INFO payment succeeded duration=40ms

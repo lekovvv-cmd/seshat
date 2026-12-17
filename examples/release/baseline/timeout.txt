@@ -1,0 +1,1 @@
+[billing] ERROR payment failed: provider timeout token=synthetic-fixture

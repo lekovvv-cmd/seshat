@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "id": "success",
+  "lines": [
+    "[billing] INFO payment succeeded duration=40ms"
+  ],
+  "expect": [
+    {
+      "eventType": "PAYMENT_SUCCESS",
+      "severity": "low",
+      "service": "billing",
+      "component": "payment",
+      "hasDuration": true,
+      "count": 1
+    }
+  ]
+}

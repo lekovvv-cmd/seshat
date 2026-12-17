@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "id": "startup",
+  "lines": [
+    "[billing] INFO request deadline configured successfully"
+  ],
+  "expect": [
+    {
+      "eventType": "UNKNOWN",
+      "severity": "unknown",
+      "service": "billing",
+      "component": "unknown",
+      "count": 1
+    }
+  ]
+}

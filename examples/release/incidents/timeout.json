@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "id": "timeout",
+  "lines": [
+    "[billing] ERROR payment failed: provider timeout token=[REDACTED_TOKEN]"
+  ],
+  "expect": [
+    {
+      "eventType": "PAYMENT_PROVIDER_TIMEOUT",
+      "severity": "high",
+      "service": "billing",
+      "component": "payment",
+      "masks": "TOKEN=1",
+      "count": 1
+    }
+  ]
+}

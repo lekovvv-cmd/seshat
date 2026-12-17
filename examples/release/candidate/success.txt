@@ -1,0 +1,1 @@
+[billing] INFO charge captured duration=45ms
