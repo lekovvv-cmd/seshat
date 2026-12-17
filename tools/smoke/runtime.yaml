@@ -1,0 +1,13 @@
+version: "seshat.io/v1alpha1"
+server:
+  listen: "0.0.0.0:8080"
+  cors:
+    enabled: true
+    allowed_origins:
+      - "http://localhost:25173"
+      - "http://127.0.0.1:25173"
+security:
+  file_roots:
+    - "/logs"
+  ui:
+    mode: "local_dev"

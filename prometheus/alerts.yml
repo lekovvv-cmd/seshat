@@ -1,0 +1,24 @@
+groups:
+  - name: seshat-pilot
+    interval: 5s
+    rules:
+      - alert: SeshatSourceUnavailable
+        expr: sum by (job, instance) (seshat_sources_total{status=~"degraded|error"}) > 0
+        for: 5s
+        labels:
+          severity: warning
+        annotations:
+          summary: File source unavailable
+          description: Open Sources, check the last error and verify the configured mount and permissions.
+      - alert: SeshatUnknownSpike
+        expr: |
+          (sum by (job, instance) (increase(seshat_unknown_events_total[30s])) >= 10)
+          and
+          (sum by (job, instance) (increase(seshat_unknown_events_total[30s]))
+            / clamp_min(sum by (job, instance) (increase(seshat_processed_logs_total[30s])), 1) > 0.5)
+        for: 5s
+        labels:
+          severity: warning
+        annotations:
+          summary: More than half of recent logs are UNKNOWN
+          description: Filter Events by UNKNOWN and inspect groups in Schema before changing any rule.

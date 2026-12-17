@@ -1,0 +1,16 @@
+services:
+  backend:
+    ports: !override ["127.0.0.1:28080:8080"]
+    volumes:
+      - ./tools/smoke/logs:/logs:ro
+      - ./tools/smoke/runtime.yaml:/app/configs/seshat.docker.yaml:ro
+  frontend:
+    ports: !override ["127.0.0.1:25173:5173"]
+    build:
+      args:
+        VITE_API_BASE_URL: http://localhost:28080
+        VITE_GRAFANA_PORT: "23000"
+  prometheus:
+    ports: !override ["127.0.0.1:29090:9090"]
+  grafana:
+    ports: !override ["127.0.0.1:23000:3000"]
