@@ -35,11 +35,7 @@ func alarmCount(rows []Count) int {
 
 // A release review can change the expected signal, but cannot turn off a
 // required alarm or make an alarm on a healthy control acceptable.
-func (lib Library) withReview(path string) (Library, string, []Change, error) {
-	var doc releaseReview
-	if err := readJSON(path, "release review", &doc); err != nil {
-		return lib, "", nil, err
-	}
+func (lib Library) withReview(doc releaseReview) (Library, string, []Change, error) {
 	if doc.Version != 1 || !safeName(doc.ReviewedBy) || strings.TrimSpace(doc.Reason) == "" ||
 		len(doc.Transitions) == 0 || len(doc.Transitions) > len(lib.Cases) {
 		return lib, "", nil, fmt.Errorf("expected review version 1, reviewer, reason and exact transitions")
@@ -77,19 +73,30 @@ func (lib Library) withReview(path string) (Library, string, []Change, error) {
 }
 
 func (lib Library) Gate(candidate, review string) (GateReport, error) {
-	r := GateReport{Mode: "gate"}
 	if candidate == "" {
-		return r, fmt.Errorf("release gate requires a candidate directory")
+		return GateReport{}, fmt.Errorf("release gate requires a candidate directory")
 	}
+	var doc *releaseReview
+	if review != "" {
+		doc = new(releaseReview)
+		if err := readJSON(review, "release review", doc); err != nil {
+			return GateReport{}, err
+		}
+	}
+	return lib.gate(doc, func(l Library) (ScoreReport, error) { return l.Score(ScoreOptions{Candidate: candidate}) })
+}
+
+func (lib Library) gate(doc *releaseReview, run func(Library) (ScoreReport, error)) (GateReport, error) {
+	r := GateReport{Mode: "gate"}
 	var proposed []Change
 	var err error
-	if review != "" {
-		lib, r.ReviewedBy, proposed, err = lib.withReview(review)
+	if doc != nil {
+		lib, r.ReviewedBy, proposed, err = lib.withReview(*doc)
 		if err != nil {
 			return r, err
 		}
 	}
-	score, err := lib.Score(ScoreOptions{Candidate: candidate})
+	score, err := run(lib)
 	if err != nil {
 		return r, err
 	}

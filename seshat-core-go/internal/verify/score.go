@@ -40,15 +40,21 @@ type ScoreReport struct {
 }
 
 func (lib Library) Score(opts ScoreOptions) (ScoreReport, error) {
-	r := ScoreReport{Passed: true, Library: lib.source, Schema: lib.schemaSource, Inputs: "reviewed"}
 	var logs map[string]string
 	if opts.Candidate != "" {
 		var err error
-		r.Inputs = "candidate"
 		logs, err = indexFiles(opts.Candidate, false, true)
 		if err != nil {
-			return r, fmt.Errorf("candidate: %w", err)
+			return ScoreReport{}, fmt.Errorf("candidate: %w", err)
 		}
+	}
+	return lib.score(opts, logs, readLog)
+}
+
+func (lib Library) score(opts ScoreOptions, logs map[string]string, read func(string) ([]string, error)) (ScoreReport, error) {
+	r := ScoreReport{Passed: true, Library: lib.source, Schema: lib.schemaSource, Inputs: "reviewed"}
+	if logs != nil {
+		r.Inputs = "candidate"
 		if logs[""] != "" {
 			return r, fmt.Errorf("candidate must be a directory")
 		}
@@ -83,7 +89,7 @@ func (lib Library) Score(opts ScoreOptions) (ScoreReport, error) {
 			}
 			f.Candidate = filepath.Base(path)
 			var err error
-			lines, err = readLog(path)
+			lines, err = read(path)
 			if err != nil {
 				return r, fmt.Errorf("candidate %s: %w", c.ID, err)
 			}
