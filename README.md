@@ -14,6 +14,10 @@
 
 Seshat compares the signals emitted by two builds and replays reviewed incidents against a YAML event schema. The same Go classifier powers the offline checks and the monitoring console.
 
+## Try the verification console
+
+Run `npm ci` and `npm run dev`, then open [Verification](http://127.0.0.1:5173/#verification). Try **Monitoring Score** with **Broken example** and **Go** to find a missed fault and a false alarm. [Inspect or build incidents, rehearse the gate and compare reports](docs/verification-console.md) using synthetic data.
+
 ## Check monitoring coverage
 
 Build once with `npm run build:cli`. The CLI includes [12 synthetic faults and six healthy controls](docs/monitoring-score.md) across Java, Python, Go, Node.js, Nginx and PostgreSQL. Run from the repository root.
@@ -235,6 +239,8 @@ Current API surface, subject to change before v1.0:
 - `GET /api/schema`
 - `GET /api/schema/raw`
 - `GET /api/schema/quality`
+- `GET /api/verification/library`
+- [Read-only checks](docs/verification-console.md#api-and-limits) at `POST /api/verification/score`, `POST /api/verification/gate` and `POST /api/verification/draft`
 - `POST /api/classify`
 - `POST /api/ingest`
 - `POST /api/demo/load`

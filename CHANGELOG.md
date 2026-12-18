@@ -4,6 +4,8 @@ Seshat is pre-1.0. Breaking changes may happen before a stable release, but they
 
 ## Unreleased
 
+- Added [Verification](docs/verification-console.md) with a searchable incident library, visual Monitoring Score, Release Gate preview, per-tab history and a synthetic incident builder. The read-only API uses the CLI scoring and review logic.
+
 - Added [Release Gate](docs/release-gate.md) to the CLI and composite Action. Tagged packaging now depends on a complete synthetic check. The rehearsal covers missing and extra signals, exact reviews and rollback.
 - Added `seshat library` and [Monitoring Score](docs/monitoring-score.md). The offline CLI includes six stacks, reviewed fault signals, healthy controls, per-case results and JSON output.
 - Added [synthetic fault injection](docs/fault-injection.md) and [load checks](docs/benchmarks.md#synthetic-load) through one million events. The classifier now keeps the five highest diagnostic scores while preserving schema order for decisions. Redaction skips regular expressions when a required literal is absent.

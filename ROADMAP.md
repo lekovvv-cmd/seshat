@@ -6,7 +6,7 @@ Try [Semantic Diff and Incident Replay](docs/verification.md). The payment examp
 
 ## Release verification roadmap
 
-One maintainer can develop and verify Seshat with generated data, local archives and disposable services. Use synthetic traffic throughout stages 30–34. Keep reviewed expectations independent of the classifier and check both the incident and its recovery.
+One maintainer can develop and verify Seshat with generated data, local archives and disposable services. Use synthetic traffic throughout stages 30–38. Keep reviewed expectations independent of the classifier and check both the incident and its recovery.
 
 | Stage | Status | Acceptance criteria |
 | --- | --- | --- |
@@ -25,6 +25,10 @@ One maintainer can develop and verify Seshat with generated data, local archives
 | 32 · Incident library | 18 scenarios verified | [Export 12 synthetic faults and six controls](docs/monitoring-score.md#run-the-synthetic-suite) for Java, Python, Go, Node.js, Nginx and PostgreSQL. Replay the reviewed inputs and exported recordings. |
 | 33 · Monitoring score | Verified in the CLI | [Score detected faults](docs/monitoring-score.md#interpret-the-report), missed signals, false alarms and untested cases. Reproduce the missed Go deadline and false alarm even when totals match. |
 | 34 · Release gate | CLI and CI implemented | [Require complete recordings](docs/release-gate.md) before tagged packaging. Reject missed faults, false alarms and extra signals. Rehearse exact reviewed changes and rollback. |
+| 35 · Incident Library in the console | Implemented | [Search six stacks](docs/verification-console.md#inspect-an-incident), inspect masked lines and expected fields and export individual incidents. |
+| 36 · Visual Monitoring Score | Implemented | [Reproduce the 50% Go score](docs/verification-console.md#measure-detection), inspect lost and added signals and distinguish missing recordings from zero detections. |
+| 37 · Release Gate and history | Implemented | [Compare a gate report with the CLI](docs/verification-console.md#rehearse-a-gate), block partial coverage, rehearse a reviewed 502 to 503 change and inspect the last 12 reports in a browser tab. |
+| 38 · Incident builder | Implemented | [Create or copy a case](docs/verification-console.md#build-a-case), review masked signals, reject mismatched expectations and replay the downloaded JSON in the CLI on desktop and mobile test paths. |
 
 ### Solo release decision
 

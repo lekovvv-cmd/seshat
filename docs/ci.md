@@ -8,6 +8,8 @@ The [Action](action.md) job checks a passing replay and a deliberately failing d
 
 `npm run scenarios` checks the [release example](verification.md) against the compiled CLI. The three stored incidents must pass. Both diff and replay against the deliberately broken candidate must exit 1 and identify startup and timeout while reporting equal event totals. The Go tests repeat the swap with 98 successful payments. Browser tests download a masked incident and replay it on desktop and mobile layouts.
 
+The [Verification console](verification-console.md) tests run on desktop and mobile. They compare the complete gate report with CLI JSON, exercise the missed fault and false alarm, block incomplete recordings, check review and history behavior, and replay an exported builder incident. Run `npm run build:cli` followed by `npm run test:browser` with Playwright Chromium installed.
+
 The same job checks schema examples and replays 13 masked Taski scenarios and six Kittygram scenarios offline. The [full pilot](taski-pilot.md) runs separately with Docker.
 
 The [Taski branch workflow](https://github.com/lekovvv-cmd/taski/blob/4a3375d1787ecfe00025f33ab59e5333bcddce88/.github/workflows/monitoring.yml) checks out a specific Seshat commit for the verifier, probe, original expectations and approved transition. It builds the proposed backend on the runner, tests authentication and runs both positive and negative checks with pinned gateways. An unexpected pass on a deliberately broken gateway fails the job. The workflow has read-only repository permissions and no deployment step. Review changes to its pin and workflow separately from backend changes.
