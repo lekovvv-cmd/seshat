@@ -14,7 +14,9 @@ CLI = ROOT / "bin" / ("seshat.exe" if os.name == "nt" else "seshat")
 ACCESS = re.compile(r'HTTP/1\.1" (\d{3}) \d+ "-" "seshat-pilot/([a-z-]+)" "-"$')
 
 
-def collect(tmp, build, image=None):
+def collect(tmp, build, image=None, *, recovery=False):
+    if recovery and build != "taski":
+        raise ValueError("Recovery probe requires the Taski baseline")
     tmp.mkdir()
     empty = tmp / "empty.env"
     empty.touch()
@@ -47,6 +49,11 @@ def collect(tmp, build, image=None):
         expected = probe("normal")
         compose("stop", "backend")
         expected.update(probe("outage"))
+        if recovery:
+            compose("up", "-d", "--wait", "--wait-timeout", "120", "--no-deps", "backend")
+            # Re-resolve the upstream if the restarted container got a new address.
+            compose("restart", "baseline", "candidate")
+            expected.update(probe("recovery"))
         print(f"{len(expected)} matching HTTP statuses per gateway")
         # Drain stdout before reading the bounded logs of these disposable gateways.
         compose("stop", "baseline", "candidate")
@@ -68,10 +75,15 @@ def collect(tmp, build, image=None):
                 suppressed = gateway == "candidate" and status == 404
                 if (name in rows) == suppressed:
                     raise RuntimeError(f"Unexpected access log count: {gateway}/{name}")
+                if name == "recovered":
+                    # Preserve the frozen 13 incident IDs for upgrade comparisons.
+                    if gateway == "baseline":
+                        (tmp / "recovered.txt").write_text(rows[name], encoding="utf-8")
+                    continue
                 # Keep the scenario present even when it emitted zero events.
                 (folder / (name + ".txt")).write_text(rows.get(name, ""), encoding="utf-8")
             print(f"{gateway}: {len(rows)} access records")
-        return len(expected)
+        return len(expected) - int(recovery)
     finally:
         compose("down", "--volumes", "--timeout", "5")
 

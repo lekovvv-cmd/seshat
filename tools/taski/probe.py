@@ -5,7 +5,7 @@ import time
 from http.client import HTTPConnection
 
 
-def exercise(host, outage, build):
+def exercise(host, phase, build):
     results = {}
     prefix = "/api/" if build == "kittygram" else "/api/tasks/"
 
@@ -36,7 +36,12 @@ def exercise(host, outage, build):
         finally:
             connection.close()
 
-    if outage:
+    if phase == "recovery":
+        if request("recovered", "GET", "", 200) != []:
+            raise RuntimeError("Unexpected Taski state after restart")
+        return results
+
+    if phase == "outage":
         request("upstream-down", "GET", "cats/" if build == "kittygram" else "", 502)
         return results
 
@@ -71,5 +76,5 @@ def exercise(host, outage, build):
 
 
 if __name__ == "__main__":
-    print(json.dumps({host: exercise(host, sys.argv[1] == "outage", sys.argv[2])
+    print(json.dumps({host: exercise(host, sys.argv[1], sys.argv[2])
                       for host in ("baseline", "candidate")}))
