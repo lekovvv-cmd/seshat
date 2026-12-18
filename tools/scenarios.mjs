@@ -79,3 +79,23 @@ assert.equal(kitty.scenarios, 6);
 assert.equal(kitty.passed, true);
 assert.equal(kitty.actual.ROUTE_NOT_FOUND, 2);
 console.log("Kittygram replay passed for all 6 scenarios.");
+
+// Exercise the embedded library in the compiled CLI. A missing timeout can go unnoticed when a healthy startup logs the same error.
+const suite = JSON.parse(run(["score", "--json"]));
+assert.equal(suite.passed, true);
+assert.equal(suite.detected, 12);
+assert.equal(suite.testedControls, 6);
+assert.equal(suite.untested, 0);
+assert.throws(() => run(["score", "--stack", "go", "--candidate", "examples/monitoring", "--json"]), error => {
+  assert.equal(error.status, 1);
+  const score = JSON.parse(error.stdout);
+  assert.equal(score.passed, false);
+  assert.equal(score.detectionRate, 0.5);
+  assert.equal(score.missed, 1);
+  assert.equal(score.falseAlarms, 1);
+  assert.deepEqual(Object.fromEntries(score.results.map(row => [row.id, row.status])), {
+    "go-deadline": "missed", "go-panic": "detected", "go-healthy": "false_alarm"
+  });
+  return true;
+});
+console.log("Monitoring Score verified 12 faults, six controls and the broken Go candidate.");

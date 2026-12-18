@@ -1,0 +1,1 @@
+level=info msg="example error: context deadline exceeded" duration=250ms
