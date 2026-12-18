@@ -64,4 +64,4 @@ Treat this as a test of cooperative application changes. For untrusted code, sep
 - The step writes a Markdown job summary and up to ten error annotations. It does not post a PR comment. The table shows up to 40 scenarios and four signals per cell. Inspect the JSON for full signal dimensions and counts.
 - `verdict` is `pass`, `fail` or `error` for CLI outcomes 0, 1 or 2. `report` is a runner-local JSON file path for pass and fail. Invalid input fails the step without a report. Setup failures can occur before any outputs exist.
 - Reports contain scenario IDs and labels. Keep them free of private data. Upload only reviewed reports with suitable access and retention. Avoid uploading the recordings themselves.
-- The five-minute target covers adding the smoke test. Preparing real application scenarios, runner queues and first-time builds can take longer. Independent onboarding timing is still pending.
+- The five-minute target covers adding the smoke test in a fresh repository. In a solo rehearsal, time this separately from preparing application scenarios, runner queues and first-time builds.

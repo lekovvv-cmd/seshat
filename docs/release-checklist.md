@@ -79,6 +79,8 @@ npm run build:cli
 
 ## Release artifacts
 
+Run the [solo release check](packaging.md#solo-release-check) on Windows and Linux amd64. Confirm four detected faults and three passing controls on each platform. Keep the archive checksum, version and results together.
+
 Run the [alert rehearsal](runbook.md) in a disposable project. Confirm a fresh checkout passes the [tag packaging procedure](packaging.md). Verify checksums, compare the SBOM to Go build information and test installation and rollback on a clean host before distributing an artifact. Document the tested platforms and remaining gaps.
 
 ## Git Checks

@@ -8,6 +8,23 @@ The output is under artifacts/<tag>. Verify the top-level SHA256SUMS against an 
 
 The Go archive writer normalizes file modes across build hosts. Both archives include QUICKSTART.md. Check executable permissions on the extracted Linux binary before running the example.
 
+## Solo release check
+
+From the Seshat checkout, use Python 3.12 or newer on Windows or Linux amd64. Point the script at the trusted release directory named after its tag. It needs the matching archive and top-level SHA256SUMS. The check runs the extracted binary, so confirm the source of the archive and checksum file first.
+
+```sh
+python tools/release/check.py artifacts/v0.9.0-alpha.2
+```
+
+Use `py` on Windows or `python3` on Linux if needed. The script starts in a fresh temporary directory, verifies checksums, captures a synthetic payment timeout and checks the expected signal against a fixed reference. Replay and diff each run the following cases. Any unexpected result fails the command.
+
+| Expected outcome | Cases |
+| --- | --- |
+| Detect a regression | Replace the timeout with startup, remove all events, duplicate the timeout, change its service. |
+| Pass | Leave the line unchanged, reword the same timeout, restore the original line. |
+
+On 2026-12-18, local v0.9.0-alpha.2 passed 14 comparisons on Windows and 14 in a Linux container with networking disabled. The first detected regression took 2.55 s and 0.974 s respectively in one run. This timer includes checksum verification, unpacking, capture and replay. It excludes download, container startup and human setup. The small synthetic suite measures repeatability only. Repeat the [Taski and Kittygram pilot](taski-pilot.md) for application evidence.
+
 ## Linux
 
 Run as the service account. Use a private prefix writable only by that account. The installer needs sh, sha256sum, mktemp, readlink and mv with -T support. Start in the verified, extracted Linux directory.

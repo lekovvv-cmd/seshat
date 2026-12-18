@@ -16,8 +16,8 @@ The second local candidate fixes the Linux executable mode in archives built on 
 - [Monitoring contracts](verification.md#monitoring-contracts) can require an exact transition, prohibit a candidate event or bound repetitions of a complete signal. Keep one rule per scenario. The first release of the contract reader only supports transitions. Upgrade the verifier before adding checks.
 - [Taski](https://github.com/lekovvv-cmd/taski/actions/runs/50234205364) tested 13 scenarios with an approved token fix and a deliberately filtered gateway. The Action step took eight seconds in this run after other setup steps. The [Kittygram pilot](taski-pilot.md) tested six additional scenarios.
 
-## Limits and feedback
+## Solo validation and limits
 
 The tests use synthetic requests. Independent production accuracy and onboarding time are unknown. Event counts alone cannot establish that an alert fired or recovered. Timing, throughput, rotation and retention need separate testing. The initial Action target is GitHub-hosted Ubuntu. The CLI archives target Linux and Windows amd64. The browser comparison accepts JSON reports up to 8 MiB each and does not upload them.
 
-For the next trial record setup time, the first useful failure, any unexpected false alarms and whether the job stayed enabled after two weeks. Share redacted examples only. Keep the candidate tag local until the [release checklist](release-checklist.md) is reviewed.
+Repeat the [solo archive check](packaging.md#solo-release-check) on both targets. Record the first detected fault separately from manual setup effort. Use isolated Taski and Kittygram builds for application-level checks. Keep the candidate tag local until the [release checklist](release-checklist.md) is reviewed.

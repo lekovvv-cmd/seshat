@@ -6,22 +6,24 @@ Try [Semantic Diff and Incident Replay](docs/verification.md). The payment examp
 
 ## Release verification roadmap
 
-The initial audience is a service team running integration tests with text logs and log-based alerts. Developers can check a release locally with the same Go classifier as the console. Operators can turn events into regression tests. The next pilot will test whether teams keep these checks in their own CI.
+One maintainer can develop and verify Seshat using local archives, Taski and Kittygram. Keep a reviewed baseline, reproduce faults on disposable services and check both the incident and its recovery. Record results with the exact build and inputs.
 
 | Stage | Status | Acceptance criteria |
 | --- | --- | --- |
 | 20 · Product focus | Direction chosen | Demonstrate a missed incident and a false positive with equal aggregate metrics. Compare the usefulness of the report with existing tests. |
 | 21 · Real formats | Isolated pilot complete | [Taski](docs/taski-pilot.md) produced 13 real Nginx records on synthetic requests. The candidate dropped two 404s while returning the same HTTP statuses. Keep production sampling separate under the [pilot guide](docs/pilot.md). |
-| 22 · Incident Replay | 19 application cases in CI | Replay matched 13 Taski and six Kittygram control scenarios. Both filtered gateways lost exactly two reviewed signals. Seek independent review of these synthetic cases. |
+| 22 · Incident Replay | 19 application cases in CI | Replay matched 13 Taski and six Kittygram control scenarios. Both filtered gateways lost exactly two reviewed signals. Keep the original cases frozen when testing new builds. |
 | 23 · Semantic Diff | Two Taski builds verified | The [follow-up](docs/taski-pilot.md#follow-up-with-two-builds-and-a-second-application--2026-12-18) distinguished a token lookup fix from two missing 404 records. Kittygram reproduced the gateway fault on a second service. |
 | 24 · Monitoring contracts | Exact transitions, bans and count ranges available | [Scenario checks](docs/verification.md#forbidden-events-and-count-ranges) preserve all other signal dimensions. Next, test timed alert firing and clearing with promtool. |
-| 25 · CI integration | Action verified in Taski | The [composite Action](docs/action.md) supports diff, replay, summaries and annotations. The [consumer run](https://github.com/lekovvv-cmd/taski/actions/runs/50234205364) used a pinned revision. Measure setup with an independent user. |
+| 25 · CI integration | Action verified in Taski | The [composite Action](docs/action.md) supports diff, replay, summaries and annotations. The [consumer run](https://github.com/lekovvv-cmd/taski/actions/runs/50234205364) used a pinned revision. Check the same scenarios after each verifier upgrade. |
 | 26 · Release Diff UI | Available in Schema | [Compare two JSON reports](docs/verification.md#release-diff-in-the-console), inspect changes and download a draft prohibition. The synthetic example is labelled separately. The event drawer exports replayable incidents. |
-| 27 · Independent evaluation | Planned | Observe first setup, record misses and false alarms, and check whether teams retain the job after the trial. |
+| 27 · Solo release verification | Local alpha.2 passed | [Check extracted archives](docs/packaging.md#solo-release-check) on Windows and Linux. Require both commands to catch four injected faults and pass three controls on each platform. |
+| 28 · Alert behavior | Next | Use a Taski outage to exercise a real alert rule with promtool. Verify the pending interval, firing and recovery. Confirm a brief spike stays below the firing threshold and a missing signal fails the test. |
+| 29 · Repeatable upgrades | Planned | Run the same Taski and Kittygram cases before and after a verifier upgrade. Record false alarms, missed incidents, resource use and recovery after rollback. |
 
-### Pilot decision
+### Solo release decision
 
-Start with a two-week trial of the [alpha candidate](docs/alpha.md). Target five minutes for a new user to add the example Action and 15 minutes for their first service check when recordings are available. Measure these separately. Record an incident that existing tests missed and ask at least two independent teams whether they kept the check enabled. Revisit the workflow if setup or false alarms prevent adoption. Synthetic cases establish reproducibility. Only a pilot can establish demand.
+Run the [archive check](docs/packaging.md#solo-release-check) on each candidate. Keep the five-minute target for a manual setup rehearsal separate from automated execution time. Before distributing a build, reproduce the [service checks](docs/taski-pilot.md) on isolated copies, run the [release checklist](docs/release-checklist.md) and resolve any missed fault or unexpected failure. No outside recruitment or feedback is required.
 
 Preserve local classification, masking, bounded metric labels and optional infrastructure. Before a wider rollout, repeat the [benchmarks](docs/benchmarks.md) under representative load and review the [deployment limits](docs/roadmap-checks.md#release-limits).
 
@@ -113,7 +115,7 @@ Move filtering and aggregation into Go. Define one query over retained, sanitize
 | 16 | Evaluate optional offline FastAPI Lab providers outside the runtime classification path. |
 | 17 | Evaluate additional sources and exporters. Keep Loki and OpenTelemetry optional. |
 | 18 | Assess production readiness through deployment, security and recovery tests before considering Kubernetes or Helm support. |
-| 19 | Improve contributor workflows, examples and maintainer processes using community feedback. |
+| 19 | Improve contributor workflows, examples and maintainer processes using reproduced issues. |
 
 ## Release checks
 
