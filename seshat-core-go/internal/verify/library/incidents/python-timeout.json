@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "id": "python-timeout",
+  "service": "python",
+  "lines": [
+    "requests.exceptions.ReadTimeout: HTTPSConnectionPool(host=upstream.test): Read timed out."
+  ],
+  "expect": [
+    {
+      "eventType": "PYTHON_READ_TIMEOUT",
+      "severity": "high",
+      "service": "python",
+      "component": "client",
+      "count": 1
+    }
+  ]
+}

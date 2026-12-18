@@ -40,6 +40,12 @@ func validService(s string) bool {
 // Index flat directories explicitly. A typo or an empty directory must not
 // produce a successful check of zero scenarios.
 func index(path string, incidents bool) (map[string]string, error) {
+	return indexFiles(path, incidents, false)
+}
+
+// Score distinguishes a missing recording from a recording with zero events.
+// Diff and Replay still reject empty directories.
+func indexFiles(path string, incidents, allowEmpty bool) (map[string]string, error) {
 	info, err := os.Lstat(path)
 	if err != nil {
 		return nil, err
@@ -70,7 +76,7 @@ func index(path string, incidents bool) (map[string]string, error) {
 		}
 		out[id] = filepath.Join(path, entry.Name())
 	}
-	if len(out) == 0 || len(out) > maxScenarios {
+	if (!allowEmpty && len(out) == 0) || len(out) > maxScenarios {
 		return nil, fmt.Errorf("expected 1 to %d scenario files", maxScenarios)
 	}
 	return out, nil
@@ -127,6 +133,10 @@ func readJSON(path, kind string, target any) error {
 	if err != nil {
 		return err
 	}
+	return decodeJSON(data, kind, target)
+}
+
+func decodeJSON(data []byte, kind string, target any) error {
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields()
 	if dec.Decode(target) != nil || dec.Decode(new(any)) != io.EOF {

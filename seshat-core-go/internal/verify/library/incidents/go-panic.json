@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "id": "go-panic",
+  "service": "go",
+  "lines": [
+    "panic: runtime error: invalid memory address or nil pointer dereference"
+  ],
+  "expect": [
+    {
+      "eventType": "GO_NIL_POINTER",
+      "severity": "high",
+      "service": "go",
+      "component": "runtime",
+      "count": 1
+    }
+  ]
+}

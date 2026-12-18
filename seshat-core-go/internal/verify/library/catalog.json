@@ -1,0 +1,20 @@
+[
+  {"id":"java-heap","stack":"java","kind":"fault"},
+  {"id":"java-pool","stack":"java","kind":"fault"},
+  {"id":"java-healthy","stack":"java","kind":"control"},
+  {"id":"python-import","stack":"python","kind":"fault"},
+  {"id":"python-timeout","stack":"python","kind":"fault"},
+  {"id":"python-healthy","stack":"python","kind":"control"},
+  {"id":"go-panic","stack":"go","kind":"fault"},
+  {"id":"go-deadline","stack":"go","kind":"fault"},
+  {"id":"go-healthy","stack":"go","kind":"control"},
+  {"id":"nodejs-refused","stack":"nodejs","kind":"fault"},
+  {"id":"nodejs-heap","stack":"nodejs","kind":"fault"},
+  {"id":"nodejs-healthy","stack":"nodejs","kind":"control"},
+  {"id":"nginx-timeout","stack":"nginx","kind":"fault"},
+  {"id":"nginx-gateway","stack":"nginx","kind":"fault"},
+  {"id":"nginx-healthy","stack":"nginx","kind":"control"},
+  {"id":"postgresql-deadlock","stack":"postgresql","kind":"fault"},
+  {"id":"postgresql-connections","stack":"postgresql","kind":"fault"},
+  {"id":"postgresql-healthy","stack":"postgresql","kind":"control"}
+]

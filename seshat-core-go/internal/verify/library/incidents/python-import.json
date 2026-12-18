@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "id": "python-import",
+  "service": "python",
+  "lines": [
+    "ModuleNotFoundError: No module named 'checkout'"
+  ],
+  "expect": [
+    {
+      "eventType": "PYTHON_IMPORT_FAILED",
+      "severity": "high",
+      "service": "python",
+      "component": "runtime",
+      "count": 1
+    }
+  ]
+}

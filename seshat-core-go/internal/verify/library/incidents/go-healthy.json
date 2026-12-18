@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "id": "go-healthy",
+  "service": "go",
+  "lines": [
+    "level=info msg=\"listener ready\" deadline=250ms"
+  ],
+  "expect": [
+    {
+      "eventType": "GO_READY",
+      "severity": "low",
+      "service": "go",
+      "component": "runtime",
+      "count": 1
+    }
+  ]
+}

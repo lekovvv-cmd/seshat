@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "id": "postgresql-deadlock",
+  "service": "postgresql",
+  "lines": [
+    "ERROR:  deadlock detected"
+  ],
+  "expect": [
+    {
+      "eventType": "PG_DEADLOCK",
+      "severity": "high",
+      "service": "postgresql",
+      "component": "database",
+      "count": 1
+    }
+  ]
+}

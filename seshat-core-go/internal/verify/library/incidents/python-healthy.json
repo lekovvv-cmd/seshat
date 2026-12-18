@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "id": "python-healthy",
+  "service": "python",
+  "lines": [
+    "INFO: Application startup complete."
+  ],
+  "expect": [
+    {
+      "eventType": "PYTHON_READY",
+      "severity": "low",
+      "service": "python",
+      "component": "runtime",
+      "count": 1
+    }
+  ]
+}

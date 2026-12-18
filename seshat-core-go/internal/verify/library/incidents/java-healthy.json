@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "id": "java-healthy",
+  "service": "java",
+  "lines": [
+    "INFO com.zaxxer.hikari.HikariDataSource - HikariPool-1 - Start completed."
+  ],
+  "expect": [
+    {
+      "eventType": "JDBC_POOL_READY",
+      "severity": "low",
+      "service": "java",
+      "component": "jdbc",
+      "count": 1
+    }
+  ]
+}

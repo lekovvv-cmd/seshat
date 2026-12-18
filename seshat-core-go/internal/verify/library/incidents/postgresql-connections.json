@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "id": "postgresql-connections",
+  "service": "postgresql",
+  "lines": [
+    "FATAL:  sorry, too many clients already"
+  ],
+  "expect": [
+    {
+      "eventType": "PG_CONNECTION_LIMIT",
+      "severity": "high",
+      "service": "postgresql",
+      "component": "database",
+      "count": 1
+    }
+  ]
+}

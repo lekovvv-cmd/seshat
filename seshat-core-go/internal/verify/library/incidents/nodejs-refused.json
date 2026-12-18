@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "id": "nodejs-refused",
+  "service": "nodejs",
+  "lines": [
+    "Error: connect ECONNREFUSED [REDACTED_IP]:5432"
+  ],
+  "expect": [
+    {
+      "eventType": "NODE_UPSTREAM_REFUSED",
+      "severity": "high",
+      "service": "nodejs",
+      "component": "client",
+      "masks": "IP=1",
+      "count": 1
+    }
+  ]
+}

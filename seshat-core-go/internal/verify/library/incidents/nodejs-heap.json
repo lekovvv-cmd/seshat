@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "id": "nodejs-heap",
+  "service": "nodejs",
+  "lines": [
+    "FATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory"
+  ],
+  "expect": [
+    {
+      "eventType": "NODE_HEAP_EXHAUSTED",
+      "severity": "high",
+      "service": "nodejs",
+      "component": "runtime",
+      "count": 1
+    }
+  ]
+}

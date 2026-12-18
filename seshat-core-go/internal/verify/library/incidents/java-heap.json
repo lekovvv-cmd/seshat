@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "id": "java-heap",
+  "service": "java",
+  "lines": [
+    "Exception in thread \"worker\" java.lang.OutOfMemoryError: Java heap space"
+  ],
+  "expect": [
+    {
+      "eventType": "JVM_HEAP_EXHAUSTED",
+      "severity": "high",
+      "service": "java",
+      "component": "jvm",
+      "count": 1
+    }
+  ]
+}

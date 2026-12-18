@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "id": "nodejs-healthy",
+  "service": "nodejs",
+  "lines": [
+    "{\"level\":\"info\",\"msg\":\"server listening\",\"port\":3000}"
+  ],
+  "expect": [
+    {
+      "eventType": "NODE_READY",
+      "severity": "low",
+      "service": "nodejs",
+      "component": "runtime",
+      "count": 1
+    }
+  ]
+}

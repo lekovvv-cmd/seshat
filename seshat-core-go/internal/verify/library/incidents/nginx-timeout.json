@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "id": "nginx-timeout",
+  "service": "nginx",
+  "lines": [
+    "[error] upstream timed out (110: Connection timed out) while reading response header from upstream"
+  ],
+  "expect": [
+    {
+      "eventType": "NGINX_UPSTREAM_TIMEOUT",
+      "severity": "high",
+      "service": "nginx",
+      "component": "gateway",
+      "count": 1
+    }
+  ]
+}

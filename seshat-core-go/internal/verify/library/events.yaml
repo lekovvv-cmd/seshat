@@ -1,0 +1,115 @@
+version: "1.0"
+events:
+  - name: JVM_HEAP_EXHAUSTED
+    severity: high
+    component: jvm
+    patterns:
+      - "java.lang.OutOfMemoryError: Java heap space"
+    keywords: []
+  - name: JDBC_POOL_TIMEOUT
+    severity: high
+    component: jdbc
+    patterns:
+      - "Connection is not available, request timed out"
+    keywords: []
+  - name: JDBC_POOL_READY
+    severity: low
+    component: jdbc
+    patterns:
+      - "HikariPool-1 - Start completed"
+    keywords: []
+  - name: PYTHON_IMPORT_FAILED
+    severity: high
+    component: runtime
+    patterns:
+      - "ModuleNotFoundError: No module named"
+    keywords: []
+  - name: PYTHON_READ_TIMEOUT
+    severity: high
+    component: client
+    patterns:
+      - "requests.exceptions.ReadTimeout:"
+    keywords: []
+  - name: PYTHON_READY
+    severity: low
+    component: runtime
+    patterns:
+      - "Application startup complete"
+    keywords: []
+  - name: GO_NIL_POINTER
+    severity: high
+    component: runtime
+    patterns:
+      - "panic: runtime error: invalid memory address"
+    keywords: []
+  - name: GO_DEADLINE
+    severity: high
+    component: client
+    patterns:
+      - "context deadline exceeded"
+    keywords: []
+  - name: GO_READY
+    severity: low
+    component: runtime
+    patterns:
+      - "listener ready"
+    keywords: []
+  - name: NODE_UPSTREAM_REFUSED
+    severity: high
+    component: client
+    patterns:
+      - "connect ECONNREFUSED"
+    keywords: []
+  - name: NODE_HEAP_EXHAUSTED
+    severity: high
+    component: runtime
+    patterns:
+      - "JavaScript heap out of memory"
+    keywords: []
+  - name: NODE_READY
+    severity: low
+    component: runtime
+    patterns:
+      - "server listening"
+    keywords: []
+  - name: NGINX_UPSTREAM_TIMEOUT
+    severity: high
+    component: gateway
+    patterns:
+      - "upstream timed out"
+    keywords: []
+  - name: HTTP_5XX
+    severity: high
+    component: gateway
+    patterns:
+      - "bad gateway"
+    keywords: []
+  - name: NGINX_OK
+    severity: low
+    component: gateway
+    patterns:
+      - "/health HTTP/1.1"
+    keywords: []
+  - name: PG_DEADLOCK
+    severity: high
+    component: database
+    patterns:
+      - "ERROR:  deadlock detected"
+    keywords: []
+  - name: PG_CONNECTION_LIMIT
+    severity: high
+    component: database
+    patterns:
+      - "too many clients already"
+    keywords: []
+  - name: PG_READY
+    severity: low
+    component: database
+    patterns:
+      - "database system is ready to accept connections"
+    keywords: []
+  - name: UNKNOWN
+    severity: unknown
+    component: unknown
+    patterns: []
+    keywords: []

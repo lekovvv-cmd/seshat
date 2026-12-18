@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "id": "go-deadline",
+  "service": "go",
+  "lines": [
+    "level=error msg=\"query failed: context deadline exceeded\" duration=250ms"
+  ],
+  "expect": [
+    {
+      "eventType": "GO_DEADLINE",
+      "severity": "high",
+      "service": "go",
+      "component": "client",
+      "hasDuration": true,
+      "count": 1
+    }
+  ]
+}

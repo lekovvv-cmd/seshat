@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "id": "nginx-gateway",
+  "service": "nginx",
+  "lines": [
+    "[REDACTED_IP] - - [01/Jan/2026:00:00:00 +0000] \"GET /orders HTTP/1.1\" 502 157"
+  ],
+  "expect": [
+    {
+      "eventType": "HTTP_5XX",
+      "severity": "high",
+      "service": "nginx",
+      "component": "gateway",
+      "httpStatus": 502,
+      "masks": "IP=1",
+      "count": 1
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "id": "java-pool",
+  "service": "java",
+  "lines": [
+    "java.sql.SQLTransientConnectionException: HikariPool-1 - Connection is not available, request timed out after 30000ms."
+  ],
+  "expect": [
+    {
+      "eventType": "JDBC_POOL_TIMEOUT",
+      "severity": "high",
+      "service": "java",
+      "component": "jdbc",
+      "count": 1
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "id": "postgresql-healthy",
+  "service": "postgresql",
+  "lines": [
+    "LOG:  database system is ready to accept connections"
+  ],
+  "expect": [
+    {
+      "eventType": "PG_READY",
+      "severity": "low",
+      "service": "postgresql",
+      "component": "database",
+      "count": 1
+    }
+  ]
+}
