@@ -13,6 +13,22 @@ import tempfile
 import time
 
 
+def cpu_seconds(proc):
+    """User plus kernel time of the server only, excluding the load driver."""
+    if os.name == "nt":
+        from ctypes import wintypes
+
+        created, exited, kernel, user = (ctypes.c_ulonglong() for _ in range(4))
+        if not ctypes.windll.kernel32.GetProcessTimes(
+                wintypes.HANDLE(int(proc._handle)), ctypes.byref(created), ctypes.byref(exited),
+                ctypes.byref(kernel), ctypes.byref(user)):
+            raise ctypes.WinError()
+        return (kernel.value + user.value) / 10_000_000
+    # /proc/PID/stat fields 14 and 15. The command in parentheses can contain spaces.
+    fields = Path(f"/proc/{proc.pid}/stat").read_text().rsplit(")", 1)[1].split()
+    return (int(fields[11]) + int(fields[12])) / os.sysconf("SC_CLK_TCK")
+
+
 def peak_bytes(proc):
     if os.name == "nt":
         from ctypes import wintypes
@@ -51,9 +67,9 @@ def bench(root, binary, rules, lines):
         'schema:\n  path: "./events.yaml"\nsecurity:\n  file_roots:\n    - "./logs"\n',
         encoding="utf-8")
     log = root / "logs" / "replay.log"
-    log.write_bytes(b"".join(
-        f"[bench] scenario {i % 8:04d} matched duration=12ms status=200 order_id={100000+i}\n".encode()
-        for i in range(lines)))
+    with log.open("wb", buffering=2**20) as stream:
+        for i in range(lines):
+            stream.write(f"[bench] scenario {i % 8:04d} matched duration=12ms status=200 order_id={100000+i}\n".encode())
     proc = subprocess.Popen([binary, "serve", "--config", "runtime.yaml"], cwd=root,
                             stdout=subprocess.DEVNULL, env={k: v for k, v in os.environ.items()
                                                            if not k.startswith("SESHAT_")})
@@ -83,6 +99,7 @@ def bench(root, binary, rules, lines):
             "config": {"path": "./logs/replay.log", "start_at": "beginning", "poll_interval_ms": 250}}))["source"]
         url = "/api/sources/" + source["id"]
         samples = []
+        initial_cpu = cpu_seconds(proc)
         start = time.perf_counter()
         request(url + "/start", {})
         while True:
@@ -92,16 +109,22 @@ def bench(root, binary, rules, lines):
             count = re.search(rb'seshat_source_lines_processed_total\{[^}]*\} (\d+)', metrics)
             if count and int(count[1]) == lines:
                 break
-            if time.perf_counter() - start > 240:
+            if count and int(count[1]) > lines:
+                raise AssertionError("source processed more lines than generated")
+            if time.perf_counter() - start > max(240, lines / 1000):
                 raise TimeoutError("replay did not finish")
-            time.sleep(.01)
+            time.sleep(.05 if lines >= 100000 else .01)
         elapsed = time.perf_counter() - start
+        cpu = cpu_seconds(proc) - initial_cpu
         peak = peak_bytes(proc)
         stats = json.loads(request("/api/stats"))
-        if stats["totalProcessed"] != lines or stats["unknownCount"] or stats["redactions"]["id"] != lines:
+        expected = {f"CASE_{i}": len(range(i, lines, 8)) for i in range(min(8, lines))}
+        if (stats["totalProcessed"] != lines or stats["unknownCount"] or stats["redactions"]["id"] != lines
+                or stats["byEventType"] != expected):
             raise AssertionError(stats)
         request(url + "/stop", {})
         return dict(rules=rules, lines=lines, seconds=round(elapsed, 4),
+                    cpu_seconds=round(cpu, 4), cpu_us_per_event=round(cpu * 1e6 / lines, 3),
                     lines_per_second=round(lines/elapsed), bytes_per_line=log.stat().st_size/lines,
                     peak_mib=round(peak/2**20, 2), scrapes=len(samples),
                     scrape_p95_ms=round(sorted(samples)[math.ceil(.95*len(samples))-1], 3))
@@ -117,13 +140,18 @@ def bench(root, binary, rules, lines):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--lines", type=int, default=10000)
+    parser.add_argument("--lines", type=int, nargs="+", default=[10000])
+    parser.add_argument("--rules", type=int, nargs="+", choices=(8, 128), default=[8, 128])
+    parser.add_argument("--binary", type=Path, default=Path("bin", "seshat.exe" if os.name == "nt" else "seshat"))
     parser.add_argument("--runs", type=int, default=3)
     args = parser.parse_args()
-    binary = Path("bin", "seshat.exe" if os.name == "nt" else "seshat").resolve(strict=True)
+    if args.runs < 1 or min(args.lines) < 1:
+        parser.error("runs and line counts must be positive")
+    binary = args.binary.resolve(strict=True)
     with tempfile.TemporaryDirectory() as work:
         root = Path(work)
         (root / "logs").mkdir()
         for run in range(args.runs):
-            for rules in [8, 128]:
-                print(json.dumps(bench(root, binary, rules, args.lines)), flush=True)
+            for lines in args.lines:
+                for rules in args.rules:
+                    print(json.dumps(bench(root, binary, rules, lines)), flush=True)

@@ -9,6 +9,43 @@ on:
       - main
 
 jobs:
+  synthetic-load:
+    name: Verify synthetic file ingestion
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: seshat-core-go/go.mod
+          cache: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Build current server
+        run: go build -o ../bin/seshat ./cmd/seshat
+        working-directory: seshat-core-go
+      - name: Verify 100k records on pull requests
+        if: github.event_name == 'pull_request'
+        run: python tools/bench-replay.py --lines 100000 --runs 1
+      - name: Compare the stage 29 baseline and current server on main
+        if: github.event_name == 'push'
+        shell: bash
+        run: |
+          baseline=fc8bd02bd4495686c2cc4e4094fb5a7315bc5877
+          git archive "$baseline" seshat-core-go | tar -x -C "$RUNNER_TEMP"
+          (cd "$RUNNER_TEMP/seshat-core-go" && go build -o "$RUNNER_TEMP/before" ./cmd/seshat)
+          for binary in "$RUNNER_TEMP/before" bin/seshat; do
+            echo "Testing $binary"
+            python tools/bench-replay.py --binary "$binary" --runs 1 --lines 100000
+            python tools/bench-replay.py --binary "$binary" --runs 1 --lines 1000000 --rules 8
+          done
+
   release-rehearsal:
     name: Verify alerts, upgrade and rollback
     runs-on: ubuntu-latest
