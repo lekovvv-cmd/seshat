@@ -57,6 +57,11 @@ for (const args of [["replay", release + "/incidents"], ["diff", "--baseline", r
   });
 }
 console.log("Incident replay passed. Semantic diff and replay detected both expected regressions.");
+assert.throws(() => run(["replay", release + "/incidents", "--candidate", release + "/candidate", "--schema", schema, "--json"]), error => {
+  assert.equal(error.status, 1);
+  assert.deepEqual(JSON.parse(error.stdout), JSON.parse(readFileSync("frontend/src/utils/releaseSample.json", "utf8")));
+  return true;
+});
 
 const taskiSchema = "examples/taski/events.yaml";
 run(["schema", "coverage", taskiSchema]);

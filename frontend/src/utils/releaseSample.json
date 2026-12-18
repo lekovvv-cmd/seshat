@@ -1,0 +1,65 @@
+{
+  "mode": "replay",
+  "passed": false,
+  "scenarios": 3,
+  "expected": {
+    "PAYMENT_PROVIDER_TIMEOUT": 1,
+    "PAYMENT_SUCCESS": 1,
+    "UNKNOWN": 1
+  },
+  "actual": {
+    "PAYMENT_PROVIDER_TIMEOUT": 1,
+    "PAYMENT_SUCCESS": 1,
+    "UNKNOWN": 1
+  },
+  "expectedSeries": 3,
+  "actualSeries": 3,
+  "changes": [
+    {
+      "id": "startup",
+      "status": "changed",
+      "lost": [
+        {
+          "eventType": "UNKNOWN",
+          "severity": "unknown",
+          "service": "billing",
+          "component": "unknown",
+          "count": 1
+        }
+      ],
+      "added": [
+        {
+          "eventType": "PAYMENT_PROVIDER_TIMEOUT",
+          "severity": "high",
+          "service": "billing",
+          "component": "payment",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "timeout",
+      "status": "changed",
+      "lost": [
+        {
+          "eventType": "PAYMENT_PROVIDER_TIMEOUT",
+          "severity": "high",
+          "service": "billing",
+          "component": "payment",
+          "masks": "TOKEN=1",
+          "count": 1
+        }
+      ],
+      "added": [
+        {
+          "eventType": "UNKNOWN",
+          "severity": "unknown",
+          "service": "billing",
+          "component": "unknown",
+          "masks": "TOKEN=1",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getConfigStatus, getRevision, compareSchema, getSchemaQuality, getStats, updateSchema } from "../api/client";
 import { UnknownExplorer } from "../components/UnknownExplorer";
+import { ReleaseDiff } from "../components/ReleaseDiff";
 import type { RuleDebuggerSeed, SchemaFocus } from "../App";
 import { Button } from "../components/Button";
 import { ClassifierPlayground } from "../components/ClassifierPlayground";
@@ -16,7 +17,7 @@ import { SectionHeader } from "../components/ui/SectionHeader";
 import { Tabs } from "../components/ui/Tabs";
 import { SchemaQualityPage } from "./SchemaQualityPage";
 
-type SchemaTab = "editor" | "quality" | "debugger" | "unknowns";
+type SchemaTab = "editor" | "quality" | "debugger" | "unknowns" | "release";
 
 type SchemaPageProps = {
   visible: boolean;
@@ -25,6 +26,7 @@ type SchemaPageProps = {
 
 const tabs = [
   { key: "editor", label: "Editor" },
+  { key: "release", label: "Release Diff" },
   { key: "quality", label: "Quality" },
   { key: "debugger", label: "Rule Debugger" },
   { key: "unknowns", label: "UNKNOWNs" }
@@ -220,11 +222,11 @@ export function SchemaPage({ visible, focus }: SchemaPageProps) {
 
   if (!visible) return null;
   return (
-    <div className="grid gap-5">
+    <div className="grid min-w-0 grid-cols-1 gap-5">
       <SectionHeader
         title="Schema"
         description="Edit classification rules and test them against log samples."
-        actions={
+        actions={activeTab !== "release" &&
           <Button onClick={refreshSchema}>Refresh</Button>
         }
       />
@@ -260,7 +262,7 @@ export function SchemaPage({ visible, focus }: SchemaPageProps) {
         <Alert title="Unapplied changes" tone="warning">The runtime uses the last applied schema. Review your draft in the editor before applying it.</Alert>
       ) : null}
 
-      {writeBlockReason ? (
+      {writeBlockReason && activeTab !== "release" ? (
         <Alert title={configStatus?.security.read_only ? "Read-only runtime" : "Admin token required"} tone="warning">
           {writeBlockReason}
         </Alert>
@@ -270,6 +272,8 @@ export function SchemaPage({ visible, focus }: SchemaPageProps) {
       {status && <Alert title={status} tone="success" />}
 
       <Tabs tabs={tabs} active={activeTab} onChange={setActiveTab} ariaLabel="Schema sections" />
+
+      {activeTab === "release" && <ReleaseDiff/>}
 
       {activeTab === "editor" && <Card>
         <div className="flex flex-wrap gap-3 items-center">
