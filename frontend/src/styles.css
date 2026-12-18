@@ -181,4 +181,5 @@
   .panel-title { padding: 0 14px; }
   .menu-note { max-width: 185px; }
   .section-tabs { gap: 12px; font-size: 13px; }
+  .section-tabs[aria-label="Schema sections"] { flex-wrap: wrap; row-gap: 2px; }
 }

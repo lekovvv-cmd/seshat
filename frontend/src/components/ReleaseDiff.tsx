@@ -91,13 +91,11 @@ export function ReleaseDiff() {
       const report = parseReport(JSON.parse(await file.text()));
       if (current !== generation.current) return;
       const loaded = { name: file.name, report };
-      if (side === "first") reset(loaded);
-      else {
-        setSecond(loaded);
-        setError("");
-        setQuery("");
-        setSelected("");
-      }
+      if (side === "first") setFirst(loaded);
+      else setSecond(loaded);
+      setError("");
+      setQuery("");
+      setSelected("");
     } catch {
       if (current === generation.current) setError("Choose a Seshat diff or replay JSON report up to 8 MiB.");
     }
@@ -112,9 +110,9 @@ export function ReleaseDiff() {
   return <Card className="grid grid-cols-1 gap-4" role="region" aria-label="Release comparison">
     <CardHeader title="Release Diff" description="Inspect CLI reports locally. Files stay in this browser."
       actions={<>
-        <Button variant="primary" onClick={() => open("first")}><FileUp size={16}/>{first ? "Replace report" : "Open report"}</Button>
+        <Button variant="primary" onClick={() => open("first")}><FileUp size={16}/>{second ? "First file" : first ? "Replace" : "Open report"}</Button>
         {first ? <>
-          <Button onClick={() => open("second")}><GitCompare size={16}/>{second ? "Replace second" : "Compare report"}</Button>
+          <Button onClick={() => open("second")}><GitCompare size={16}/>{second ? "Second file" : "Compare report"}</Button>
           <Button onClick={() => reset()}><X size={15}/> Clear</Button>
         </> : <Button onClick={() => reset({ name: "Synthetic payment example", report: parseReport(sample) })}>Try example</Button>}
       </>}/>

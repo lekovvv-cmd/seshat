@@ -55,5 +55,10 @@ test("Release Diff compares reports and exports a working prohibition", async ({
   await load("Open report", json("clean.json", JSON.parse(good.stdout)));
   await expect(panel).toContainText("No differences reported");
   await expect(panel).toContainText("Passed");
+  await load("Compare report", json("second.json", report));
+  await load("First file", json("another.json", report));
+  await expect(panel).toContainText("another.json");
+  await expect(panel).toContainText("second.json");
+  await expect(page.getByRole("tab",{name:"UNKNOWNs"})).toBeInViewport();
   expect(errors).toEqual([]);
 });
