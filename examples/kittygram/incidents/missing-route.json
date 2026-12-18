@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "id": "missing-route",
+  "service": "kittygram",
+  "lines": [
+    "[REDACTED_IP] - - [01/Jan/2026:00:00:00 +0000] \"GET /api/missing/ HTTP/1.1\" 404 179 \"-\" \"seshat-pilot/missing-route\" \"-\""
+  ],
+  "expect": [
+    {
+      "eventType": "ROUTE_NOT_FOUND",
+      "severity": "medium",
+      "service": "kittygram",
+      "component": "gateway",
+      "httpStatus": 404,
+      "masks": "IP=1",
+      "count": 1
+    }
+  ]
+}

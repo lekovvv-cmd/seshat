@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "id": "invalid-user",
+  "service": "kittygram",
+  "lines": [
+    "[REDACTED_IP] - - [01/Jan/2026:00:00:00 +0000] \"POST /api/users/ HTTP/1.1\" 400 79 \"-\" \"seshat-pilot/invalid-user\" \"-\""
+  ],
+  "expect": [
+    {
+      "eventType": "USER_INVALID",
+      "severity": "medium",
+      "service": "kittygram",
+      "component": "gateway",
+      "httpStatus": 400,
+      "masks": "IP=1",
+      "count": 1
+    }
+  ]
+}

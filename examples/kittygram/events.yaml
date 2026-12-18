@@ -1,0 +1,51 @@
+version: "0.1.0"
+
+# For the HTTP/1.1 access records in this pilot only.
+events:
+  - name: USER_INVALID
+    severity: medium
+    component: gateway
+    patterns:
+      - 'HTTP/1.1" 400'
+    examples:
+      positive:
+        - '"GET /api/cats/ HTTP/1.1" 400 42'
+      negative:
+        - '"GET /api/cats/ HTTP/1.1" 200 42'
+
+  - name: AUTH_REQUIRED
+    severity: medium
+    component: gateway
+    patterns:
+      - 'HTTP/1.1" 401'
+    examples:
+      positive:
+        - '"GET /api/cats/ HTTP/1.1" 401 42'
+      negative:
+        - '"GET /api/cats/ HTTP/1.1" 200 42'
+
+  - name: ROUTE_NOT_FOUND
+    severity: medium
+    component: gateway
+    patterns:
+      - 'HTTP/1.1" 404'
+    examples:
+      positive:
+        - '"GET /api/cats/ HTTP/1.1" 404 42'
+      negative:
+        - '"GET /api/cats/ HTTP/1.1" 200 42'
+
+  - name: HTTP_5XX
+    severity: high
+    component: gateway
+    patterns:
+      - 'bad gateway'
+    examples:
+      positive:
+        - '"GET /api/cats/ HTTP/1.1" 502 42'
+      negative:
+        - '"GET /api/cats/ HTTP/1.1" 200 42'
+
+  - name: UNKNOWN
+    severity: unknown
+    component: unknown

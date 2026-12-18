@@ -66,3 +66,11 @@ assert.equal(taski.passed, true);
 assert.equal(taski.actual.HTTP_5XX, 2);
 assert.equal(taski.actual.TASK_NOT_FOUND, 2);
 console.log("Taski replay passed for all 13 scenarios.");
+
+const kittySchema = "examples/kittygram/events.yaml";
+run(["schema", "coverage", kittySchema]);
+const kitty = JSON.parse(run(["replay", "examples/kittygram/incidents", "--schema", kittySchema, "--json"]));
+assert.equal(kitty.scenarios, 6);
+assert.equal(kitty.passed, true);
+assert.equal(kitty.actual.ROUTE_NOT_FOUND, 2);
+console.log("Kittygram replay passed for all 6 scenarios.");

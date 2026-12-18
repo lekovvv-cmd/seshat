@@ -5,8 +5,9 @@ import time
 from http.client import HTTPConnection
 
 
-def exercise(host, outage):
+def exercise(host, outage, build):
     results = {}
+    prefix = "/api/" if build == "kittygram" else "/api/tasks/"
 
     def request(name, method, path, expected, body=None, auth=None):
         headers = {"Host": "localhost", "User-Agent": "seshat-pilot/" + name,
@@ -23,7 +24,7 @@ def exercise(host, outage):
                     if attempt == 9:
                         raise
                     time.sleep(0.5)
-            connection.request(method, "/api/tasks/" + path,
+            connection.request(method, prefix + path,
                                None if body is None else json.dumps(body), headers)
             response = connection.getresponse()
             data = response.read()
@@ -36,7 +37,15 @@ def exercise(host, outage):
             connection.close()
 
     if outage:
-        request("upstream-down", "GET", "", 502)
+        request("upstream-down", "GET", "cats/" if build == "kittygram" else "", 502)
+        return results
+
+    if build == "kittygram":
+        request("cats-anonymous", "GET", "cats/", 401)
+        request("achievements-anonymous", "GET", "achievements/", 401)
+        request("invalid-user", "POST", "users/", 400, {})
+        request("missing-route", "GET", "missing/", 404)
+        request("retired-route", "GET", "retired/", 404)
         return results
 
     if request("empty-list", "GET", "", 200) != []:
@@ -52,7 +61,8 @@ def exercise(host, outage):
     request("missing-token-value", "GET", "", 401, auth="Token")
     # This pinned build returns a server error on lookup. Preserve the observed
     # incident separately from the rejected malformed header above.
-    request("token-lookup-error", "GET", "", 500, auth="Token synthetic-invalid")
+    request("token-lookup-error", "GET", "", 401 if build == "fixed" else 500,
+            auth="Token synthetic-invalid")
     request("wrong-method", "PUT", "", 405, {})
     request("missing-task", "GET", "999/", 404)
     request("delete", "DELETE", path, 200)
@@ -61,5 +71,5 @@ def exercise(host, outage):
 
 
 if __name__ == "__main__":
-    print(json.dumps({host: exercise(host, sys.argv[1] == "outage")
+    print(json.dumps({host: exercise(host, sys.argv[1] == "outage", sys.argv[2])
                       for host in ("baseline", "candidate")}))

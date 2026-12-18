@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "id": "cats-anonymous",
+  "service": "kittygram",
+  "lines": [
+    "[REDACTED_IP] - - [01/Jan/2026:00:00:00 +0000] \"GET /api/cats/ HTTP/1.1\" 401 58 \"-\" \"seshat-pilot/cats-anonymous\" \"-\""
+  ],
+  "expect": [
+    {
+      "eventType": "AUTH_REQUIRED",
+      "severity": "medium",
+      "service": "kittygram",
+      "component": "gateway",
+      "httpStatus": 401,
+      "masks": "IP=1",
+      "count": 1
+    }
+  ]
+}
