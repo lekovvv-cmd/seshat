@@ -12,6 +12,10 @@ The same job checks schema examples and replays 13 masked Taski scenarios and si
 
 The [Taski branch workflow](https://github.com/lekovvv-cmd/taski/blob/4a3375d1787ecfe00025f33ab59e5333bcddce88/.github/workflows/monitoring.yml) checks out a specific Seshat commit for the verifier, probe, original expectations and approved transition. It builds the proposed backend on the runner, tests authentication and runs both positive and negative checks with pinned gateways. An unexpected pass on a deliberately broken gateway fails the job. The workflow has read-only repository permissions and no deployment step. Review changes to its pin and workflow separately from backend changes.
 
+## Release Gate
+
+The [reusable workflow](../.github/workflows/release-gate.yml) verifies the [complete synthetic candidate](../examples/gate/candidate) through the composite Action. The tag workflow requires this job before packaging. The Action tests also check an approved 502 to 503 transition, a blocked candidate, annotations and JSON results. Build and Test runs the [rollback rehearsal](release-gate.md#roll-back).
+
 ## Incident library and score
 
 Go tests export the [incident library](monitoring-score.md), replay all 18 cases and verify missing inputs, empty recordings, duplicates, alarm counts and schema changes. `npm run scenarios` checks the compiled CLI against the reference and the deliberately broken Go candidate. It requires the exact missed deadline and startup false alarm.

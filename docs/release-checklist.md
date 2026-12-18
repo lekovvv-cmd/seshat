@@ -10,6 +10,8 @@ npm run build:cli
 npm run test:all
 npm run scenarios
 ./bin/seshat score --json
+./bin/seshat gate --candidate examples/gate/candidate --json
+python tools/verification/gate.py
 python tools/verification/faults.py
 python tools/bench-replay.py --runs 1 --lines 100000
 python tools/bench-replay.py --runs 1 --lines 1000000 --rules 8
@@ -84,6 +86,8 @@ npm run build:cli
 ```
 
 ## Release artifacts
+
+Keep the passing [gate report](release-gate.md) with the candidate revision and any reviewed transition. Confirm that restoring the prior recordings and removing the transition restores the prior decision. Verify the tagged package job depends on the gate and stop on any nonzero exit.
 
 Run the [solo release check](packaging.md#solo-release-check) on Windows and Linux amd64. Confirm four detected faults and three passing controls on each platform. Keep the archive checksum, version and results together.
 

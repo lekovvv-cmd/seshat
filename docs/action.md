@@ -60,7 +60,8 @@ Treat this as a test of cooperative application changes. For untrusted code, sep
 
 ## Inputs and outputs
 
-- Supply `schema`, `candidate` and exactly one of `incidents` (replay) or `baseline` (diff). Paths resolve from the job workspace. Both modes accept an optional reviewed `contract`. Diff also accepts `service` and `candidate-schema`.
+- For the [Release Gate](release-gate.md#enforce-in-github-actions) set `gate: 'true'` and supply a `candidate` directory. Optional inputs are `library`, `schema` and `review`. Use the version pinned in the gate example. The older replay example above predates gate support.
+- For diff or replay supply `schema`, `candidate` and exactly one of `incidents` (replay) or `baseline` (diff). Paths resolve from the job workspace. Both modes accept an optional reviewed `contract`. Diff also accepts `service` and `candidate-schema`.
 - The step writes a Markdown job summary and up to ten error annotations. It does not post a PR comment. The table shows up to 40 scenarios and four signals per cell. Inspect the JSON for full signal dimensions and counts.
 - `verdict` is `pass`, `fail` or `error` for CLI outcomes 0, 1 or 2. `report` is a runner-local JSON file path for pass and fail. Invalid input fails the step without a report. Setup failures can occur before any outputs exist.
 - Reports contain scenario IDs and labels. Keep them free of private data. Upload only reviewed reports with suitable access and retention. Avoid uploading the recordings themselves.

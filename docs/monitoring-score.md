@@ -47,7 +47,7 @@ To test a change, edit a copy of the schema and run `./bin/seshat score --librar
 - A control with any high or critical event counts once as a `false_alarm`. Other control differences are `changed`. An exact match is `clean`. A missing success signal or an UNKNOWN control result can fail the comparison without being an alarm.
 - `lost` and `added` record all differences. An extra duplicate can leave detection at 100% and still fail the strict comparison.
 - With `--candidate`, a missing file is `untested`. An empty file is a completed test with zero events. A missing fault recording therefore differs from a recording proving that no signal appeared. Without `--candidate`, all selected reviewed lines are processed.
-- Exit 0 requires complete, exact agreement. Exit 1 indicates changes or missing coverage. Exit 2 indicates invalid input or an execution error. No release policy or deployment is configured by this command.
+- Exit 0 requires complete, exact agreement. Exit 1 indicates changes or missing coverage. Exit 2 indicates invalid input or an execution error. Use the [Release Gate](release-gate.md) to enforce complete candidate coverage and apply exact reviewed transitions.
 
 ## Extend the library
 

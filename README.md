@@ -25,6 +25,10 @@ Build once with `npm run build:cli`. The CLI includes [12 synthetic faults and s
 
 The first command checks the bundled reference. The second intentionally exits 1. It catches a missed deadline and a false alarm despite unchanged event totals. Use `./bin/seshat library --out trial` to export the schema, incidents and editable candidate files.
 
+## Block a monitoring regression
+
+Run `./bin/seshat gate --candidate examples/gate/candidate` to check a complete set of 18 synthetic recordings. The [Release Gate](docs/release-gate.md) requires exact signals and full coverage before tagged CLI packaging. Use an explicit review for an intentional transition. Run `python tools/verification/gate.py` to exercise failures and rollback locally.
+
 ## Try a release comparison
 
 From the repository root with Node.js 20+ and Go 1.25+, build the CLI and run the [three payment scenarios](docs/verification.md).

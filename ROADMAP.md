@@ -24,11 +24,11 @@ One maintainer can develop and verify Seshat with generated data, local archives
 | 31 · Load testing | Verified on Linux amd64 | [Process 100,000 and 1,000,000 generated events](docs/benchmarks.md#synthetic-load). Verify per-type totals and masking. Compare CPU, peak memory, throughput and scrape latency before and after optimization. |
 | 32 · Incident library | 18 scenarios verified | [Export 12 synthetic faults and six controls](docs/monitoring-score.md#run-the-synthetic-suite) for Java, Python, Go, Node.js, Nginx and PostgreSQL. Replay the reviewed inputs and exported recordings. |
 | 33 · Monitoring score | Verified in the CLI | [Score detected faults](docs/monitoring-score.md#interpret-the-report), missed signals, false alarms and untested cases. Reproduce the missed Go deadline and false alarm even when totals match. |
-| 34 · Release gate | Next | Let a repository block a release on a missed incident or unexpected signal. Require explicit review of accepted changes and test the rollback path. |
+| 34 · Release gate | CLI and CI implemented | [Require complete recordings](docs/release-gate.md) before tagged packaging. Reject missed faults, false alarms and extra signals. Rehearse exact reviewed changes and rollback. |
 
 ### Solo release decision
 
-Run the [archive check](docs/packaging.md#solo-release-check) on each candidate. Keep the five-minute target for a manual setup rehearsal separate from automated execution time. Before distributing a build, repeat the [fresh rehearsal](docs/rehearsal.md) against the previous accepted build, run the [release checklist](docs/release-checklist.md) and resolve any missed fault or unexpected failure. No outside recruitment or feedback is required.
+Run the [release gate](docs/release-gate.md) on the candidate and keep its passing report for rollback. Run the [archive check](docs/packaging.md#solo-release-check) on each candidate. Keep the five-minute target for a manual setup rehearsal separate from automated execution time. Before distributing a build, repeat the [fresh rehearsal](docs/rehearsal.md) against the previous accepted build, run the [release checklist](docs/release-checklist.md) and resolve any missed fault or unexpected failure. No outside recruitment or feedback is required.
 
 Preserve local classification, masking, bounded metric labels and optional infrastructure. Before a wider rollout, repeat the [benchmarks](docs/benchmarks.md) under representative load and review the [deployment limits](docs/roadmap-checks.md#release-limits).
 
