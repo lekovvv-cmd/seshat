@@ -9,6 +9,44 @@ on:
       - main
 
 jobs:
+  action-test:
+    name: Verify the composite action
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Replay a passing baseline
+        id: control
+        uses: ./
+        with:
+          schema: examples/packs/payment/events.yaml
+          incidents: examples/release/incidents
+          candidate: examples/release/baseline
+          contract: examples/release/checks.json
+      - name: Negative control (two intentional regressions)
+        id: broken
+        continue-on-error: true
+        uses: ./
+        with:
+          schema: examples/packs/payment/events.yaml
+          baseline: examples/release/baseline
+          candidate: examples/release/candidate
+          contract: examples/release/checks.json
+      - name: Assert both verdicts and the exact changed scenarios
+        env:
+          CONTROL: ${{ steps.control.outputs.verdict }}
+          BROKEN: ${{ steps.broken.outputs.verdict }}
+          OUTCOME: ${{ steps.broken.outcome }}
+          REPORT: ${{ steps.broken.outputs.report }}
+        run: |
+          test "$CONTROL" = pass
+          test "$BROKEN" = fail
+          test "$OUTCOME" = failure
+          jq -e '(.passed == false) and ([.changes[] | [.id,.status]] == [["startup","forbidden"],["timeout","changed"]])' "$REPORT"
+
   build-test:
     name: Build and Test
     runs-on: ubuntu-latest

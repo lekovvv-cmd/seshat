@@ -1,0 +1,45 @@
+name: Seshat release verification
+description: Compare semantic signals or replay reviewed incidents against candidate logs.
+inputs:
+  schema:
+    description: Path to the reviewed event schema
+    required: true
+  candidate:
+    description: Candidate log file or directory
+    required: true
+  incidents:
+    description: Reviewed JSON file or directory for replay (choose incidents or baseline)
+  baseline:
+    description: Baseline log file or directory for diff
+  contract:
+    description: Optional reviewed transitions and checks
+  service:
+    description: Optional service override for diff
+  candidate-schema:
+    description: Optional second schema for diff
+outputs:
+  report:
+    description: Absolute path to a JSON report for pass or regression
+    value: ${{ steps.verify.outputs.report }}
+  verdict:
+    description: pass, fail or error
+    value: ${{ steps.verify.outputs.verdict }}
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-go@v6
+      with:
+        go-version: '1.25.x'
+        cache: false
+    - id: verify
+      shell: bash
+      env:
+        SESHAT_SCHEMA: ${{ inputs.schema }}
+        SESHAT_CANDIDATE: ${{ inputs.candidate }}
+        SESHAT_INCIDENTS: ${{ inputs.incidents }}
+        SESHAT_BASELINE: ${{ inputs.baseline }}
+        SESHAT_CONTRACT: ${{ inputs.contract }}
+        SESHAT_SERVICE: ${{ inputs.service }}
+        SESHAT_NEXT_SCHEMA: ${{ inputs.candidate-schema }}
+        GOWORK: 'off'
+      run: python3 -I "$GITHUB_ACTION_PATH/tools/action.py"
