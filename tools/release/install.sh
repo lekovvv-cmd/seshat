@@ -12,7 +12,7 @@ mkdir -p "$prefix/releases"
 target="$prefix/releases/$tag"
 test ! -e "$target" || { echo "Already installed $tag" >&2; exit 1; }
 stage=$(mktemp -d "$prefix/releases/.install.XXXXXX")
-cp seshat seshat.yaml events.yaml TAG SHA256SUMS LICENSE sbom.json install.sh rollback.sh "$stage/"
+cp seshat seshat.yaml events.yaml QUICKSTART.md TAG SHA256SUMS LICENSE sbom.json install.sh rollback.sh "$stage/"
 chmod 700 "$stage/seshat" "$stage/install.sh" "$stage/rollback.sh"
 (cd "$stage" && sha256sum -c SHA256SUMS && ./seshat config doctor ./seshat.yaml)
 mv -T "$stage" "$target"

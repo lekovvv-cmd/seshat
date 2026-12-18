@@ -1,0 +1,18 @@
+# Verify one incident offline
+
+From a fresh extracted directory, check the supplied SHA256SUMS first. Use PowerShell 7 or a Linux shell. Replace `./seshat` with `./seshat.exe` on Windows.
+
+```sh
+./seshat version
+echo '[billing] ERROR payment failed: provider timeout' > before.txt
+./seshat capture --input before.txt --out timeout.json --id timeout --schema events.yaml
+./seshat replay timeout.json --schema events.yaml
+echo '[billing] INFO started' > after.txt
+./seshat replay timeout.json --schema events.yaml --candidate after.txt --json > report.json
+```
+
+Open timeout.json before trusting it. Check that the event is PAYMENT_PROVIDER_TIMEOUT, the severity is high and the service is billing. The first replay passes. The final replay deliberately exits 1 because the candidate lost the timeout. Check report.json for the lost signal. An input or execution error exits 2.
+
+Keep reviewed expectations separate from candidate logs. Use synthetic data for this exercise. Capture refuses to overwrite a file. Use a new directory when repeating the example.
+
+[GitHub Action and PR checks](https://github.com/lekovvv-cmd/seshat/blob/main/docs/action.md) · [Monitoring contracts](https://github.com/lekovvv-cmd/seshat/blob/main/docs/verification.md)

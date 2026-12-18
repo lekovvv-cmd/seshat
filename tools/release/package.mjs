@@ -26,7 +26,8 @@ for (const os of ["linux","windows"]) {
   mkdirSync(dir,{recursive:true});
   const exe = os === "windows" ? "seshat.exe" : "seshat";
   const file = join(dir,exe);
-  const assets = {"seshat.yaml":"tools/release/minimal.yaml","events.yaml":"examples/events.yaml",LICENSE:"LICENSE"};
+  const assets = {"seshat.yaml":"tools/release/minimal.yaml","events.yaml":"examples/events.yaml",
+    "QUICKSTART.md":"tools/release/QUICKSTART.md",LICENSE:"LICENSE"};
   if (os === "linux") Object.assign(assets,{"install.sh":"tools/release/install.sh","rollback.sh":"tools/release/rollback.sh"});
   const names = [exe,"TAG","sbom.json",...Object.keys(assets)];
   assert.ok(readdirSync(dir).every(n => names.includes(n) || n==="SHA256SUMS"), "Unexpected file in package");
