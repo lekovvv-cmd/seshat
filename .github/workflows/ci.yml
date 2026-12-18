@@ -26,26 +26,26 @@ jobs:
           incidents: examples/release/incidents
           candidate: examples/release/baseline
           contract: examples/release/checks.json
-      - name: Negative control (two intentional regressions)
-        id: broken
-        continue-on-error: true
-        uses: ./
-        with:
-          schema: examples/packs/payment/events.yaml
-          baseline: examples/release/baseline
-          candidate: examples/release/candidate
-          contract: examples/release/checks.json
-      - name: Assert both verdicts and the exact changed scenarios
+      - name: Assert intentional failures without annotating the PR as broken
         env:
           CONTROL: ${{ steps.control.outputs.verdict }}
-          BROKEN: ${{ steps.broken.outputs.verdict }}
-          OUTCOME: ${{ steps.broken.outcome }}
-          REPORT: ${{ steps.broken.outputs.report }}
+          SESHAT_SCHEMA: examples/packs/payment/events.yaml
+          SESHAT_BASELINE: examples/release/baseline
+          SESHAT_CANDIDATE: examples/release/candidate
+          SESHAT_CONTRACT: examples/release/checks.json
         run: |
           test "$CONTROL" = pass
-          test "$BROKEN" = fail
-          test "$OUTCOME" = failure
-          jq -e '(.passed == false) and ([.changes[] | [.id,.status]] == [["startup","forbidden"],["timeout","changed"]])' "$REPORT"
+          scratch=$(mktemp -d)
+          export GITHUB_STEP_SUMMARY="$scratch/summary" GITHUB_OUTPUT="$scratch/outputs"
+          rc=0
+          python3 -I tools/action.py > "$scratch/annotations" || rc=$?
+          test "$rc" = 1
+          grep -qx 'verdict=fail' "$scratch/outputs"
+          grep -q 'startup (forbidden)' "$scratch/annotations"
+          grep -q 'timeout (changed)' "$scratch/annotations"
+          grep -q '2 failures' "$scratch/summary"
+          report=$(sed -n 's/^report=//p' "$scratch/outputs")
+          jq -e '(.passed == false) and ([.changes[] | [.id,.status]] == [["startup","forbidden"],["timeout","changed"]])' "$report"
 
   build-test:
     name: Build and Test
@@ -79,6 +79,9 @@ jobs:
 
       - name: Build CLI
         run: npm run build:cli
+
+      - name: Check archive permissions
+        run: go test ./tools/release/archive.go ./tools/release/archive_test.go
 
       - name: Verify demo scenarios
         run: npm run scenarios
