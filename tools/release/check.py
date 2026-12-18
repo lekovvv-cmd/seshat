@@ -17,7 +17,7 @@ def verify_digest(path, manifest):
         raise ValueError(f"Missing, duplicate or wrong checksum for {path.name}")
 
 
-def unpack(release, work):
+def unpack(release, work, *, require_quickstart=True):
     system = platform.system().lower()
     if system not in ("windows", "linux") or platform.machine().lower() not in ("amd64", "x86_64"):
         raise ValueError("This check requires Windows or Linux amd64")
@@ -28,8 +28,10 @@ def unpack(release, work):
         bundle.extractall(work, filter="data")
     folder = work / name
     exe = folder / ("seshat.exe" if system == "windows" else "seshat")
-    for path in (exe, folder / "events.yaml", folder / "TAG", folder / "QUICKSTART.md"):
+    for path in (exe, folder / "events.yaml", folder / "TAG"):
         verify_digest(path, folder / "SHA256SUMS")
+    if require_quickstart:
+        verify_digest(folder / "QUICKSTART.md", folder / "SHA256SUMS")
     if (folder / "TAG").read_text().strip() != release.name:
         raise ValueError("Archive tag does not match the release directory")
     return exe

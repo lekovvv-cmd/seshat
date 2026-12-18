@@ -9,6 +9,34 @@ on:
       - main
 
 jobs:
+  release-rehearsal:
+    name: Verify alerts, upgrade and rollback
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: seshat-core-go/go.mod
+          cache: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Replay frozen application scenarios on pull requests
+        if: github.event_name == 'pull_request'
+        run: python tools/verification/run.py
+      - name: Capture disposable services and verify live Prometheus on main
+        if: github.event_name == 'push'
+        run: python tools/verification/run.py --fresh
+
   action-test:
     name: Verify the composite action
     runs-on: ubuntu-latest
