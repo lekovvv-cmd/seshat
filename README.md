@@ -26,6 +26,8 @@ Replay passes. The example candidate deliberately fails with exit code 1. A time
 
 In the [Taski pilot](docs/taski-pilot.md), all 13 HTTP status checks passed on both gateways. Semantic Diff and Incident Replay caught the two missing 404 records. Replay the reviewed examples offline or reproduce the change with an isolated Docker stack.
 
+When a fix changes an expected signal, require the exact transition with [`--contract`](docs/verification.md#monitoring-contracts). In the second Taski build, the token lookup correctly changed from 500 to 401. Both commands accepted that change and still flagged the missing 404s.
+
 ## Runtime
 
 ```txt

@@ -23,9 +23,9 @@ On Linux use `npm`, `./bin/seshat` and `python3`. Expect the following summary a
 13 matching HTTP statuses per gateway
 baseline: 13 access records
 candidate: 11 access records
-replay: 0 regressions
-diff: 2 regressions missing-task read-deleted
-replay: 2 regressions missing-task read-deleted
+replay: 0 differences approved []
+diff: 2 differences missing-task read-deleted approved []
+replay: 2 differences missing-task read-deleted approved []
 ```
 
 ## Experiment
@@ -52,4 +52,28 @@ The reference is a human-reviewed expectation per scenario, including service, c
 - Before the classifier change, all 13 Nginx lines lacked a typed HTTP status. The closing quote after the HTTP version prevented extraction. The corrected classifier read all 13 statuses and distinguished the two server errors.
 - The pinned backend rejected an incomplete authentication header with 401 but returned 500 on an invalid token lookup. The image configures token authentication without installing the Django token app. The 500 fixture preserves evidence of a fault. A fixed Taski build should be evaluated separately and its new outcome reviewed before changing the contract.
 - Traffic and identifiers are synthetic. Before writing temporary files the runner replaces the Docker client address with a documentation IP. The committed examples use a mask marker, a fixed timestamp and synthetic task paths. The harness removes its temporary files and Compose project on normal completion or handled failure. If forcibly interrupted, use the exact project name printed at launch with `docker compose -p <printed-project> -f tools/taski/compose.yaml down --volumes`.
-- This exercise compares two gateway configurations on one pinned backend. It establishes detection of the injected fault on these requests only. Keep the next independent Taski build for evaluation. Freeze the expectations first, then investigate every changed signal before updating them. Production accuracy, alert firing and adoption by other teams remain open.
+- The original exercise compared two gateway configurations on one pinned backend. Production accuracy, alert firing and adoption by other teams remain open.
+
+## Follow-up with two builds and a second application · 2026-12-18
+
+The [Taski fix](https://github.com/lekovvv-cmd/taski/commit/ed5391e7219c9e0ca39b4e0594b165828f552ff6) adds the Django token app and tests authentication on a fresh database. To reproduce, check out that revision in a separate Taski directory. Build the image from its backend, then run the pilot from Seshat. The runner migrates a fresh database for each build. It never uses the host application's database.
+
+```powershell
+docker build -t taski-contract:local ../taski/backend
+docker run --rm --network none taski-contract:local python manage.py test api
+py tools/taski/pilot.py --fixed-image taski-contract:local
+py tools/taski/pilot.py --kittygram
+```
+
+Adjust the sibling directory to your checkout. The baseline image is pinned by digest in Compose. The candidate comes from the local image. Both use the same pinned gateway and the same 13 scenarios. The test freezes the original 500 expectation and supplies the [reviewed 500 to 401 transition](../examples/taski/token-fix.json) separately.
+
+| Candidate compared with the original control | Semantic Diff and Incident Replay |
+| --- | --- |
+| Original backend, filtered gateway | Both report two lost 404s. |
+| Fixed backend, normal gateway, no rule | Both report exactly one change in token lookup. |
+| Fixed backend, normal gateway, rule enabled | Both approve the required change and pass. |
+| Fixed backend, filtered gateway, rule enabled | Both approve the fix and fail on the same two lost 404s. |
+
+The [Taski branch CI run](https://github.com/lekovvv-cmd/taski/actions/runs/50232264711) reproduced all four results. The branch also ran two Django tests covering an unknown token, a valid token and anonymous access. Adopting the fix in a deployed Taski instance requires applying the token app migrations.
+
+The [Kittygram override](../tools/taski/kittygram.yaml) uses its own pinned backend and gateway. Its six [reviewed scenarios](../examples/kittygram/incidents) cover anonymous access to cats and achievements, invalid user input, two unknown routes and a stopped backend. All six responses matched across gateways. The control produced six access records. Both checks identified exactly `missing-route` and `retired-route` in the four-record candidate. This second experiment uses one Kittygram build and synthetic requests.

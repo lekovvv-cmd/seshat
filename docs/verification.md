@@ -62,6 +62,26 @@ Write one `.txt` or `.log` per scenario in each flat directory. Match by filenam
 - Both commands fail on missing and additional scenarios. The report lists each lost and added signal with its count. `expectedSeries` and `actualSeries` count distinct combinations of event type, severity, component and service before runtime label limits. They estimate potential series growth for the event counter.
 - Use up to 1,000 files per directory, 8 MiB per file, 10,000 nonblank records per scenario and 16,384 UTF-8 bytes per line. Blank log lines are skipped. Always pass the intended schema in CI. The development default is `examples/events.yaml`.
 
+### Monitoring contracts
+
+Use `--contract` on `diff` or `replay` to require an intentional change while keeping all other checks strict. The [Taski rule](../examples/taski/token-fix.json) requires one masked `HTTP_5XX` with status 500 to become one masked `AUTH_FAILED` with status 401 in the `token-lookup-error` scenario. A stale 500, an empty recording, a duplicate 401 or a lost IP mask all fail.
+
+Try a single corrected recording after building the CLI. This PowerShell example uses a documentation address and a temporary file.
+
+```powershell
+$sample = New-TemporaryFile
+try {
+  Set-Content -LiteralPath $sample.FullName -Encoding ascii -Value '192.0.2.1 - - "GET /api/tasks/ HTTP/1.1" 401 42'
+  ./bin/seshat.exe replay examples/taski/incidents/token-lookup-error.json --schema examples/taski/events.yaml --candidate $sample.FullName --contract examples/taski/token-fix.json --json
+} finally {
+  Remove-Item -LiteralPath $sample.FullName
+}
+```
+
+Keep the contract separately reviewed and pinned with the baseline. A version 1 document has a nonempty `transitions` array with one rule per unique scenario ID. Each rule has an `id`, a complete `from` array and a complete `to` array using the incident's signal-count format. The arrays must differ and both must contain signals. Order is irrelevant. For a direct diff between two individual files the scenario ID is `single`. Replay uses the incident ID.
+
+The original totals remain in `expected` and `actual`. The report lists satisfied transitions in `approved` and violations in `changes`. A `baseline_mismatch` compares the required source with the observed baseline or reviewed incident expectation. A `candidate_mismatch` compares the required destination with the recording. A rule absent from both sides fails as `unobserved`. Checks without a rule retain exact comparison. Retire a transition when the corrected baseline is adopted.
+
 ### CI behavior
 
 Run after building the CLI and collecting candidate logs. Keep reviewed incidents in a trusted baseline. Check the process status even if you save the JSON report.
@@ -73,8 +93,8 @@ Run after building the CLI and collecting candidate logs. Keep reviewed incident
 
 | Exit | Meaning |
 | --- | --- |
-| 0 | All scenarios matched or a draft was saved. |
-| 1 | At least one difference. Inspect `changes` in the report. |
+| 0 | All checks passed, including required transitions, or a draft was saved. |
+| 1 | At least one unapproved difference or unmet transition. Inspect `changes` in the report. |
 | 2 | Invalid input or execution error. Check stderr. |
 
 Reports contain labels and scenario IDs, with no log bodies. A changed signal can affect an alert. Testing PromQL, scrape timing and notification delivery requires additional checks. See the [alert rehearsal](runbook.md) and [next stages](../ROADMAP.md#release-verification-roadmap).

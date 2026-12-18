@@ -12,10 +12,10 @@ The initial audience is a service team running integration tests with text logs 
 | --- | --- | --- |
 | 20 · Product focus | Direction chosen | Demonstrate a missed incident and a false positive with equal aggregate metrics. Compare the usefulness of the report with existing tests. |
 | 21 · Real formats | Isolated pilot complete | [Taski](docs/taski-pilot.md) produced 13 real Nginx records on synthetic requests. The candidate dropped two 404s while returning the same HTTP statuses. Keep production sampling separate under the [pilot guide](docs/pilot.md). |
-| 22 · Incident Replay | 13 Taski cases in CI | The reviewed set includes five successful requests and eight failures. Replay passed on the control and identified both losses on the candidate. Seek independent review before expanding the set. |
-| 23 · Semantic Diff | Gateway change verified | Diff identified the same two losses. Next, freeze these contracts and evaluate two independent Taski builds. Separate intended fixes, including changes to token lookup, from unexpected loss of monitoring. |
-| 24 · Monitoring contracts | Exact signals available | Add selective requirements, forbidden events and tolerances. Generate timed series and check alert firing and clearing with promtool, including scrape intervals and the alert's pending period. |
-| 25 · CI integration | Repository checks available | Run the CLI from a consumer repository with a protected baseline. Publish a reusable Action and a concise PR summary linking each regression to a scenario. Exercise both passing and failing changes. |
+| 22 · Incident Replay | 19 application cases in CI | Replay matched 13 Taski and six Kittygram control scenarios. Both filtered gateways lost exactly two reviewed signals. Seek independent review of these synthetic cases. |
+| 23 · Semantic Diff | Two Taski builds verified | The [follow-up](docs/taski-pilot.md#follow-up-with-two-builds-and-a-second-application--2026-12-18) distinguished a token lookup fix from two missing 404 records. Kittygram reproduced the gateway fault on a second service. |
+| 24 · Monitoring contracts | Required transitions available | [Exact transitions](docs/verification.md#monitoring-contracts) fail on stale baselines, missing events and extra copies. Next, support selective requirements, forbidden events and tolerances. Test timed alert firing and clearing with promtool. |
+| 25 · CI integration | Taski branch pilot | [Taski CI](docs/ci.md) pins the verifier and expectations and exercises both passing and failing comparisons. Next, publish a reusable Action with a concise PR summary and test it on a second repository. |
 | 26 · Release Diff UI | Planned | Compare two reports, inspect a changed decision and save a reviewed regression case. Keep synthetic examples visibly separate from live data. |
 | 27 · Independent evaluation | Planned | Observe first setup, record misses and false alarms, and check whether teams retain the job after the trial. |
 
