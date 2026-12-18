@@ -51,7 +51,7 @@ For another repository, pin the verifier and use a trusted checkout of your revi
 
 ```yaml
 - name: Verify release signals
-  uses: lekovvv-cmd/seshat@cbe647c85af06fbcd875a3570b29a2533f4db4de
+  uses: lekovvv-cmd/seshat@5790d57d4bc80bcaef19e5b6992ea1579032ac48
   with:
     gate: 'true'
     library: reviewed/library
@@ -59,6 +59,6 @@ For another repository, pin the verifier and use a trusted checkout of your revi
     # review: reviewed/review.json
 ```
 
-Keep packaging or deployment after this step with the default success condition. For separate jobs use `needs` on the verification job. Never continue on a gate error. The [Action](action.md#inputs-and-outputs) provides a verdict, report path, summary and annotations.
+Keep packaging or deployment after this step with the default success condition. For separate jobs use `needs` on the verification job. Never continue on a gate error. The [Action](action.md#inputs-and-outputs) provides a verdict, report path, summary and annotations. The first ten annotations prioritize misses and false alarms, followed by other differences and then untested scenarios. The JSON report retains all cases in catalog order.
 
 `reviewedBy` records a decision. It does not authenticate the reviewer. Protect the workflow, pinned verifier, schema, catalog and review file from candidate changes. For solo use, inspect and commit the exact transition yourself. In untrusted PRs obtain the policy from an accepted revision, isolate the recording job and give the verifier only bounded recordings. Enabling this workflow does not modify repository branch protection.
