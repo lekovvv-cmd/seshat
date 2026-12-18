@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "reviewedBy": "example-maintainer",
+  "reason": "The synthetic gateway now returns 503 during upstream maintenance. Preserve the high severity and IP masking.",
+  "transitions": [
+    {
+      "id": "nginx-gateway",
+      "from": [
+        {
+          "eventType": "HTTP_5XX",
+          "severity": "high",
+          "service": "nginx",
+          "component": "gateway",
+          "httpStatus": 502,
+          "masks": "IP=1",
+          "count": 1
+        }
+      ],
+      "to": [
+        {
+          "eventType": "HTTP_5XX",
+          "severity": "high",
+          "service": "nginx",
+          "component": "gateway",
+          "httpStatus": 503,
+          "masks": "IP=1",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}
