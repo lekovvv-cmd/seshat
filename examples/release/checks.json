@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "checks": [
+    {
+      "id": "success",
+      "forbid": [
+        "PAYMENT_PROVIDER_TIMEOUT",
+        "UNKNOWN"
+      ],
+      "ranges": [
+        {
+          "signal": {
+            "eventType": "PAYMENT_SUCCESS",
+            "severity": "low",
+            "service": "billing",
+            "component": "payment",
+            "hasDuration": true
+          },
+          "min": 1,
+          "max": 2
+        }
+      ]
+    },
+    {
+      "id": "startup",
+      "forbid": [
+        "PAYMENT_PROVIDER_TIMEOUT"
+      ]
+    }
+  ]
+}

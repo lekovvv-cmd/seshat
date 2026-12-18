@@ -42,10 +42,12 @@ type Incident struct {
 }
 
 type Change struct {
-	ID     string  `json:"id"`
-	Status string  `json:"status"`
-	Lost   []Count `json:"lost,omitempty"`
-	Added  []Count `json:"added,omitempty"`
+	ID        string      `json:"id"`
+	Status    string      `json:"status"`
+	Lost      []Count     `json:"lost,omitempty"`
+	Added     []Count     `json:"added,omitempty"`
+	Forbidden []Count     `json:"forbidden,omitempty"`
+	Bounds    *countRange `json:"bounds,omitempty"`
 }
 
 type Report struct {
@@ -158,7 +160,19 @@ func (r *Report) compare(id string, expected, actual counts) {
 	status := "changed"
 	if rule, ok := r.pending[id]; ok {
 		delete(r.pending, id)
-		from, to := asCounts(rule.From), asCounts(rule.To)
+		if rule.check != nil {
+			change := rule.check.evaluate(expected, actual)
+			if change.Status == "approved" {
+				if len(change.Lost)+len(change.Added) > 0 {
+					r.Approved = append(r.Approved, change)
+				}
+			} else {
+				r.Changes = append(r.Changes, change)
+				r.Passed = false
+			}
+			return
+		}
+		from, to := asCounts(rule.transition.From), asCounts(rule.transition.To)
 		switch {
 		case !maps.Equal(expected, from):
 			status = "baseline_mismatch"
@@ -191,13 +205,19 @@ func (r Report) String() string {
 	fmt.Fprintf(&b, "%s %s — %d scenarios, %d differences\n", verdict, r.Mode, r.Scenarios, len(r.Changes))
 	fmt.Fprintf(&b, "Distinct event label sets: %d -> %d\n", r.ExpectedSeries, r.ActualSeries)
 	if len(r.Approved) > 0 {
-		fmt.Fprintf(&b, "Approved transitions: %d\n", len(r.Approved))
+		fmt.Fprintf(&b, "Approved changes: %d\n", len(r.Approved))
 	}
 	if !r.Passed && maps.Equal(r.Expected, r.Actual) {
 		fmt.Fprintln(&b, "Event totals match, but individual scenario checks failed.")
 	}
 	for _, change := range slices.Concat(r.Approved, r.Changes) {
 		fmt.Fprintf(&b, "\n%s [%s]\n", change.ID, change.Status)
+		if bound := change.Bounds; bound != nil {
+			fmt.Fprintf(&b, "  required %d..%d x %s\n", bound.Min, bound.Max, bound.Signal)
+		}
+		for _, row := range change.Forbidden {
+			fmt.Fprintf(&b, "  forbidden %d x %s\n", row.Count, row.Signal)
+		}
 		for _, row := range change.Lost {
 			fmt.Fprintf(&b, "  - %d x %s\n", row.Count, row.Signal)
 		}
