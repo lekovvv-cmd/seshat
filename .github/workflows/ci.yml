@@ -9,6 +9,11 @@ on:
       - main
 
 jobs:
+  release-gate:
+    uses: ./.github/workflows/release-gate.yml
+    permissions:
+      contents: read
+
   synthetic-load:
     name: Verify synthetic file ingestion
     runs-on: ubuntu-latest
@@ -112,6 +117,36 @@ jobs:
           report=$(sed -n 's/^report=//p' "$scratch/outputs")
           jq -e '(.passed == false) and ([.changes[] | [.id,.status]] == [["startup","forbidden"],["timeout","changed"]])' "$report"
 
+      - name: Prepare a reviewed gateway change
+        run: |
+          cp -R examples/gate/candidate "$RUNNER_TEMP/reviewed"
+          sed -i 's/ 502 / 503 /' "$RUNNER_TEMP/reviewed/nginx-gateway.txt"
+      - name: Check an exact reviewed release transition
+        id: reviewed
+        uses: ./
+        with:
+          gate: 'true'
+          candidate: ${{ runner.temp }}/reviewed
+          review: examples/gate/review-503.json
+      - name: Verify a blocked gate and its annotations
+        env:
+          APPROVED: ${{ steps.reviewed.outputs.report }}
+          SESHAT_GATE: 'true'
+          SESHAT_CANDIDATE: examples/monitoring
+        run: |
+          jq -e '.passed and .reviewedBy == "example-maintainer" and [.approved[].id] == ["nginx-gateway"]' "$APPROVED"
+          scratch=$(mktemp -d)
+          export GITHUB_STEP_SUMMARY="$scratch/summary" GITHUB_OUTPUT="$scratch/outputs"
+          rc=0
+          python3 -I tools/action.py > "$scratch/annotations" || rc=$?
+          test "$rc" = 1
+          grep -qx 'verdict=fail' "$scratch/outputs"
+          grep -q 'Release gate BLOCK' "$scratch/summary"
+          grep -q 'go-deadline (missed)' "$scratch/annotations"
+          grep -q 'go-healthy (false_alarm)' "$scratch/annotations"
+          report=$(sed -n 's/^report=//p' "$scratch/outputs")
+          jq -e '.passed == false and .missed == 1 and .falseAlarms == 1 and .untested == 15' "$report"
+
   build-test:
     name: Build and Test
     runs-on: ubuntu-latest
@@ -153,6 +188,9 @@ jobs:
 
       - name: Inject synthetic database and logging faults
         run: python tools/verification/faults.py
+
+      - name: Rehearse release gate and rollback
+        run: python tools/verification/gate.py
 
       - name: Verify process recovery
         run: python tools/smoke/recovery.py

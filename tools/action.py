@@ -12,6 +12,22 @@ ROOT = Path(__file__).resolve().parents[1]
 def arguments(env):
     replay = env.get("SESHAT_INCIDENTS")
     baseline = env.get("SESHAT_BASELINE")
+    gate = env.get("SESHAT_GATE", "false")
+    if gate not in ("true", "false"):
+        raise ValueError("gate must be true or false")
+    if gate == "true":
+        if any(env.get("SESHAT_" + key) for key in ("BASELINE", "INCIDENTS", "SERVICE", "NEXT_SCHEMA", "CONTRACT")):
+            raise ValueError("Gate only accepts candidate, schema, library and review")
+        if not env.get("SESHAT_CANDIDATE"):
+            raise ValueError("Gate requires a candidate directory")
+        args = ["gate"]
+        for key in ("candidate", "schema", "library", "review"):
+            path = env.get("SESHAT_" + key.upper())
+            if path:
+                args.extend(["--" + key, os.path.abspath(path)])
+        return [*args, "--json"]
+    if env.get("SESHAT_LIBRARY") or env.get("SESHAT_REVIEW"):
+        raise ValueError("library and review require gate")
     if bool(replay) == bool(baseline):
         raise ValueError("Choose exactly one of incidents or baseline")
     if replay and (env.get("SESHAT_SERVICE") or env.get("SESHAT_NEXT_SCHEMA")):
@@ -39,13 +55,30 @@ def signals(rows):
     return ", ".join(parts) or "—"
 
 
+def failures(data):
+    if data.get("mode") != "gate":
+        return data["changes"]
+    return [dict(row, status="unexpected" if row["status"] == "detected" else row["status"])
+            for row in data["results"]
+            if row["status"] == "untested" or row.get("added") or row.get("lost")]
+
+
 def summary(data):
-    changes = data["changes"]
+    changes = failures(data)
     approved = data.get("approved", [])
     verdict = "Passed" if data["passed"] else "Failed"
     lines = [f"## Seshat · {verdict}", "",
-             f"{data['scenarios']} scenarios · {len(changes)} failures · {len(approved)} approved changes",
-             f"Event label sets {data['expectedSeries']} → {data['actualSeries']}", ""]
+             f"{data['scenarios']} scenarios · {len(changes)} failures · {len(approved)} approved changes"]
+    if data.get("mode") == "gate":
+        decision = "ALLOW" if data["passed"] else "BLOCK"
+        lines.extend(["", f"**Release gate {decision}**",
+                      f"{data['detected']}/{data['faults']} detected, {data['missed']} missed, "
+                      f"{data['falseAlarms']} false alarms, {data['untested']} untested."])
+        if data.get("reviewedBy"):
+            lines.append(f"Review recorded by `{data['reviewedBy']}`.")
+    else:
+        lines.append(f"Event label sets {data['expectedSeries']} → {data['actualSeries']}")
+    lines.append("")
     if changes or approved:
         lines.extend(["| Scenario | Result | Lost | Added |", "| --- | --- | --- | --- |"])
         for row in (changes + approved)[:40]:
@@ -86,12 +119,14 @@ def main():
     with report.open("wb") as file:
         result = subprocess.run([binary, *args], stdout=file, stderr=subprocess.PIPE)
     if result.returncode not in (0, 1):
-        return fail("Invalid input or execution error. Check paths, schema and contract with the local CLI.")
+        return fail("Invalid input or execution error. Check paths, schema, contract or release review with the local CLI.")
     data = json.loads(report.read_bytes())
+    if data.get("passed") is not (result.returncode == 0):
+        return fail("Inconsistent verifier status and report.")
     append("GITHUB_STEP_SUMMARY", summary(data))
     append("GITHUB_OUTPUT", f"report={report}")
     append("GITHUB_OUTPUT", "verdict=" + ("pass" if data["passed"] else "fail"))
-    for change in data["changes"][:10]:
+    for change in failures(data)[:10]:
         print(f"::error title=Seshat::{change['id']} ({change['status']})")
     return result.returncode
 

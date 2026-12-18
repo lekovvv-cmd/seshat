@@ -1,0 +1,29 @@
+name: Release gate
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Check release recordings
+        id: gate
+        uses: ./
+        with:
+          gate: 'true'
+          candidate: examples/gate/candidate
+      - name: Require a complete release verdict
+        env:
+          VERDICT: ${{ steps.gate.outputs.verdict }}
+          REPORT: ${{ steps.gate.outputs.report }}
+        run: |
+          test "$VERDICT" = pass
+          jq -e '.mode == "gate" and .passed and .tested == 18 and .detected == 12 and .testedControls == 6 and .untested == 0' "$REPORT"

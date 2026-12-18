@@ -1,9 +1,15 @@
 name: Seshat release verification
-description: Compare semantic signals or replay reviewed incidents against candidate logs.
+description: Gate a release, compare signals or replay reviewed incidents against candidate logs.
 inputs:
+  gate:
+    description: Set true to require the complete release gate instead of diff or replay
+    default: 'false'
+  library:
+    description: Optional reviewed release library directory for gate
+  review:
+    description: Optional exact release review JSON for gate
   schema:
-    description: Path to the reviewed event schema
-    required: true
+    description: Schema path, required for diff and replay and optional for gate
   candidate:
     description: Candidate log file or directory
     required: true
@@ -34,6 +40,9 @@ runs:
     - id: verify
       shell: bash
       env:
+        SESHAT_GATE: ${{ inputs.gate }}
+        SESHAT_LIBRARY: ${{ inputs.library }}
+        SESHAT_REVIEW: ${{ inputs.review }}
         SESHAT_SCHEMA: ${{ inputs.schema }}
         SESHAT_CANDIDATE: ${{ inputs.candidate }}
         SESHAT_INCIDENTS: ${{ inputs.incidents }}

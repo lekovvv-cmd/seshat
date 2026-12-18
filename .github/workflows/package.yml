@@ -5,7 +5,13 @@ on:
 permissions:
   contents: read
 jobs:
+  release-gate:
+    uses: ./.github/workflows/release-gate.yml
+    permissions:
+      contents: read
+
   package:
+    needs: release-gate
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
