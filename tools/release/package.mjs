@@ -46,7 +46,7 @@ for (const os of ["linux","windows"]) {
       properties:[{name:"git.commit",value:commit}]}},components},null,2)+"\n");
   put("SHA256SUMS",names.sort().map(n=>sha(join(dir,n))+"  "+n+"\n").join(""));
   const archive = name + ".tar.gz";
-  run("tar","-czf",join(out,archive),"-C",out,name);
+  run("go","run","./tools/release/archive.go",dir,join(out,archive));
   archives.push(sha(join(out,archive))+"  "+archive);
 }
 writeFileSync(join(out,"SHA256SUMS"),archives.join("\n")+"\n");

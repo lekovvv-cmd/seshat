@@ -1,4 +1,4 @@
-# Seshat v0.9.0-alpha.1 · release candidate notes
+# Seshat v0.9.0-alpha.2 · release candidate notes
 
 This preview targets service teams with repeatable integration scenarios and text logs. It is intended for supervised trials. These notes describe the candidate before public release.
 
@@ -9,6 +9,8 @@ This preview targets service teams with repeatable integration scenarios and tex
 3. In the console from source, open **Schema → Release Diff**. Compare two JSON reports and export a draft ban for an unexpected event. The CLI archive contains the verifier and server. The web console is built separately.
 
 ## What to check
+
+The second local candidate fixes the Linux executable mode in archives built on Windows. The first local build required an install step or a manual permission change before direct execution.
 
 - Semantic Diff and Incident Replay should report swapped events even when aggregate totals are unchanged. Strict comparison remains the default.
 - [Monitoring contracts](verification.md#monitoring-contracts) can require an exact transition, prohibit a candidate event or bound repetitions of a complete signal. Keep one rule per scenario. The first release of the contract reader only supports transitions. Upgrade the verifier before adding checks.
