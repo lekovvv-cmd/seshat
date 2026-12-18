@@ -52,7 +52,7 @@ The reference is a human-reviewed expectation per scenario, including service, c
 - Before the classifier change, all 13 Nginx lines lacked a typed HTTP status. The closing quote after the HTTP version prevented extraction. The corrected classifier read all 13 statuses and distinguished the two server errors.
 - The pinned backend rejected an incomplete authentication header with 401 but returned 500 on an invalid token lookup. The image configures token authentication without installing the Django token app. The 500 fixture preserves evidence of a fault. A fixed Taski build should be evaluated separately and its new outcome reviewed before changing the contract.
 - Traffic and identifiers are synthetic. Before writing temporary files the runner replaces the Docker client address with a documentation IP. The committed examples use a mask marker, a fixed timestamp and synthetic task paths. The harness removes its temporary files and Compose project on normal completion or handled failure. If forcibly interrupted, use the exact project name printed at launch with `docker compose -p <printed-project> -f tools/taski/compose.yaml down --volumes`.
-- The original exercise compared two gateway configurations on one pinned backend. Production accuracy, alert firing and adoption by other teams remain open.
+- The original exercise compared two gateway configurations on one pinned backend. The [alert rehearsal](rehearsal.md#alert-behavior) now covers firing and recovery in isolation. Production accuracy remains unmeasured.
 
 ## Follow-up with two builds and a second application · 2026-12-18
 

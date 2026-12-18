@@ -16,6 +16,14 @@ In Events filter by UNKNOWN and narrow the service and time range. Open an event
 
 Verify a fresh record on the intended service, then confirm the rolling increase and alert clear with the target still up. Existing events keep their original decisions. Runtime totals can stay elevated until restart. Avoid clearing the store to silence an incident.
 
+## SeshatTaskiSustained5xx
+
+The [Taski schema](../examples/taski/events.yaml) labels gateway errors as `HTTP_5XX`. This warning fires when the Taski gateway counter keeps increasing within each rolling 15-second window for 20 seconds. The counter needs two scrapes for an increase. A single observed increment can enter pending and expire before firing.
+
+Filter Events to service `taski` and component `gateway`. For 502s check upstream reachability and backend health. For 500s inspect the failing application route. After recovery verify a successful request, an advancing access log, a healthy scrape target and an inactive rule. If the source stops reporting, the rule can clear while the outage continues. Check source health separately.
+
+Run the [isolated alert check](rehearsal.md#alert-behavior) to reproduce a stopped upstream, a spike and a missing signal.
+
 ## Rehearsal
 
 Use the [isolated pilot](../tools/smoke/README.md). Before stopping the stack, run the following command after installing Chromium with Playwright.

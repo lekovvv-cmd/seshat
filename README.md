@@ -420,6 +420,7 @@ Windows users can use the npm scripts instead of Make.
 - [docs/security-baseline.md](docs/security-baseline.md)
 - [docs/self-observability.md](docs/self-observability.md)
 - [docs/ci.md](docs/ci.md)
+- [Test alert behavior, CLI upgrades and rollback](docs/rehearsal.md)
 - [docs/release-checklist.md](docs/release-checklist.md)
 
 The original product concept note is stored in [CSH_Seshat_Concept_Note.md](CSH_Seshat_Concept_Note.md).

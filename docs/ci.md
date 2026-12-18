@@ -12,6 +12,10 @@ The same job checks schema examples and replays 13 masked Taski scenarios and si
 
 The [Taski branch workflow](https://github.com/lekovvv-cmd/taski/blob/4a3375d1787ecfe00025f33ab59e5333bcddce88/.github/workflows/monitoring.yml) checks out a specific Seshat commit for the verifier, probe, original expectations and approved transition. It builds the proposed backend on the runner, tests authentication and runs both positive and negative checks with pinned gateways. An unexpected pass on a deliberately broken gateway fails the job. The workflow has read-only repository permissions and no deployment step. Review changes to its pin and workflow separately from backend changes.
 
+## Verify alerts, upgrade and rollback
+
+The [release rehearsal](rehearsal.md) uses full Git history to package a fixed baseline and the checked-out commit. Pull requests exercise saved scenarios and promtool. Pushes to `main` capture fresh Taski and Kittygram requests and run live Prometheus. Inspect the `before`, `upgrade` and `rollback` JSON lines in the job log for identities, errors and resource measurements. The job has read-only repository access.
+
 ## Build and Test Job
 
 The build job runs:
