@@ -13,21 +13,26 @@ func libraryCommand(mode string, args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet(mode, flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	asJSON := fs.Bool("json", false, "write machine-readable output")
-	var out, dir, path string
+	var out, dir, path, review string
 	var opts verify.ScoreOptions
-	if mode == "score" {
+	if mode != "library" {
 		fs.StringVar(&dir, "library", "", "directory with catalog.json, events.yaml and incidents (default: embedded)")
 		fs.StringVar(&path, "schema", "", "test another YAML schema against the reviewed expectations")
-		fs.StringVar(&opts.Candidate, "candidate", "", "directory of .txt or .log recordings (default: reviewed inputs)")
-		fs.StringVar(&opts.Stack, "stack", "", "select one stack")
-		fs.StringVar(&opts.ID, "id", "", "reproduce one scenario")
+		if mode == "gate" {
+			fs.StringVar(&opts.Candidate, "candidate", "", "required directory of .txt or .log recordings")
+			fs.StringVar(&review, "review", "", "reviewed exact transitions for this release")
+		} else {
+			fs.StringVar(&opts.Candidate, "candidate", "", "directory of .txt or .log recordings (default: reviewed inputs)")
+			fs.StringVar(&opts.Stack, "stack", "", "select one stack")
+			fs.StringVar(&opts.ID, "id", "", "reproduce one scenario")
+		}
 	} else {
 		fs.StringVar(&out, "out", "", "export the bundled suite and recordings into a new directory")
 	}
 	fs.Usage = func() {
 		fmt.Fprintf(fs.Output(), "Usage: seshat %s [options]\n", mode)
 		fs.PrintDefaults()
-		if mode == "score" {
+		if mode != "library" {
 			fmt.Fprintln(fs.Output(), "Exit codes: 0 exact match, 1 changes or untested cases, 2 invalid input or execution error.")
 		}
 	}
@@ -81,9 +86,20 @@ func libraryCommand(mode string, args []string, stdout, stderr io.Writer) int {
 		}
 		return 0
 	}
-	report, err := lib.Score(opts)
-	if err != nil {
-		return fail(err)
+	var report fmt.Stringer
+	var passed bool
+	if mode == "gate" {
+		gate, err := lib.Gate(opts.Candidate, review)
+		if err != nil {
+			return fail(err)
+		}
+		report, passed = gate, gate.Passed
+	} else {
+		score, err := lib.Score(opts)
+		if err != nil {
+			return fail(err)
+		}
+		report, passed = score, score.Passed
 	}
 	if *asJSON {
 		err = enc.Encode(report)
@@ -93,7 +109,7 @@ func libraryCommand(mode string, args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		return fail(err)
 	}
-	if !report.Passed {
+	if !passed {
 		return 1
 	}
 	return 0

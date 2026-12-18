@@ -23,12 +23,24 @@ func TestLibraryCLI(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "copy")
 	run(0, "library", "--help")
 	run(0, "score", "--help")
+	run(0, "gate", "--help")
+	run(2, "gate")
+	run(2, "gate", "--candidate=")
+	run(2, "gate", "--stack", "go", "--candidate", dir)
+	run(2, "gate", "--id", "go-panic", "--candidate", dir)
+	run(2, "gate", "--candidate", t.TempDir(), "--review=")
 	list := run(0, "library", "--out", dir, "--json")
 	var catalog []verify.Scenario
 	if err := json.Unmarshal([]byte(list), &catalog); err != nil || len(catalog) != 18 {
 		t.Fatal(list)
 	}
 	run(2, "library", "--out", dir)
+	if got := run(0, "gate", "--candidate", filepath.Join(dir, "candidate"), "--library", dir); !strings.Contains(got, "ALLOW release") {
+		t.Fatal(got)
+	}
+	if got := run(1, "gate", "--candidate", t.TempDir()); !strings.Contains(got, "BLOCK release") {
+		t.Fatal(got)
+	}
 	run(2, "score", "--schema=")
 	run(2, "score", "--stack", "typo")
 	run(2, "score", "--id", "absent")

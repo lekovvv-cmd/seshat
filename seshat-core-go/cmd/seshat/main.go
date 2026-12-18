@@ -28,7 +28,7 @@ func main() {
 
 	var err error
 	switch os.Args[1] {
-	case "library", "score":
+	case "library", "score", "gate":
 		os.Exit(libraryCommand(os.Args[1], os.Args[2:], os.Stdout, os.Stderr))
 	case "diff", "capture", "replay":
 		os.Exit(verifyCommand(os.Args[1], os.Args[2:], os.Stdin, os.Stdout, os.Stderr))
@@ -63,6 +63,7 @@ func printHelp() {
 
 Usage:
   seshat library [--out new-suite/] [--json]
+  seshat gate --candidate recordings/ [--library trial/] [--schema events.yaml] [--review review.json] [--json]
   seshat score [--stack go] [--schema events.yaml] [--candidate logs/] [--json]
   seshat diff --baseline before/ --candidate after/ --schema events.yaml
   seshat capture --id timeout --input timeout.log --out timeout.json --schema events.yaml
