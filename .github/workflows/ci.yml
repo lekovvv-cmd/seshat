@@ -132,20 +132,23 @@ jobs:
         env:
           APPROVED: ${{ steps.reviewed.outputs.report }}
           SESHAT_GATE: 'true'
-          SESHAT_CANDIDATE: examples/monitoring
         run: |
           jq -e '.passed and .reviewedBy == "example-maintainer" and [.approved[].id] == ["nginx-gateway"]' "$APPROVED"
           scratch=$(mktemp -d)
+          export SESHAT_CANDIDATE="$scratch/recordings"
+          cp -R examples/monitoring "$SESHAT_CANDIDATE"
+          cp examples/gate/candidate/postgresql-deadlock.txt "$SESHAT_CANDIDATE/postgresql-healthy.txt"
           export GITHUB_STEP_SUMMARY="$scratch/summary" GITHUB_OUTPUT="$scratch/outputs"
           rc=0
           python3 -I tools/action.py > "$scratch/annotations" || rc=$?
           test "$rc" = 1
           grep -qx 'verdict=fail' "$scratch/outputs"
           grep -q 'Release gate BLOCK' "$scratch/summary"
+          grep -q 'postgresql-healthy (false_alarm)' "$scratch/annotations"
           grep -q 'go-deadline (missed)' "$scratch/annotations"
           grep -q 'go-healthy (false_alarm)' "$scratch/annotations"
           report=$(sed -n 's/^report=//p' "$scratch/outputs")
-          jq -e '.passed == false and .missed == 1 and .falseAlarms == 1 and .untested == 15' "$report"
+          jq -e '.passed == false and .missed == 1 and .falseAlarms == 2 and .untested == 14' "$report"
 
   build-test:
     name: Build and Test

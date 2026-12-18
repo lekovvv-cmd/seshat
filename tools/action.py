@@ -58,9 +58,17 @@ def signals(rows):
 def failures(data):
     if data.get("mode") != "gate":
         return data["changes"]
-    return [dict(row, status="unexpected" if row["status"] == "detected" else row["status"])
+    rows = [dict(row, status="unexpected" if row["status"] == "detected" else row["status"])
             for row in data["results"]
             if row["status"] == "untested" or row.get("added") or row.get("lost")]
+    # Preserve catalog order within each group. Missing files must not crowd
+    # actual regressions out of the first ten annotations.
+    priority = {"missed": 0, "false_alarm": 0, "untested": 2}
+    return sorted(rows, key=lambda row: priority.get(row["status"], 1))
+
+
+def count_label(n, noun):
+    return f"{n} {noun}" + ("" if n == 1 else "s")
 
 
 def summary(data):
@@ -68,12 +76,13 @@ def summary(data):
     approved = data.get("approved", [])
     verdict = "Passed" if data["passed"] else "Failed"
     lines = [f"## Seshat · {verdict}", "",
-             f"{data['scenarios']} scenarios · {len(changes)} failures · {len(approved)} approved changes"]
+             " · ".join([count_label(data["scenarios"], "scenario"), count_label(len(changes), "failure"),
+                         count_label(len(approved), "approved change")])]
     if data.get("mode") == "gate":
         decision = "ALLOW" if data["passed"] else "BLOCK"
         lines.extend(["", f"**Release gate {decision}**",
                       f"{data['detected']}/{data['faults']} detected, {data['missed']} missed, "
-                      f"{data['falseAlarms']} false alarms, {data['untested']} untested."])
+                      f"{count_label(data['falseAlarms'], 'false alarm')}, {data['untested']} untested."])
         if data.get("reviewedBy"):
             lines.append(f"Review recorded by `{data['reviewedBy']}`.")
     else:
