@@ -123,12 +123,27 @@ def verify(tmp, count, service, fixed=None):
             check(mode, source, fixed / "candidate", approved=True, lost=lost)
 
 
+def save_fixed(source, destination):
+    """Keep only the synthetic fixed build recordings for the consumer Action."""
+    destination.mkdir()
+    for name in ("baseline", "candidate"):
+        target = destination / name
+        target.mkdir()
+        for log in (source / name).glob("*.txt"):
+            text = log.read_text(encoding="utf-8").replace("192.0.2.1 ", "[REDACTED_IP] ", 1)
+            (target / log.name).write_text(text, encoding="utf-8")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--fixed-image", help="local Taski image with the token lookup fix")
     group.add_argument("--kittygram", action="store_true", help="exercise the Kittygram gateways")
+    parser.add_argument("--record-fixed", type=Path,
+                        help="record synthetic Taski gateway logs in a new directory for the Action")
     args = parser.parse_args()
+    if args.record_fixed is not None and not args.fixed_image:
+        parser.error("--record-fixed requires --fixed-image")
     if not CLI.is_file():
         raise SystemExit("Run npm run build:cli first")
     with tempfile.TemporaryDirectory(prefix="seshat-pilot-") as directory:
@@ -141,3 +156,5 @@ if __name__ == "__main__":
             if collect(fixed, "fixed", args.fixed_image) != count:
                 raise RuntimeError("Different scenario counts across builds")
         verify(root / service, count, service, fixed)
+        if args.record_fixed is not None:
+            save_fixed(fixed, args.record_fixed)
