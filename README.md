@@ -14,6 +14,17 @@
 
 Seshat compares the signals emitted by two builds and replays reviewed incidents against a YAML event schema. The same Go classifier powers the offline checks and the monitoring console.
 
+## Check monitoring coverage
+
+Build once with `npm run build:cli`. The CLI includes [12 synthetic faults and six healthy controls](docs/monitoring-score.md) across Java, Python, Go, Node.js, Nginx and PostgreSQL. Run from the repository root.
+
+```sh
+./bin/seshat score
+./bin/seshat score --stack go --candidate examples/monitoring
+```
+
+The first command checks the bundled reference. The second intentionally exits 1. It catches a missed deadline and a false alarm despite unchanged event totals. Use `./bin/seshat library --out trial` to export the schema, incidents and editable candidate files.
+
 ## Try a release comparison
 
 From the repository root with Node.js 20+ and Go 1.25+, build the CLI and run the [three payment scenarios](docs/verification.md).

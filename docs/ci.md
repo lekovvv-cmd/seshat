@@ -12,6 +12,10 @@ The same job checks schema examples and replays 13 masked Taski scenarios and si
 
 The [Taski branch workflow](https://github.com/lekovvv-cmd/taski/blob/4a3375d1787ecfe00025f33ab59e5333bcddce88/.github/workflows/monitoring.yml) checks out a specific Seshat commit for the verifier, probe, original expectations and approved transition. It builds the proposed backend on the runner, tests authentication and runs both positive and negative checks with pinned gateways. An unexpected pass on a deliberately broken gateway fails the job. The workflow has read-only repository permissions and no deployment step. Review changes to its pin and workflow separately from backend changes.
 
+## Incident library and score
+
+Go tests export the [incident library](monitoring-score.md), replay all 18 cases and verify missing inputs, empty recordings, duplicates, alarm counts and schema changes. `npm run scenarios` checks the compiled CLI against the reference and the deliberately broken Go candidate. It requires the exact missed deadline and startup false alarm.
+
 ## Synthetic failures and load
 
 Build and Test runs the [SQLite fault checks](fault-injection.md) after building the CLI. The separate [file ingestion job](benchmarks.md#synthetic-load) runs 100,000 generated records against both schema sizes on pull requests. On pushes to `main` it builds stage 29 and the current revision on the same runner, then runs the 100,000-record tests and one million records with eight rules on each. Inspect the JSON lines in the job log. Incorrect totals, missing redactions and timeouts fail the check. CPU, memory and throughput remain measurements until repeat runs establish a stable budget.

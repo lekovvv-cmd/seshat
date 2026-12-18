@@ -1,3 +1,7 @@
+# Check the built-in scenarios
+
+Run `./seshat library` to list the six stacks and `./seshat score` to check the embedded reference. Expect 12 detected faults and six clean controls. Run `./seshat library --out trial` and then `./seshat score --library trial --candidate trial/candidate` to try the exported copies. Replace the synthetic candidate inputs to check a change. See [Monitoring Score](https://github.com/lekovvv-cmd/seshat/blob/main/docs/monitoring-score.md).
+
 # Verify one incident offline
 
 From a fresh extracted directory, check the supplied SHA256SUMS first. Use PowerShell 7 or a Linux shell. Replace `./seshat` with `./seshat.exe` on Windows.

@@ -4,6 +4,7 @@ Seshat is pre-1.0. Breaking changes may happen before a stable release, but they
 
 ## Unreleased
 
+- Added `seshat library` and [Monitoring Score](docs/monitoring-score.md). The offline CLI includes six stacks, reviewed fault signals, healthy controls, per-case results and JSON output.
 - Added [synthetic fault injection](docs/fault-injection.md) and [load checks](docs/benchmarks.md#synthetic-load) through one million events. The classifier now keeps the five highest diagnostic scores while preserving schema order for decisions. Redaction skips regular expressions when a required literal is absent.
 - Added the Taski gateway 5xx warning and a [release rehearsal](docs/rehearsal.md) that checks alert timing, compares two CLI builds on Taski and Kittygram and verifies rollback.
 

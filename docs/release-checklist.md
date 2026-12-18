@@ -9,6 +9,7 @@ npm ci
 npm run build:cli
 npm run test:all
 npm run scenarios
+./bin/seshat score --json
 python tools/verification/faults.py
 python tools/bench-replay.py --runs 1 --lines 100000
 python tools/bench-replay.py --runs 1 --lines 1000000 --rules 8

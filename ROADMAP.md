@@ -22,9 +22,9 @@ One maintainer can develop and verify Seshat with generated data, local archives
 | 29 · Repeatable upgrades | Verified on Linux amd64 | [Compare two archives](docs/rehearsal.md#upgrade-and-rollback) on 19 frozen Taski and Kittygram cases. Record misses, false alarms, CPU, time and memory. Require identical reports and the original binary after rollback. |
 | 30 · Fault injection | Verified on SQLite | [Inject timeouts, database outages, dropped events and format drift](docs/fault-injection.md). Require both Diff and Replay to identify each change and pass the controls and recovery. |
 | 31 · Load testing | Verified on Linux amd64 | [Process 100,000 and 1,000,000 generated events](docs/benchmarks.md#synthetic-load). Verify per-type totals and masking. Compare CPU, peak memory, throughput and scrape latency before and after optimization. |
-| 32 · Incident library | Planned | Publish tested synthetic incidents for Java, Python, Go, Node.js, Nginx and PostgreSQL. Include expected signals and healthy controls. |
-| 33 · Monitoring score | Planned | Report the fraction of detected injected faults, missed scenarios, false alarms and untested cases. Link each finding to a reproducible input. |
-| 34 · Release gate | Planned | Let a repository block a release on a missed incident or unexpected signal. Require explicit review of accepted changes and test the rollback path. |
+| 32 · Incident library | 18 scenarios verified | [Export 12 synthetic faults and six controls](docs/monitoring-score.md#run-the-synthetic-suite) for Java, Python, Go, Node.js, Nginx and PostgreSQL. Replay the reviewed inputs and exported recordings. |
+| 33 · Monitoring score | Verified in the CLI | [Score detected faults](docs/monitoring-score.md#interpret-the-report), missed signals, false alarms and untested cases. Reproduce the missed Go deadline and false alarm even when totals match. |
+| 34 · Release gate | Next | Let a repository block a release on a missed incident or unexpected signal. Require explicit review of accepted changes and test the rollback path. |
 
 ### Solo release decision
 
