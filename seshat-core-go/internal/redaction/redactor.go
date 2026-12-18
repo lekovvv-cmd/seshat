@@ -61,7 +61,11 @@ func Redact(input string) Result {
 	counts := Counts{}
 	sanitized := input
 
-	sanitized = replaceAll(sanitized, emailPattern, "[REDACTED_EMAIL]", func([]string) { counts.Email++ })
+	// Skip a scan only when a required literal of its regexp is absent.
+	// Inspect the current value because earlier replacements can change it.
+	if strings.Contains(sanitized, "@") {
+		sanitized = replaceAll(sanitized, emailPattern, "[REDACTED_EMAIL]", func([]string) { counts.Email++ })
+	}
 	sanitized = replaceAll(sanitized, bearerPattern, "Bearer [REDACTED_TOKEN]", func([]string) { counts.Token++ })
 	maskField := func(groups []string) string {
 		prefix, key, value := groups[1], strings.ToLower(groups[2]), groups[3]
@@ -75,7 +79,7 @@ func Redact(input string) Result {
 			marker = "[REDACTED_SECRET]"
 		default:
 			counts.ID++
-			if uuidPattern.MatchString(value) {
+			if strings.Contains(value, "-") && uuidPattern.MatchString(value) {
 				counts.UUID++
 			}
 			marker = "[REDACTED_ID]"
@@ -88,8 +92,12 @@ func Redact(input string) Result {
 		}
 		return prefix + marker
 	}
-	sanitized = replaceWithGroups(sanitized, jsonFieldPattern, maskField)
-	sanitized = replaceWithGroups(sanitized, fieldPattern, maskField)
+	if strings.Contains(sanitized, ":") {
+		sanitized = replaceWithGroups(sanitized, jsonFieldPattern, maskField)
+	}
+	if strings.ContainsAny(sanitized, ":=") {
+		sanitized = replaceWithGroups(sanitized, fieldPattern, maskField)
+	}
 	if strings.Count(sanitized, ":") >= 2 {
 		sanitized = ipv6Pattern.ReplaceAllStringFunc(sanitized, func(value string) string {
 			addr := strings.TrimRight(value, ".")
@@ -100,12 +108,16 @@ func Redact(input string) Result {
 			return value
 		})
 	}
-	sanitized = replaceWithGroups(sanitized, ipKeyPattern, func(groups []string) string {
-		counts.IP++
-		return groups[1] + "=[REDACTED_IP]"
-	})
-	sanitized = replaceAll(sanitized, ipPattern, "[REDACTED_IP]", func([]string) { counts.IP++ })
-	sanitized = replaceAll(sanitized, uuidPattern, "[REDACTED_ID]", func([]string) { counts.UUID++ })
+	if strings.Contains(sanitized, ".") {
+		sanitized = replaceWithGroups(sanitized, ipKeyPattern, func(groups []string) string {
+			counts.IP++
+			return groups[1] + "=[REDACTED_IP]"
+		})
+		sanitized = replaceAll(sanitized, ipPattern, "[REDACTED_IP]", func([]string) { counts.IP++ })
+	}
+	if strings.Contains(sanitized, "-") {
+		sanitized = replaceAll(sanitized, uuidPattern, "[REDACTED_ID]", func([]string) { counts.UUID++ })
+	}
 	sanitized = replaceAll(sanitized, longNumberPattern, "[REDACTED_ID]", func([]string) { counts.ID++ })
 
 	return Result{Sanitized: sanitized, Counts: counts}

@@ -4,7 +4,6 @@ import (
 	"crypto/rand"
 	"fmt"
 	"regexp"
-	"sort"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -80,71 +79,75 @@ func Classify(logLine string, explicitService string, eventSchema schema.EventSc
 	redacted := redaction.Redact(logLine)
 	normalized := Normalize(redacted.Sanitized)
 	service := extractService(redacted.Sanitized, explicitService)
-	candidates := schema.NonUnknownEvents(eventSchema)
 	statusCode := detectStatusCode(redacted.Sanitized)
-	scores := candidateScores(candidates, normalized, statusCode)
-
-	httpIndex := -1
-	for i, event := range candidates {
-		if event.Name == "HTTP_5XX" {
-			httpIndex = i
+	// Decide in schema order even when the winner falls outside the diagnostic top five.
+	var pattern, http5xx, best *schema.EventDefinition
+	var match, httpScore CandidateScore
+	var bestKeywords []string
+	bestConfidence := 0.0
+	scores := make([]CandidateScore, 0, 5)
+	for i := range eventSchema.Events {
+		event := &eventSchema.Events[i]
+		if event.Name == "UNKNOWN" {
+			continue
 		}
-		if len(scores[i].MatchedPatterns) > 0 {
-			match := scores[i]
-			diagnostic := Diagnostic{
-				Decision:         "matched",
-				Strategy:         "pattern",
-				MatchedEventType: event.Name,
-				MatchedPattern:   match.MatchedPatterns[0],
-				MatchedKeywords:  match.MatchedKeywords,
-				Confidence:       0.95,
-				Threshold:        keywordThreshold,
-				CandidateScores:  rankedScores(scores),
-				Redactions:       redactionSummary(redacted.Counts),
-			}
-			return Output{
-				Result:          toResult(event, service, 0.95, MatchedByPattern, redacted.Sanitized, diagnostic),
-				RedactionCounts: redacted.Counts,
+		score := scoreCandidate(*event, normalized, statusCode)
+		scores = insertScore(scores, score)
+		if pattern == nil && len(score.MatchedPatterns) > 0 {
+			pattern, match = event, score
+		}
+		if event.Name == "HTTP_5XX" {
+			http5xx, httpScore = event, score
+		}
+		if len(score.MatchedKeywords) >= 2 {
+			confidence := ConfidenceFromKeywords(len(score.MatchedKeywords), len(event.Keywords))
+			if confidence > bestConfidence {
+				best, bestConfidence, bestKeywords = event, confidence, score.MatchedKeywords
 			}
 		}
 	}
+	for i := range scores {
+		if len(scores[i].Reasons) == 0 {
+			scores[i].Reasons = []string{"below threshold"}
+		}
+	}
 
-	if httpIndex >= 0 && statusCode != 0 {
-		http5xx := candidates[httpIndex]
-		keywords := scores[httpIndex].MatchedKeywords
+	if pattern != nil {
 		diagnostic := Diagnostic{
 			Decision:         "matched",
-			Strategy:         "status_code",
-			MatchedEventType: http5xx.Name,
-			MatchedKeywords:  keywords,
-			StatusCode:       statusCode,
-			Confidence:       0.9,
+			Strategy:         "pattern",
+			MatchedEventType: pattern.Name,
+			MatchedPattern:   match.MatchedPatterns[0],
+			MatchedKeywords:  match.MatchedKeywords,
+			Confidence:       0.95,
 			Threshold:        keywordThreshold,
-			CandidateScores:  rankedScores(scores),
+			CandidateScores:  scores,
 			Redactions:       redactionSummary(redacted.Counts),
 		}
 		return Output{
-			Result:          toResult(http5xx, service, 0.9, MatchedByStatus, redacted.Sanitized, diagnostic),
+			Result:          toResult(*pattern, service, 0.95, MatchedByPattern, redacted.Sanitized, diagnostic),
 			RedactionCounts: redacted.Counts,
 		}
 	}
 
-	var best *schema.EventDefinition
-	bestConfidence := 0.0
-	bestKeywords := []string{}
-	for i := range candidates {
-		event := candidates[i]
-		keywords := scores[i].MatchedKeywords
-		if len(keywords) < 2 {
-			continue
+	if http5xx != nil && statusCode != 0 {
+		diagnostic := Diagnostic{
+			Decision:         "matched",
+			Strategy:         "status_code",
+			MatchedEventType: http5xx.Name,
+			MatchedKeywords:  httpScore.MatchedKeywords,
+			StatusCode:       statusCode,
+			Confidence:       0.9,
+			Threshold:        keywordThreshold,
+			CandidateScores:  scores,
+			Redactions:       redactionSummary(redacted.Counts),
 		}
-		confidence := ConfidenceFromKeywords(len(keywords), len(event.Keywords))
-		if confidence > bestConfidence {
-			best = &candidates[i]
-			bestConfidence = confidence
-			bestKeywords = keywords
+		return Output{
+			Result:          toResult(*http5xx, service, 0.9, MatchedByStatus, redacted.Sanitized, diagnostic),
+			RedactionCounts: redacted.Counts,
 		}
 	}
+
 	if best != nil && bestConfidence >= keywordThreshold {
 		rounded := round3(bestConfidence)
 		diagnostic := Diagnostic{
@@ -154,7 +157,7 @@ func Classify(logLine string, explicitService string, eventSchema schema.EventSc
 			MatchedKeywords:  bestKeywords,
 			Confidence:       rounded,
 			Threshold:        keywordThreshold,
-			CandidateScores:  rankedScores(scores),
+			CandidateScores:  scores,
 			Redactions:       redactionSummary(redacted.Counts),
 		}
 		return Output{
@@ -170,8 +173,8 @@ func Classify(logLine string, explicitService string, eventSchema schema.EventSc
 		MatchedKeywords: []string{},
 		Confidence:      0,
 		Threshold:       keywordThreshold,
-		CandidateScores: rankedScores(scores),
-		UnknownReasons:  unknownReasons(statusCode, httpIndex >= 0),
+		CandidateScores: scores,
+		UnknownReasons:  unknownReasons(statusCode, http5xx != nil),
 		Redactions:      redactionSummary(redacted.Counts),
 	}
 	return Output{
@@ -181,7 +184,15 @@ func Classify(logLine string, explicitService string, eventSchema schema.EventSc
 }
 
 func Normalize(input string) string {
-	return strings.Join(strings.Fields(strings.ToLower(strings.TrimSpace(input))), " ")
+	// Most schema terms already use lower-case ASCII and single spaces.
+	for i := 0; i < len(input); i++ {
+		c := input[i]
+		if c >= utf8.RuneSelf || ('A' <= c && c <= 'Z') || c < ' ' ||
+			(c == ' ' && (i == 0 || i == len(input)-1 || input[i-1] == ' ')) {
+			return strings.Join(strings.Fields(strings.ToLower(input)), " ")
+		}
+	}
+	return input
 }
 
 func ConfidenceFromKeywords(matched int, total int) float64 {
@@ -221,59 +232,62 @@ func matchedPatterns(normalizedLog string, event schema.EventDefinition) []strin
 	return matches
 }
 
-func candidateScores(candidates []schema.EventDefinition, normalizedLog string, statusCode int) []CandidateScore {
-	scores := make([]CandidateScore, 0, len(candidates))
-	for _, event := range candidates {
-		patterns := matchedPatterns(normalizedLog, event)
-		keywords := matchedKeywords(normalizedLog, event)
-		reasons := []string{}
-		score := 0.0
-		if len(patterns) > 0 {
-			score = 0.95
-			reasons = append(reasons, "pattern match")
-		}
-		if event.Name == "HTTP_5XX" && statusCode != 0 {
-			if score < 0.9 {
-				score = 0.9
-			}
-			reasons = append(reasons, fmt.Sprintf("http status %d", statusCode))
-		}
-		if len(keywords) > 0 {
-			keywordScore := ConfidenceFromKeywords(len(keywords), len(event.Keywords))
-			if score < keywordScore {
-				score = keywordScore
-			}
-			reasons = append(reasons, fmt.Sprintf("%d keyword%s matched", len(keywords), plural(len(keywords))))
-			if len(keywords) < 2 {
-				reasons = append(reasons, "keyword strategy requires at least 2 matched keywords")
-			}
-		}
-		if score < keywordThreshold && len(patterns) == 0 && !(event.Name == "HTTP_5XX" && statusCode != 0) {
-			reasons = append(reasons, "below threshold")
-		}
-		scores = append(scores, CandidateScore{
-			EventType:       event.Name,
-			Score:           round3(score),
-			MatchedPatterns: patterns,
-			MatchedKeywords: keywords,
-			Reasons:         reasons,
-		})
+func scoreCandidate(event schema.EventDefinition, normalizedLog string, statusCode int) CandidateScore {
+	patterns := matchedPatterns(normalizedLog, event)
+	keywords := matchedKeywords(normalizedLog, event)
+	reasons := []string{}
+	score := 0.0
+	if len(patterns) > 0 {
+		score = 0.95
+		reasons = append(reasons, "pattern match")
 	}
-	return scores
+	if event.Name == "HTTP_5XX" && statusCode != 0 {
+		if score < 0.9 {
+			score = 0.9
+		}
+		reasons = append(reasons, fmt.Sprintf("http status %d", statusCode))
+	}
+	if len(keywords) > 0 {
+		keywordScore := ConfidenceFromKeywords(len(keywords), len(event.Keywords))
+		if score < keywordScore {
+			score = keywordScore
+		}
+		reasons = append(reasons, fmt.Sprintf("%d keyword%s matched", len(keywords), plural(len(keywords))))
+		if len(keywords) < 2 {
+			reasons = append(reasons, "keyword strategy requires at least 2 matched keywords")
+		}
+	}
+	// Defer the common zero-score reason until the top five are known.
+	if score > 0 && score < keywordThreshold {
+		reasons = append(reasons, "below threshold")
+	}
+	return CandidateScore{
+		EventType:       event.Name,
+		Score:           round3(score),
+		MatchedPatterns: patterns,
+		MatchedKeywords: keywords,
+		Reasons:         reasons,
+	}
 }
 
-// Rank only after the decision. Match precedence follows schema order.
-func rankedScores(scores []CandidateScore) []CandidateScore {
-	sort.Slice(scores, func(i, j int) bool {
-		if scores[i].Score == scores[j].Score {
-			return scores[i].EventType < scores[j].EventType
+// insertScore keeps only the best five. Scores are rounded before comparison.
+func insertScore(scores []CandidateScore, next CandidateScore) []CandidateScore {
+	i := len(scores)
+	for i > 0 {
+		prev := scores[i-1]
+		if prev.Score > next.Score || (prev.Score == next.Score && prev.EventType <= next.EventType) {
+			break
 		}
-		return scores[i].Score > scores[j].Score
-	})
-	if len(scores) > 5 {
-		// Retained events should not keep every candidate in a large schema alive.
-		return append([]CandidateScore(nil), scores[:5]...)
+		i--
 	}
+	if i == cap(scores) {
+		return scores
+	}
+	if len(scores) < cap(scores) {
+		scores = scores[:len(scores)+1]
+	}
+	copy(scores[i+1:], scores[i:])
+	scores[i] = next
 	return scores
 }
 

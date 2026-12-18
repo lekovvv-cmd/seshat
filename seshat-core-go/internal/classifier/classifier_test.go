@@ -1,6 +1,9 @@
 package classifier
 
 import (
+	"fmt"
+	"slices"
+	"sort"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -102,5 +105,57 @@ func TestHTTPStatusCodeMatch(t *testing.T) {
 	}
 	if result.MatchedBy != MatchedByStatus {
 		t.Fatalf("expected status_code match, got %s", result.MatchedBy)
+	}
+}
+
+func TestNormalizeMatchesWhitespaceAndCaseRules(t *testing.T) {
+	for _, line := range []string{"", "a", "a b", "a  b", "   a", "b ", "a\tB\n", "a\u00a0b", "\u00c9 \u0410", "\xff"} {
+		want := strings.Join(strings.Fields(strings.ToLower(strings.TrimSpace(line))), " ")
+		if got := Normalize(line); got != want {
+			t.Fatalf("Normalize(%q) = %q, want %q", line, got, want)
+		}
+	}
+}
+
+func TestBoundedDiagnosticsMatchFullSort(t *testing.T) {
+	events := schema.EventSchema{}
+	for i := 127; i >= 0; i-- {
+		events.Events = append(events.Events, schema.EventDefinition{
+			Name: fmt.Sprintf("RULE_%03d", i), Patterns: []string{fmt.Sprintf("case %03d", i)},
+		})
+	}
+	events.Events[42].Name = "UNKNOWN"
+	events.Events[11].Name = "HTTP_5XX"
+	events.Events[70].Keywords = []string{"case", "foo", "bar"}
+	for _, line := range []string{"other", "case 001 status=502", "case foo", "case 023 case 100 case 010"} {
+		var all []CandidateScore
+		for _, event := range events.Events {
+			if event.Name != "UNKNOWN" {
+				all = append(all, scoreCandidate(event, Normalize(line), detectStatusCode(line)))
+			}
+		}
+		sort.Slice(all, func(i, j int) bool {
+			if all[i].Score == all[j].Score {
+				return all[i].EventType < all[j].EventType
+			}
+			return all[i].Score > all[j].Score
+		})
+		got := Classify(line, "", events).Result.Diagnostic.CandidateScores
+		if len(got) != 5 || cap(got) != 5 {
+			t.Fatalf("unbounded diagnostics: %d/%d", len(got), cap(got))
+		}
+		for i, score := range got {
+			if score.EventType != all[i].EventType || score.Score != all[i].Score || len(score.Reasons) == 0 {
+				t.Fatalf("%q score %d = %+v, want %+v", line, i, score, all[i])
+			}
+		}
+	}
+}
+
+func TestWeakKeywordKeepsThresholdReason(t *testing.T) {
+	event := schema.EventDefinition{Name: "WEAK", Keywords: strings.Fields("hit alpha beta gamma delta one two three four five")}
+	result := Classify("hit", "", schema.EventSchema{Events: []schema.EventDefinition{event}}).Result
+	if !slices.Contains(result.Diagnostic.CandidateScores[0].Reasons, "below threshold") {
+		t.Fatal("missing threshold explanation")
 	}
 }
