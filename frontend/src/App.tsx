@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { AppShell } from "./components/AppShell";
 import { pages, type PageKey } from "./components/NavTabs";
 import { AboutPage } from "./pages/AboutPage";
@@ -9,6 +9,8 @@ import { SchemaPage } from "./pages/SchemaPage";
 import { SourcesPage } from "./pages/SourcesPage";
 import type { ClassificationResult } from "./types";
 import { useMonitoring, type SearchFilters } from "./useMonitoring";
+
+const Verification = lazy(() => import("./verification/Verification"));
 
 export type RuleDebuggerSeed = {
   logLine: string;
@@ -81,6 +83,7 @@ export default function App() {
       {page === "overview" && <OverviewPage monitor={monitor} explore={explore} navigate={go} {...actions} />}
       {page === "events" && <EventsPage monitor={monitor} filters={filters} setFilters={setFilters} {...actions} />}
       {page === "sources" && <SourcesPage onIngest={() => monitor.switchMode("live")} {...actions} />}
+      {page === "verification" && <Suspense fallback={<p role="status">Loading verification...</p>}><Verification /></Suspense>}
       <SchemaPage visible={page === "schema"} focus={focus} />
       {page === "integrations" && <IntegrationsPage />}
       {page === "help" && <AboutPage />}

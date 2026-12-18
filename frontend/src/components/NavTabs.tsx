@@ -1,8 +1,9 @@
-import { Blocks, Braces, CircleHelp, Database, LayoutDashboard, ListTree } from "lucide-react";
+import { Blocks, Braces, CircleHelp, Database, LayoutDashboard, ListTree, ShieldCheck } from "lucide-react";
 
 export const pages = [
   { key: "overview", label: "Overview", icon: LayoutDashboard },
   { key: "events", label: "Events", icon: ListTree },
+  { key: "verification", label: "Verification", icon: ShieldCheck },
   { key: "sources", label: "Sources", icon: Database },
   { key: "schema", label: "Schema", icon: Braces },
   { key: "integrations", label: "Integrations", icon: Blocks },
@@ -23,13 +24,13 @@ export function NavTabs({ activePage, onChange }: { activePage: PageKey; onChang
     <nav className="navigation" aria-label="Seshat console navigation">
       <div className="nav-group">
         <div className="nav-label">Monitor</div>
-        {pages.slice(0, 2).map(link)}
+        {pages.slice(0, 3).map(link)}
       </div>
       <div className="nav-group">
         <div className="nav-label">Configure</div>
-        {pages.slice(2, 5).map(link)}
+        {pages.slice(3, 6).map(link)}
       </div>
-      <div className="mt-auto pt-6">{link(pages[5])}</div>
+      <div className="mt-auto pt-6">{link(pages[6])}</div>
     </nav>
   );
 }
