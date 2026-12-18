@@ -1,0 +1,25 @@
+version: "1.0"
+events:
+  - name: WRITE_OK
+    severity: low
+    component: storage
+    patterns:
+      - "write committed"
+    keywords: []
+  - name: WRITE_TIMEOUT
+    severity: high
+    component: storage
+    patterns:
+      - "write timed out"
+    keywords: []
+  - name: DATABASE_UNAVAILABLE
+    severity: critical
+    component: storage
+    patterns:
+      - "database unavailable"
+    keywords: []
+  - name: UNKNOWN
+    severity: unknown
+    component: unknown
+    patterns: []
+    keywords: []

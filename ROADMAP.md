@@ -6,7 +6,7 @@ Try [Semantic Diff and Incident Replay](docs/verification.md). The payment examp
 
 ## Release verification roadmap
 
-One maintainer can develop and verify Seshat using local archives, Taski and Kittygram. Keep a reviewed baseline, reproduce faults on disposable services and check both the incident and its recovery. Record results with the exact build and inputs.
+One maintainer can develop and verify Seshat with generated data, local archives and disposable services. Use synthetic traffic throughout stages 30–34. Keep reviewed expectations independent of the classifier and check both the incident and its recovery.
 
 | Stage | Status | Acceptance criteria |
 | --- | --- | --- |
@@ -20,6 +20,11 @@ One maintainer can develop and verify Seshat using local archives, Taski and Kit
 | 27 · Solo release verification | Local alpha.2 passed | [Check extracted archives](docs/packaging.md#solo-release-check) on Windows and Linux. Require both commands to catch four injected faults and pass three controls on each platform. |
 | 28 · Alert behavior | Verified in isolation | [Replay Taski 502s](docs/rehearsal.md#alert-behavior) through Seshat and Prometheus. Check pending, firing and recovery. A brief spike never fires and removing the signal fails the test. |
 | 29 · Repeatable upgrades | Verified on Linux amd64 | [Compare two archives](docs/rehearsal.md#upgrade-and-rollback) on 19 frozen Taski and Kittygram cases. Record misses, false alarms, CPU, time and memory. Require identical reports and the original binary after rollback. |
+| 30 · Fault injection | Verified on SQLite | Trigger timeouts, database outages, dropped events and format drift. Require both Diff and Replay to identify each change and pass the controls and recovery. |
+| 31 · Load testing | In progress | Process 100,000 and 1,000,000 generated events. Verify per-type totals and masking. Compare CPU, peak memory, throughput and scrape latency before and after optimization. |
+| 32 · Incident library | Planned | Publish tested synthetic incidents for Java, Python, Go, Node.js, Nginx and PostgreSQL. Include expected signals and healthy controls. |
+| 33 · Monitoring score | Planned | Report the fraction of detected injected faults, missed scenarios, false alarms and untested cases. Link each finding to a reproducible input. |
+| 34 · Release gate | Planned | Let a repository block a release on a missed incident or unexpected signal. Require explicit review of accepted changes and test the rollback path. |
 
 ### Solo release decision
 

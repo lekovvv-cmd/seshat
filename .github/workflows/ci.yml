@@ -114,6 +114,9 @@ jobs:
       - name: Verify demo scenarios
         run: npm run scenarios
 
+      - name: Inject synthetic database and logging faults
+        run: python tools/verification/faults.py
+
       - name: Verify process recovery
         run: python tools/smoke/recovery.py
 
