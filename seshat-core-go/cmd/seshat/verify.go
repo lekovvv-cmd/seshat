@@ -13,7 +13,7 @@ import (
 func verifyCommand(mode string, args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet(mode, flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	var baseline, candidate, service, nextSchema, id, input, out string
+	var baseline, candidate, service, nextSchema, id, input, out, contractPath string
 	var asJSON bool
 	path := fs.String("schema", "", "YAML schema (default: examples/events.yaml)")
 	usage := ""
@@ -31,6 +31,7 @@ func verifyCommand(mode string, args []string, stdin io.Reader, stdout, stderr i
 		fs.StringVar(&out, "out", "", "new file for the masked incident draft")
 	}
 	if mode != "capture" {
+		fs.StringVar(&contractPath, "contract", "", "reviewed JSON with required scenario transitions")
 		fs.StringVar(&candidate, "candidate", "", "candidate log file or flat directory of .txt or .log files")
 		fs.BoolVar(&asJSON, "json", false, "emit a machine-readable report")
 	}
@@ -48,7 +49,7 @@ func verifyCommand(mode string, args []string, stdin io.Reader, stdout, stderr i
 		return 0
 	}
 	if mode == "replay" {
-		args = normalizeFlagArgs(args, map[string]bool{"candidate": true, "schema": true})
+		args = normalizeFlagArgs(args, map[string]bool{"candidate": true, "schema": true, "contract": true})
 	}
 	if err := fs.Parse(args); err != nil {
 		return 2
@@ -74,6 +75,16 @@ func verifyCommand(mode string, args []string, stdin io.Reader, stdout, stderr i
 		return fail(err)
 	}
 	var report verify.Report
+	var contract verify.Contract
+	if contractPath != "" {
+		if candidate == "" {
+			return fail(fmt.Errorf("--contract requires --candidate"))
+		}
+		contract, err = verify.LoadContract(contractPath)
+		if err != nil {
+			return fail(err)
+		}
+	}
 	switch mode {
 	case "capture":
 		err = verify.Capture(id, service, input, out, stdin, loaded.Schema)
@@ -83,7 +94,7 @@ func verifyCommand(mode string, args []string, stdin io.Reader, stdout, stderr i
 		fmt.Fprintln(stdout, "Draft saved. Review sanitized lines and expected signals before sharing or using in CI.")
 		return 0
 	case "replay":
-		report, err = verify.Replay(fs.Arg(0), candidate, loaded.Schema)
+		report, err = contract.Replay(fs.Arg(0), candidate, loaded.Schema)
 	case "diff":
 		next := loaded
 		if nextSchema != "" {
@@ -92,7 +103,7 @@ func verifyCommand(mode string, args []string, stdin io.Reader, stdout, stderr i
 				return fail(err)
 			}
 		}
-		report, err = verify.Diff(baseline, candidate, service, loaded.Schema, next.Schema)
+		report, err = contract.Diff(baseline, candidate, service, loaded.Schema, next.Schema)
 	}
 	if err != nil {
 		return fail(err)

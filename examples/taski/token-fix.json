@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "transitions": [
+    {
+      "id": "token-lookup-error",
+      "from": [
+        {
+          "eventType": "HTTP_5XX",
+          "severity": "high",
+          "httpStatus": 500,
+          "service": "taski",
+          "component": "gateway",
+          "masks": "IP=1",
+          "count": 1
+        }
+      ],
+      "to": [
+        {
+          "eventType": "AUTH_FAILED",
+          "severity": "medium",
+          "httpStatus": 401,
+          "service": "taski",
+          "component": "gateway",
+          "masks": "IP=1",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

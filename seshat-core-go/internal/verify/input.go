@@ -116,22 +116,26 @@ func logLines(data []byte) ([]string, error) {
 
 func readIncident(path string) (Incident, error) {
 	var in Incident
+	if err := readJSON(path, "incident", &in); err != nil {
+		return in, err
+	}
+	return in, in.validate()
+}
+
+func readJSON(path, kind string, target any) error {
 	data, err := readFile(path)
 	if err != nil {
-		return in, err
+		return err
 	}
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields()
-	if dec.Decode(&in) != nil || dec.Decode(new(any)) != io.EOF {
-		return in, errors.New("invalid incident JSON, unexpected property or trailing data")
+	if dec.Decode(target) != nil || dec.Decode(new(any)) != io.EOF {
+		return fmt.Errorf("invalid %s JSON, unexpected property or trailing data", kind)
 	}
 	if !unambiguousValue(json.NewDecoder(bytes.NewReader(data))) {
-		return in, errors.New("duplicate property or null value in incident JSON")
+		return fmt.Errorf("duplicate property or null value in %s JSON", kind)
 	}
-	if err := in.validate(); err != nil {
-		return in, err
-	}
-	return in, nil
+	return nil
 }
 
 // Run after typed decoding has bounded the nesting depth. encoding/json
@@ -205,25 +209,32 @@ func (in Incident) validate() error {
 			return fmt.Errorf("%s: invalid line %d", in.ID, i+1)
 		}
 	}
+	return validateCounts(in.ID, in.Expect, len(in.Lines))
+}
+
+func validateCounts(id string, rows []Count, lines int) error {
+	if len(rows) == 0 {
+		return fmt.Errorf("%s: empty expectations", id)
+	}
 	total := 0
 	seen := map[Signal]bool{}
-	for i, row := range in.Expect {
+	for i, row := range rows {
 		switch row.Severity {
 		case schema.SeverityCritical, schema.SeverityHigh, schema.SeverityMedium, schema.SeverityLow, schema.SeverityUnknown:
 		default:
-			return fmt.Errorf("%s: invalid severity at expectation %d", in.ID, i+1)
+			return fmt.Errorf("%s: invalid severity at expectation %d", id, i+1)
 		}
 		if !eventRE.MatchString(row.EventType) || !validComponent(row.Component) ||
 			row.Service == "" || !validService(row.Service) || row.Count < 1 || row.Count > maxLines || seen[row.Signal] ||
 			!validList(row.Masks, maskRE) || !validList(row.ParseErrors, fieldRE) ||
 			(row.HTTPStatus != 0 && (row.HTTPStatus < 100 || row.HTTPStatus > 599)) {
-			return fmt.Errorf("%s: invalid or duplicate expectation %d", in.ID, i+1)
+			return fmt.Errorf("%s: invalid or duplicate expectation %d", id, i+1)
 		}
 		total += row.Count
 		seen[row.Signal] = true
 	}
-	if total != len(in.Lines) {
-		return fmt.Errorf("%s: expected counts must account for every recorded line", in.ID)
+	if total > maxLines || (lines > 0 && total != lines) {
+		return fmt.Errorf("%s: expected counts must account for every recorded line within the line limit", id)
 	}
 	return nil
 }

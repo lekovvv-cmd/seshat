@@ -33,7 +33,12 @@ func diffSide(path, service string, sch schema.EventSchema) (counts, error) {
 }
 
 func Diff(baseline, candidate, service string, baseSchema, nextSchema schema.EventSchema) (Report, error) {
+	return Contract(nil).Diff(baseline, candidate, service, baseSchema, nextSchema)
+}
+
+func (c Contract) Diff(baseline, candidate, service string, baseSchema, nextSchema schema.EventSchema) (Report, error) {
 	report := newReport("diff")
+	report.pending = maps.Clone(c)
 	for _, sch := range []schema.EventSchema{baseSchema, nextSchema} {
 		if err := validateLabels(sch); err != nil {
 			return report, err
@@ -72,13 +77,18 @@ func Diff(baseline, candidate, service string, baseSchema, nextSchema schema.Eve
 		}
 		report.compare(id, before, after)
 	}
-	return report, nil
+	return report.finish(), nil
 }
 
 // Replay always gets expectations from the reviewed incident. A candidate
 // recording may replace its inputs but must never supply its own verdict.
 func Replay(path, candidate string, sch schema.EventSchema) (Report, error) {
+	return Contract(nil).Replay(path, candidate, sch)
+}
+
+func (c Contract) Replay(path, candidate string, sch schema.EventSchema) (Report, error) {
 	report := newReport("replay")
+	report.pending = maps.Clone(c)
 	if err := validateLabels(sch); err != nil {
 		return report, err
 	}
@@ -109,10 +119,7 @@ func Replay(path, candidate string, sch schema.EventSchema) (Report, error) {
 			return report, fmt.Errorf("duplicate incident %s", in.ID)
 		}
 		seen[in.ID] = true
-		expected := counts{}
-		for _, row := range in.Expect {
-			expected[row.Signal] = row.Count
-		}
+		expected := asCounts(in.Expect)
 		if candidate != "" {
 			id := in.ID
 			if logs[""] != "" {
@@ -137,7 +144,7 @@ func Replay(path, candidate string, sch schema.EventSchema) (Report, error) {
 		}
 		report.compare(id, nil, actual)
 	}
-	return report, nil
+	return report.finish(), nil
 }
 
 // Capture writes a draft for human review. Classify the exact sanitized

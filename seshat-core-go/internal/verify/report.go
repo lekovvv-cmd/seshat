@@ -57,6 +57,8 @@ type Report struct {
 	ExpectedSeries int            `json:"expectedSeries"`
 	ActualSeries   int            `json:"actualSeries"`
 	Changes        []Change       `json:"changes"`
+	Approved       []Change       `json:"approved,omitempty"`
+	pending        Contract
 	before, after  map[series]struct{}
 }
 
@@ -153,15 +155,29 @@ func (r *Report) compare(id string, expected, actual counts) {
 		r.after[series{s.EventType, s.Severity, s.Service, s.Component}] = struct{}{}
 	}
 	r.ExpectedSeries, r.ActualSeries = len(r.before), len(r.after)
-	change := Change{ID: id, Status: "changed", Lost: expected.minus(actual), Added: actual.minus(expected)}
-	switch {
-	case expected == nil:
-		change.Status = "new"
-	case actual == nil:
-		change.Status = "missing"
-	case len(change.Lost)+len(change.Added) == 0:
+	status := "changed"
+	if rule, ok := r.pending[id]; ok {
+		delete(r.pending, id)
+		from, to := asCounts(rule.From), asCounts(rule.To)
+		switch {
+		case !maps.Equal(expected, from):
+			status = "baseline_mismatch"
+			expected, actual = from, expected
+		case maps.Equal(actual, to):
+			r.Approved = append(r.Approved, Change{ID: id, Status: "approved", Lost: expected.minus(actual), Added: actual.minus(expected)})
+			return
+		default:
+			status = "candidate_mismatch"
+			expected = to
+		}
+	} else if expected == nil {
+		status = "new"
+	} else if actual == nil {
+		status = "missing"
+	} else if maps.Equal(expected, actual) {
 		return
 	}
+	change := Change{ID: id, Status: status, Lost: expected.minus(actual), Added: actual.minus(expected)}
 	r.Changes = append(r.Changes, change)
 	r.Passed = false
 }
@@ -174,10 +190,13 @@ func (r Report) String() string {
 	}
 	fmt.Fprintf(&b, "%s %s — %d scenarios, %d differences\n", verdict, r.Mode, r.Scenarios, len(r.Changes))
 	fmt.Fprintf(&b, "Distinct event label sets: %d -> %d\n", r.ExpectedSeries, r.ActualSeries)
-	if !r.Passed && maps.Equal(r.Expected, r.Actual) {
-		fmt.Fprintln(&b, "Event totals match, but individual scenarios differ.")
+	if len(r.Approved) > 0 {
+		fmt.Fprintf(&b, "Approved transitions: %d\n", len(r.Approved))
 	}
-	for _, change := range r.Changes {
+	if !r.Passed && maps.Equal(r.Expected, r.Actual) {
+		fmt.Fprintln(&b, "Event totals match, but individual scenario checks failed.")
+	}
+	for _, change := range slices.Concat(r.Approved, r.Changes) {
 		fmt.Fprintf(&b, "\n%s [%s]\n", change.ID, change.Status)
 		for _, row := range change.Lost {
 			fmt.Fprintf(&b, "  - %d x %s\n", row.Count, row.Signal)
