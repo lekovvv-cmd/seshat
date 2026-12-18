@@ -9,6 +9,9 @@ npm ci
 npm run build:cli
 npm run test:all
 npm run scenarios
+python tools/verification/faults.py
+python tools/bench-replay.py --runs 1 --lines 100000
+python tools/bench-replay.py --runs 1 --lines 1000000 --rules 8
 python tools/smoke/recovery.py
 npx playwright install chromium
 npm run test:browser

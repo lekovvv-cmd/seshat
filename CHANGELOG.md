@@ -4,6 +4,7 @@ Seshat is pre-1.0. Breaking changes may happen before a stable release, but they
 
 ## Unreleased
 
+- Added [synthetic fault injection](docs/fault-injection.md) and [load checks](docs/benchmarks.md#synthetic-load) through one million events. The classifier now keeps the five highest diagnostic scores while preserving schema order for decisions. Redaction skips regular expressions when a required literal is absent.
 - Added the Taski gateway 5xx warning and a [release rehearsal](docs/rehearsal.md) that checks alert timing, compares two CLI builds on Taski and Kittygram and verifies rollback.
 
 - Added a [composite GitHub Action](docs/action.md), scenario-level prohibitions and bounded counts, local Release Diff under Schema and a CLI quickstart in both archives. See the [alpha notes](docs/alpha.md).
