@@ -14,14 +14,14 @@ The initial audience is a service team running integration tests with text logs 
 | 21 · Real formats | Isolated pilot complete | [Taski](docs/taski-pilot.md) produced 13 real Nginx records on synthetic requests. The candidate dropped two 404s while returning the same HTTP statuses. Keep production sampling separate under the [pilot guide](docs/pilot.md). |
 | 22 · Incident Replay | 19 application cases in CI | Replay matched 13 Taski and six Kittygram control scenarios. Both filtered gateways lost exactly two reviewed signals. Seek independent review of these synthetic cases. |
 | 23 · Semantic Diff | Two Taski builds verified | The [follow-up](docs/taski-pilot.md#follow-up-with-two-builds-and-a-second-application--2026-12-18) distinguished a token lookup fix from two missing 404 records. Kittygram reproduced the gateway fault on a second service. |
-| 24 · Monitoring contracts | Required transitions available | [Exact transitions](docs/verification.md#monitoring-contracts) fail on stale baselines, missing events and extra copies. Next, support selective requirements, forbidden events and tolerances. Test timed alert firing and clearing with promtool. |
-| 25 · CI integration | Taski branch pilot | [Taski CI](docs/ci.md) pins the verifier and expectations and exercises both passing and failing comparisons. Next, publish a reusable Action with a concise PR summary and test it on a second repository. |
-| 26 · Release Diff UI | Planned | Compare two reports, inspect a changed decision and save a reviewed regression case. Keep synthetic examples visibly separate from live data. |
+| 24 · Monitoring contracts | Exact transitions, bans and count ranges available | [Scenario checks](docs/verification.md#forbidden-events-and-count-ranges) preserve all other signal dimensions. Next, test timed alert firing and clearing with promtool. |
+| 25 · CI integration | Action verified in Taski | The [composite Action](docs/action.md) supports diff, replay, summaries and annotations. The [consumer run](https://github.com/lekovvv-cmd/taski/actions/runs/50234205364) used a pinned revision. Measure setup with an independent user. |
+| 26 · Release Diff UI | Available in Schema | [Compare two JSON reports](docs/verification.md#release-diff-in-the-console), inspect changes and download a draft prohibition. The synthetic example is labelled separately. The event drawer exports replayable incidents. |
 | 27 · Independent evaluation | Planned | Observe first setup, record misses and false alarms, and check whether teams retain the job after the trial. |
 
 ### Pilot decision
 
-Start with a two-week trial. Record an incident that existing tests missed, time a new user's setup against a 15-minute target and ask at least two independent teams whether they kept the check enabled. Revisit the workflow if setup or false alarms prevent adoption. Synthetic cases establish reproducibility. Only a pilot can establish demand.
+Start with a two-week trial of the [alpha candidate](docs/alpha.md). Target five minutes for a new user to add the example Action and 15 minutes for their first service check when recordings are available. Measure these separately. Record an incident that existing tests missed and ask at least two independent teams whether they kept the check enabled. Revisit the workflow if setup or false alarms prevent adoption. Synthetic cases establish reproducibility. Only a pilot can establish demand.
 
 Preserve local classification, masking, bounded metric labels and optional infrastructure. Before a wider rollout, repeat the [benchmarks](docs/benchmarks.md) under representative load and review the [deployment limits](docs/roadmap-checks.md#release-limits).
 

@@ -82,7 +82,31 @@ Keep the contract separately reviewed and pinned with the baseline. A version 1 
 
 The original totals remain in `expected` and `actual`. The report lists satisfied transitions in `approved` and violations in `changes`. A `baseline_mismatch` compares the required source with the observed baseline or reviewed incident expectation. A `candidate_mismatch` compares the required destination with the recording. A rule absent from both sides fails as `unobserved`. Checks without a rule retain exact comparison. Retire a transition when the corrected baseline is adopted.
 
+### Forbidden events and count ranges
+
+The [payment checks](../examples/release/checks.json) forbid a timeout during startup and allow one or two otherwise identical success events. The first run passes. The second exits 1 and writes a report.
+
+```sh
+./bin/seshat replay examples/release/incidents --candidate examples/release/baseline --schema examples/packs/payment/events.yaml --contract examples/release/checks.json
+./bin/seshat replay examples/release/incidents --candidate examples/release/candidate --schema examples/packs/payment/events.yaml --contract examples/release/checks.json --json > report.json
+```
+
+Version 1 accepts `checks`, `transitions` or both, with 1–1,000 rules in total. Each scenario ID may occur once across both arrays. A check requires at least one of the following.
+
+- `forbid` lists unique event types. Any occurrence on the candidate side fails as `forbidden`, even if the baseline also contains it. Inspect the `forbidden` rows in the JSON report.
+- `ranges` lists unique exact signals and inclusive integer bounds from 1 to 10,000. Each `signal` has the same fields as an expectation except for `count`. Its baseline count must already be in range. Otherwise the result is `range_baseline_mismatch`. A candidate count outside the range fails as `out_of_range`. Both failures include the first failing `bounds`. A tolerated count change appears in `approved`.
+
+The remaining signals must match exactly. Bounds apply to occurrences within a single scenario. They preserve severity, masks, HTTP status and all other dimensions. An absent recording cannot pass. A forbidden type cannot also have a permitted count range.
+
+### Release Diff in the console
+
+Open **Schema → Release Diff**. Choose **Try example** for the synthetic payment case or **Open report** for a UTF-8 CLI JSON report up to 8 MiB. Use **Compare report** for another run. Select an ID or search by name. Both columns show the lost and added signals relative to each report's own expectations. An absent entry might be an unchanged scenario or a scenario outside the run. Check coverage before treating it as a fix.
+
+For an unexpected addition in a changed scenario, **Forbid** downloads a draft check for that ID and event type. Review it carefully. It prohibits every occurrence of that type, including ones from other components in the same scenario. Store contracts outside the incident directory and run them with `--contract`. Reports contain no source log lines. Use the event drawer or CLI capture to save a replayable incident. Report files stay in browser memory until cleared or the view closes.
+
 ### CI behavior
+
+Use the [composite Action](action.md) to include verdicts, a summary table and failure annotations in a PR check.
 
 Run after building the CLI and collecting candidate logs. Keep reviewed incidents in a trusted baseline. Check the process status even if you save the JSON report.
 

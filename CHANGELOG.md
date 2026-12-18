@@ -4,6 +4,7 @@ Seshat is pre-1.0. Breaking changes may happen before a stable release, but they
 
 ## Unreleased
 
+- Added a [composite GitHub Action](docs/action.md), scenario-level prohibitions and bounded counts, local Release Diff under Schema and a CLI quickstart in both archives. See the [alpha notes](docs/alpha.md).
 - Added [required signal transitions](docs/verification.md#monitoring-contracts) for diff and replay. The JSON report separates approved transitions from failures. Added a two-build Taski check and six Kittygram scenarios.
 - Seshat now reads response statuses after quoted HTTP requests in access logs. Review existing incident expectations for newly populated `httpStatus` fields and supported 5xx matches. The [Taski pilot](docs/taski-pilot.md) adds 13 offline regression cases and an optional Docker integration check.
 - Added [Semantic Diff and Incident Replay](docs/verification.md) with offline CLI checks, JSON output, event drawer export and a payment regression example. Existing fixture and runtime commands remain available.

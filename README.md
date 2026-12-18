@@ -8,6 +8,8 @@
 
 **Catch regressions in log-based monitoring before you deploy.**
 
+[Add the GitHub Action](docs/action.md) · [Compare reports in the console](docs/verification.md#release-diff-in-the-console) · [Alpha release notes](docs/alpha.md)
+
 [Replay the example packs](examples/README.md) · [Contribute](CONTRIBUTING.md) · [Review pilot results](docs/roadmap-checks.md)
 
 Seshat compares the signals emitted by two builds and replays reviewed incidents against a YAML event schema. The same Go classifier powers the offline checks and the monitoring console.

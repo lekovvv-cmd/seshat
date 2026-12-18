@@ -4,6 +4,8 @@ Seshat CI checks the Go runtime, React build, FastAPI Lab tests and Docker Compo
 
 The workflow lives in `.github/workflows/ci.yml` and runs on pushes and pull requests to `main`.
 
+The [Action](action.md) job checks a passing replay and a deliberately failing diff. It requires the exact two failures before accepting the negative control. The [Taski consumer workflow](https://github.com/lekovvv-cmd/taski/blob/6b0f7a2b0abedbf2fd13c2ed2055d664c03f5100/.github/workflows/monitoring.yml) uses `--record-fixed` to save synthetic masked files in a new directory on the runner. Its `baseline` subdirectory is the fixed application's normal gateway and `candidate` is the filtered gateway. The Action compares normal gateway records with the original incidents and requires one approved fix.
+
 `npm run scenarios` checks the [release example](verification.md) against the compiled CLI. The three stored incidents must pass. Both diff and replay against the deliberately broken candidate must exit 1 and identify startup and timeout while reporting equal event totals. The Go tests repeat the swap with 98 successful payments. Browser tests download a masked incident and replay it on desktop and mobile layouts.
 
 The same job checks schema examples and replays 13 masked Taski scenarios and six Kittygram scenarios offline. The [full pilot](taski-pilot.md) runs separately with Docker.
