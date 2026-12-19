@@ -19,7 +19,7 @@ func (s *server) verification(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	mode := strings.TrimPrefix(r.URL.Path, "/api/verification/")
 	switch mode {
-	case "library":
+	case "library", "quickstart":
 		if r.Method != http.MethodGet {
 			w.WriteHeader(http.StatusMethodNotAllowed)
 			return
@@ -40,6 +40,20 @@ func (s *server) verification(w http.ResponseWriter, r *http.Request) {
 	}
 	if mode == "library" {
 		writeJSON(w, 200, lib.Catalog())
+		return
+	}
+	if mode == "quickstart" {
+		step := r.URL.Query().Get("step")
+		if step != "broken" && step != "restored" {
+			writeSafeError(w, 400, "invalid_step", "choose broken or restored")
+			return
+		}
+		report, err := lib.Quickstart(step)
+		if err != nil {
+			writeSafeError(w, 500, "quickstart_error", "unexpected rehearsal result")
+			return
+		}
+		writeJSON(w, 200, report)
 		return
 	}
 	var raw json.RawMessage

@@ -14,6 +14,14 @@ import (
 func TestVerificationReadOnly(t *testing.T) {
 	h := secureHandlerForTest(t, func(cfg *runtimeconfig.RuntimeConfig) { cfg.Security.UI.Mode = runtimeconfig.UIModeReadOnly })
 	const base = "/api/verification/"
+	getJSONForTest(t, h, base+"quickstart", 400)
+	getJSONForTest(t, h, base+"quickstart?step=typo", 400)
+	for _, step := range []string{"broken", "restored", "broken"} {
+		report := getJSONForTest(t, h, base+"quickstart?step="+step, 200)
+		if report["inputs"] != "quickstart-"+step || report["passed"] != (step == "restored") || report["tested"] != float64(18) {
+			t.Fatal(report)
+		}
+	}
 	res := httptest.NewRecorder()
 	h.ServeHTTP(res, httptest.NewRequest(http.MethodGet, base+"library", nil))
 	var cases []verify.ConsoleCase

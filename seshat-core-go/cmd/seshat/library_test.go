@@ -21,6 +21,18 @@ func TestLibraryCLI(t *testing.T) {
 		return stdout.String()
 	}
 	dir := filepath.Join(t.TempDir(), "copy")
+	run(0, "quickstart", "--help")
+	run(2, "quickstart", "--candidate", dir)
+	run(2, "quickstart", "extra")
+	if out := run(0, "quickstart"); !strings.Contains(out, "BLOCK") || !strings.Contains(out, "ALLOW") {
+		t.Fatal(out)
+	}
+	var pair struct{ Broken, Restored verify.GateReport }
+	if err := json.Unmarshal([]byte(run(0, "quickstart", "--json")), &pair); err != nil ||
+		pair.Broken.Passed || pair.Broken.Missed != 1 || pair.Broken.FalseAlarms != 1 ||
+		!pair.Restored.Passed || pair.Restored.Detected != 12 || pair.Restored.TestedControls != 6 {
+		t.Fatal("incorrect quickstart", err)
+	}
 	run(0, "library", "--help")
 	run(0, "score", "--help")
 	run(0, "gate", "--help")
