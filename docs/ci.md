@@ -14,6 +14,10 @@ The same job checks schema examples and replays 13 masked Taski scenarios and si
 
 The [Taski branch workflow](https://github.com/lekovvv-cmd/taski/blob/4a3375d1787ecfe00025f33ab59e5333bcddce88/.github/workflows/monitoring.yml) checks out a specific Seshat commit for the verifier, probe, original expectations and approved transition. It builds the proposed backend on the runner, tests authentication and runs both positive and negative checks with pinned gateways. An unexpected pass on a deliberately broken gateway fails the job. The workflow has read-only repository permissions and no deployment step. Review changes to its pin and workflow separately from backend changes.
 
+## Candidate verification
+
+On pushes and pull requests the candidate matrix waits for the release gate, builds both target archives and runs the native quickstart and recovery on Windows and Linux amd64. It compares ten pre-candidate JSON reports and exit codes. The [candidate guide](v1-candidate.md) describes the local commands. Trial builds stay on the runners. Tagged packaging verifies the downloaded archives against the checked-out commit.
+
 ## Release Gate
 
 The [reusable workflow](../.github/workflows/release-gate.yml) verifies the [complete synthetic candidate](../examples/gate/candidate) through the composite Action. The tag workflow requires this job before packaging. The Action tests also check an approved 502 to 503 transition, a blocked candidate, annotations and JSON results. Build and Test runs the [rollback rehearsal](release-gate.md#roll-back).

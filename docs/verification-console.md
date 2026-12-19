@@ -2,6 +2,16 @@
 
 Run `npm ci` and `npm run dev` from the repository root with Node.js 20+ and Go installed. Open [Verification](http://127.0.0.1:5173/#verification). The console needs the Seshat API. The [CLI](monitoring-score.md) also works offline.
 
+## Your first release check
+
+Select **Try a release check** from Overview when using sample data or an empty event store. Dismiss the invitation to hide it on this browser. You can always reopen **Quickstart** from Verification or Help.
+
+1. Choose **Run broken example**. The built-in library swaps a Go deadline and a healthy recording. The same events appear overall.
+2. Inspect **BLOCK**. The deadline produces `GO_READY` and the healthy request produces `GO_DEADLINE`. One of twelve faults is missed and one of six controls raises a false alarm.
+3. Choose **Restore and recheck**. All 18 cases should match and the gate should show **ALLOW**. Download either report while viewing that step. Select **Open Verification** to try an incident of your own.
+
+The exercise uses `GET /api/verification/quickstart?step=broken` and `step=restored`. It does not write to the event store, modify the active schema, include workspace drafts or add practice results to release history. Completing it saves only the invitation preference. Run `seshat quickstart --json` for both reports offline.
+
 ## Inspect an incident
 
 In **Incident Library**, filter by stack or search for a scenario, event, component or service. Select **go-deadline** to see a synthetic timeout and the reviewed `GO_DEADLINE` signal. Compare it with **go-healthy**. A fault expects at least one high or critical signal. A control expects none. Download the incident JSON or copy the synthetic lines.

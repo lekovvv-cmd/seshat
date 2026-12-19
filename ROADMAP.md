@@ -6,7 +6,7 @@ Try [Semantic Diff and Incident Replay](docs/verification.md). The payment examp
 
 ## Release verification roadmap
 
-One maintainer can develop and verify Seshat with generated data, local archives and disposable services. Use synthetic traffic throughout stages 30–38. Keep reviewed expectations independent of the classifier and check both the incident and its recovery.
+One maintainer can develop and verify Seshat with generated data, local archives and disposable services. Use synthetic traffic throughout stages 30–40. Keep reviewed expectations independent of the classifier and check both the incident and its recovery.
 
 | Stage | Status | Acceptance criteria |
 | --- | --- | --- |
@@ -29,6 +29,8 @@ One maintainer can develop and verify Seshat with generated data, local archives
 | 36 · Visual Monitoring Score | Implemented | [Reproduce the 50% Go score](docs/verification-console.md#measure-detection), inspect lost and added signals and distinguish missing recordings from zero detections. |
 | 37 · Release Gate and history | Implemented | [Compare a gate report with the CLI](docs/verification-console.md#rehearse-a-gate), block partial coverage, rehearse a reviewed 502 to 503 change and inspect the last 12 reports in a browser tab. |
 | 38 · Incident builder | Implemented | [Create or copy a case](docs/verification-console.md#build-a-case), review masked signals, reject mismatched expectations and replay the downloaded JSON in the CLI on desktop and mobile test paths. |
+| 39 · First release check | Implemented | [Run a guided example](docs/verification-console.md#your-first-release-check) on desktop, mobile or offline. Require BLOCK for a missed timeout and false alarm, then ALLOW after recovery. Compare both reports with the CLI and leave the runtime unchanged. |
+| 40 · Prepare 1.0 | 1.0.0-rc.1 source candidate | [Verify the candidate](docs/v1-candidate.md) on Windows and Linux amd64. Check versions, archive contents, Go inventory, ten pre-candidate CLI reports and recovery. Keep stable promotion separate. |
 
 ### Solo release decision
 

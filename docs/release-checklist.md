@@ -6,7 +6,10 @@ Use this checklist before tagging or announcing a Seshat release.
 
 ```bash
 npm ci
+npm run check:version
 npm run build:cli
+./bin/seshat quickstart --json
+python tools/release/compatibility.py
 npm run test:all
 npm run scenarios
 ./bin/seshat score --json
@@ -88,6 +91,8 @@ npm run build:cli
 ## Release artifacts
 
 Keep the passing [gate report](release-gate.md) with the candidate revision and any reviewed transition. Confirm that restoring the prior recordings and removing the transition restores the prior decision. Verify the tagged package job depends on the gate and stop on any nonzero exit.
+
+Run `npm run check:candidate` on a clean commit for the [untagged trial](v1-candidate.md). Review the pre-candidate report comparison and version metadata before deciding on a tag.
 
 Run the [solo release check](packaging.md#solo-release-check) on Windows and Linux amd64. Confirm four detected faults and three passing controls on each platform. Keep the archive checksum, version and results together.
 

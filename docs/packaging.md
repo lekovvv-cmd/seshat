@@ -1,10 +1,12 @@
 # CLI packaging and rollback
 
-Release maintainers use a clean checkout of a reviewed vMAJOR.MINOR.PATCH tag or a prerelease tag with the same base as VERSION. The tag must resolve to HEAD. Run the release checklist before tagging. The tag workflow verifies Go tests and builds without publishing a GitHub release or pushing images.
+For a [local trial](v1-candidate.md#rehearse-a-candidate), run `npm run check:candidate` in a clean checkout. It writes under `.cache/candidates` without creating a Git tag. Each platform checks both archives before executing the native CLI.
+
+For tagged packaging, use a clean checkout of a reviewed tag that exactly matches `v` followed by [VERSION](../VERSION), including any prerelease suffix. The tag must resolve to HEAD. Run the release checklist before tagging. The tag workflow verifies Go tests and builds without publishing a GitHub release or pushing images.
 
     npm run package:cli -- "$(git describe --tags --exact-match)"
 
-The output is under artifacts/<tag>. Verify the top-level SHA256SUMS against an authenticated release channel before extracting either archive. Each archive contains an amd64 binary, Apache license, minimal loopback read-only config, schema, tag, CycloneDX JSON inventory and per-file SHA256SUMS. The binary reports its tag and commit, with commit time as a stable build timestamp. Archive metadata may vary by tar implementation. Hashes detect corruption. They do not authenticate a publisher.
+The output is under artifacts/<tag>. Verify the top-level SHA256SUMS against an authenticated release channel before extracting either archive. Each archive contains an amd64 binary, Apache license, minimal loopback read-only config, schema, tag, CycloneDX JSON inventory and per-file SHA256SUMS. The binary reports its tag and commit, with commit time as a stable build timestamp. Archive member times and modes are normalized by the Go writer. Hashes detect corruption. They do not authenticate a publisher.
 
 The Go archive writer normalizes file modes across build hosts. Both archives include QUICKSTART.md. Check executable permissions on the extracted Linux binary before running the example.
 

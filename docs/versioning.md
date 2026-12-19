@@ -1,28 +1,17 @@
 # Versioning
 
-Seshat uses simple project-level semantic versions while the architecture is still pre-1.0.
+The current source candidate is **1.0.0-rc.1**. The project version lives in [VERSION](../VERSION). Run `npm run check:version` to compare it with npm metadata, workspace lock entries, Go build defaults, Lab API and Python package versions and the first versioned changelog heading.
 
-## Current Versions
+- Local Go builds report `1.0.0-rc.1-dev`. A trial archive includes a commit suffix. A tagged binary reports the exact tag, commit and commit timestamp.
+- The Lab API uses the project version. Python package metadata uses its PEP 440 spelling `1.0.0rc1`.
+- Use a numeric three-part version with an optional `-alpha.N`, `-beta.N` or `-rc.N` suffix. The packaging workflow requires the exact tag `v` followed by VERSION, pointing to the checked-out commit. Changing a candidate into a stable build requires changing VERSION first.
 
-- Root npm project: `0.9.0`;
-- React frontend package: `0.9.0`;
-- Go backend health endpoint: `0.9.0`;
-- FastAPI Lab package and health endpoint: `0.9.0`.
-- Project marker: `VERSION`.
-- User-facing CLI version currently prints development metadata through `seshat version`.
+## Proposed 1.0 compatibility scope
 
-## Compatibility Rules
+Preserve version 1 incidents, existing release review and contract semantics, verification CLI flags, JSON field meanings and exit codes. Keep the distinction between an empty and a missing recording. A gate cannot pass when a required scenario is untested. Keep the redaction and bounded metric label guarantees. Check the [frozen CLI examples](v1-candidate.md#upgrade-from-09) when changing these interfaces.
 
-Patch releases should not change API response shapes, metric names, label names, fixture semantics, or schema quality output.
+Patch releases should preserve response shapes, metric and label names, fixture semantics and schema quality output. Minor releases may add optional fields, commands and metrics. Readers should ignore unknown report fields. Inputs remain strictly validated. Incompatible changes require a major version and migration instructions after 1.0.
 
-Minor releases may add deterministic API fields, metrics, docs, dashboards, examples, and CLI commands. They must keep redaction and bounded Prometheus labels intact.
+The current candidate is a prerelease. The runtime config still uses `seshat.io/v1alpha1`. UI layout and browser storage, the optional Lab, experimental integrations and internal checkpoint encoding are outside the proposed stable verification format. Back up data before any upgrade.
 
-Breaking changes before `1.0.0` require an explicit migration note and updated release checklist.
-
-## Release Hygiene
-
-`CHANGELOG.md` records public-facing changes. Project licensing is Apache License 2.0 with SPDX identifier `Apache-2.0`. Stage 15 will add release binaries, checksums, SBOM policy, Docker image tag policy, and install scripts.
-
-## Node Removal
-
-The legacy Node backend was removed in v0.9 after pre-removal parity and release checks passed. Historical parity documentation remains for audit context, but default scripts and CI no longer require Node backend parity.
+The legacy Node backend was removed in v0.9. Historical parity evidence remains available. Node.js is used for the frontend and development tools.

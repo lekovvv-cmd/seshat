@@ -8,11 +8,17 @@
 
 **Catch regressions in log-based monitoring before you deploy.**
 
-[Add the GitHub Action](docs/action.md) · [Compare reports in the console](docs/verification.md#release-diff-in-the-console) · [Alpha release notes](docs/alpha.md)
+[Add the GitHub Action](docs/action.md) · [Compare reports in the console](docs/verification.md#release-diff-in-the-console) · [1.0 release candidate](docs/v1-candidate.md)
 
 [Replay the example packs](examples/README.md) · [Contribute](CONTRIBUTING.md) · [Review pilot results](docs/roadmap-checks.md)
 
 Seshat compares the signals emitted by two builds and replays reviewed incidents against a YAML event schema. The same Go classifier powers the offline checks and the monitoring console.
+
+## First release check
+
+Run `npm run build:cli` followed by `./bin/seshat quickstart` (Windows `./bin/seshat.exe quickstart`). Two synthetic Go recordings trade places. The total event counts stay unchanged, but Seshat blocks the release and identifies the missed deadline and false alarm. It restores the recordings in memory and checks the fix. No server, external data or configuration is needed.
+
+In the web console, choose **Try a release check** in Overview or **Quickstart** in Verification. See the [walkthrough](docs/verification-console.md#your-first-release-check) and [candidate checks](docs/v1-candidate.md).
 
 ## Try the verification console
 
@@ -240,6 +246,7 @@ Current API surface, subject to change before v1.0:
 - `GET /api/schema/raw`
 - `GET /api/schema/quality`
 - `GET /api/verification/library`
+- `GET /api/verification/quickstart?step=broken` or `step=restored`
 - [Read-only checks](docs/verification-console.md#api-and-limits) at `POST /api/verification/score`, `POST /api/verification/gate` and `POST /api/verification/draft`
 - `POST /api/classify`
 - `POST /api/ingest`
