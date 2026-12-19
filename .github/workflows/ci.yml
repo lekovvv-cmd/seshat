@@ -32,7 +32,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-go@v6
         with:
-          go-version-file: seshat-core-go/go.mod
+          go-version-file: tools/release/.go-version
           cache: false
       - uses: actions/setup-node@v6
         with:
@@ -47,7 +47,32 @@ jobs:
       - name: Prepare exact archives and compare packaged CLI with 0.9 and 1.0 RC
         env:
           PYTHON: python
-        run: npm run prepare:release
+        shell: bash
+        run: |
+          npm run prepare:release
+          cp artifacts/prepared/*/*/SHA256SUMS "$RUNNER_TEMP/SHA256SUMS"
+      - name: Save verified archive digests
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-checksums-${{ runner.os }}
+          path: ${{ runner.temp }}/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 7
+
+  reproducible:
+    name: Compare Linux and Windows release builds
+    needs: candidate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: release-checksums-*
+      - name: Require both independently verified manifests to match
+        run: |
+          diff -u release-checksums-Linux/SHA256SUMS release-checksums-Windows/SHA256SUMS
+          cat release-checksums-Linux/SHA256SUMS
 
   synthetic-load:
     name: Verify synthetic file ingestion
@@ -62,7 +87,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-go@v6
         with:
-          go-version-file: seshat-core-go/go.mod
+          go-version-file: tools/release/.go-version
           cache: false
       - uses: actions/setup-python@v6
         with:
@@ -99,7 +124,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-go@v6
         with:
-          go-version-file: seshat-core-go/go.mod
+          go-version-file: tools/release/.go-version
           cache: false
       - uses: actions/setup-node@v6
         with:

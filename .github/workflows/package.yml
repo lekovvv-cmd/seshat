@@ -17,9 +17,9 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v6
         with:
-          go-version: "1.25.x"
+          go-version-file: tools/release/.go-version
           cache: false
       - uses: actions/setup-node@v4
         with:
@@ -52,17 +52,23 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - uses: actions/setup-go@v6
         with:
-          go-version-file: seshat-core-go/go.mod
+          go-version-file: tools/release/.go-version
           cache: false
       - uses: actions/download-artifact@v4
         with:
           name: seshat-cli
-          path: artifacts/${{ github.ref_name }}
-      - name: Check packaged CLI in a clean temporary directory
+          path: .cache/download/${{ github.ref_name }}
+      - name: Independently rebuild, compare every byte and test the downloaded CLI
         shell: bash
-        run: python tools/release/check.py "artifacts/$GITHUB_REF_NAME" --commit "$(git rev-parse HEAD)"
+        run: |
+          npm run package:cli -- "$GITHUB_REF_NAME"
+          python tools/release/check.py ".cache/download/$GITHUB_REF_NAME" --commit "$(git rev-parse HEAD)" --compare "artifacts/$GITHUB_REF_NAME"

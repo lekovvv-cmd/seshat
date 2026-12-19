@@ -9,6 +9,18 @@ const read = file => readFileSync(file, "utf8").replaceAll("\r\n","\n");
 const run = (cmd, ...args) => execFileSync(cmd, args, {encoding:"utf8", windowsHide:true}).trim();
 const git = (...args) => run("git", ...args);
 const sha = path => createHash("sha256").update(readFileSync(path)).digest("hex");
+// Use the same toolchain for cross-compilation, build metadata and gzip.
+const toolchain = "go" + read("tools/release/.go-version").trim();
+assert.match(toolchain, /^go1\.\d+\.\d+$/);
+const goEnv = {
+  ...process.env, GOTOOLCHAIN: toolchain, GOENV: "off", GOWORK: "off",
+  GOFLAGS: "", GOEXPERIMENT: "", GOAMD64: "v1", CGO_ENABLED: "0",
+};
+delete goEnv.GOOS;
+delete goEnv.GOARCH;
+const go = (...args) => execFileSync("go", args, {
+  env: goEnv, encoding: "utf8", windowsHide: true,
+}).trim();
 const commit = git("rev-parse","HEAD");
 const rehearsal = process.argv[2] === "--rehearse";
 assert.equal(process.argv.length, 3, "Provide one exact tag or --rehearse");
@@ -18,6 +30,8 @@ if (!rehearsal) {
   assert.equal(git("rev-parse", "refs/tags/" + tag + "^{commit}"), commit);
 }
 assert.equal(git("status","--porcelain"), "", "Release requires a clean checkout");
+assert.equal(go("env", "GOVERSION"), toolchain, "Wrong release Go toolchain");
+console.log("Packaging with " + toolchain);
 const built = new Date(Number(git("log","-1","--format=%ct"))*1000).toISOString();
 const pkg = "github.com/lekovvv-cmd/seshat/seshat-core-go/internal/buildinfo.";
 const flags = ["Version="+tag,"Commit="+commit,"Built="+built].map(s=>"-X "+pkg+s).join(" ");
@@ -36,21 +50,22 @@ for (const os of ["linux","windows"]) {
   const names = [exe,"TAG","sbom.json",...Object.keys(assets)];
   assert.ok(readdirSync(dir).every(n => names.includes(n) || n==="SHA256SUMS"), "Unexpected file in package");
   execFileSync("go",["build","-p","2","-trimpath","-buildvcs=false","-ldflags",flags,"-o",file,"./cmd/seshat"],{
-    cwd:"seshat-core-go",env:{...process.env,GOOS:os,GOARCH:"amd64",CGO_ENABLED:"0"},stdio:"inherit", windowsHide:true
+    cwd:"seshat-core-go",env:{...goEnv,GOOS:os,GOARCH:"amd64"},stdio:"inherit", windowsHide:true
   });
   const put = (n,body) => writeFileSync(join(dir,n),body);
   for(const [n,path] of Object.entries(assets)) put(n,read(path));
   put("TAG",tag+"\n");
-  const info = run("go","version","-m",file);
+  const info = go("version","-m",file);
+  assert.equal(info.split("\n")[0].split(" ").at(-1), toolchain, "Unexpected compiler");
   const deps = info.split("\n").map(line=>line.trim().split("\t")).filter(parts=>parts[0]==="dep");
   const components = deps.map(([,name,version])=>({type:"library",name,version}));
-  components.push({type:"library",name:"Go standard library",version:info.split("\n")[0].split(" ").at(-1)});
+  components.push({type:"library",name:"Go standard library",version:toolchain});
   put("sbom.json",JSON.stringify({bomFormat:"CycloneDX",specVersion:"1.5",version:1,
     metadata:{timestamp:built,component:{type:"application",name,version:tag,hashes:[{alg:"SHA-256",content:sha(file)}],
       properties:[{name:"git.commit",value:commit}]}},components},null,2)+"\n");
   put("SHA256SUMS",names.sort().map(n=>sha(join(dir,n))+"  "+n+"\n").join(""));
   const archive = name + ".tar.gz";
-  run("go","run","./tools/release/archive.go",dir,join(out,archive));
+  go("run","./tools/release/archive.go",dir,join(out,archive));
   archives.push(sha(join(out,archive))+"  "+archive);
 }
 writeFileSync(join(out,"SHA256SUMS"),archives.join("\n")+"\n");

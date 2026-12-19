@@ -1,1 +1,5 @@
 *.sh text eol=lf
+# Release build inputs, including go:embed data, must match on every host.
+*.go text eol=lf
+seshat-core-go/go.mod text eol=lf
+seshat-core-go/internal/verify/library/** text eol=lf

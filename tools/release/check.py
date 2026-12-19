@@ -47,6 +47,17 @@ def validate_manifest(folder, names):
         verify_digest(folder / name, manifest)
 
 
+def compare_release(release, rebuilt):
+    if release.samefile(rebuilt) or release.name != rebuilt.name:
+        raise ValueError("Compare separate directories for the same version")
+    for target in ("linux", "windows"):
+        name = f"seshat-{release.name}-{target}-amd64.tar.gz"
+        if (release / name).read_bytes() != (rebuilt / name).read_bytes():
+            raise ValueError(f"Rebuild differs for {name}")
+    if (release / "SHA256SUMS").read_bytes() != (rebuilt / "SHA256SUMS").read_bytes():
+        raise ValueError("Rebuild differs for SHA256SUMS")
+
+
 def audit_inventory(folder, exe, target, tag, commit):
     sbom = json.loads((folder / "sbom.json").read_bytes())
     meta = sbom["metadata"]["component"]
@@ -191,7 +202,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("release", type=Path, help="trusted directory with the archive and SHA256SUMS")
     parser.add_argument("--commit", help="audit both candidate archives against a trusted full commit ID")
+    parser.add_argument("--compare", type=Path, help="require a byte-identical independent rebuild")
     args = parser.parse_args()
+    if args.compare:
+        compare_release(args.release.resolve(), args.compare.resolve())
+        print("Both archives and SHA256SUMS are byte-identical.")
     with tempfile.TemporaryDirectory(prefix="seshat-check-") as directory:
         start = time.perf_counter()
         report = {"tag": args.release.name, "platform": platform.system()}

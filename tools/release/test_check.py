@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from check import audit_inventory, validate_manifest
+from check import audit_inventory, compare_release, validate_manifest
 
 
 class ReleaseChecks(unittest.TestCase):
@@ -17,6 +17,26 @@ class ReleaseChecks(unittest.TestCase):
         self.exe = self.folder / "seshat"
         self.exe.write_bytes(b"fixture")
         self.digest = hashlib.sha256(self.exe.read_bytes()).hexdigest()
+
+    def test_compare_release(self):
+        first, second = [self.folder / host / "v1" for host in ("a", "b")]
+        names = ["SHA256SUMS", "seshat-v1-linux-amd64.tar.gz", "seshat-v1-windows-amd64.tar.gz"]
+        for folder in (first, second):
+            folder.mkdir(parents=True)
+            for name in names:
+                (folder / name).write_bytes(b"abc")
+        compare_release(first, second)
+        with self.assertRaises(ValueError):
+            compare_release(first, first)
+        for name in names:
+            with self.subTest(name=name):
+                (second / name).write_bytes(b"abd")
+                with self.assertRaisesRegex(ValueError, "Rebuild differs"):
+                    compare_release(first, second)
+                (second / name).write_bytes(b"abc")
+        (second / names[1]).unlink()
+        with self.assertRaises(FileNotFoundError):
+            compare_release(first, second)
 
     def test_exact_manifest(self):
         manifest = self.folder / "SHA256SUMS"
