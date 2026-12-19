@@ -93,7 +93,9 @@ button.v-row > span:last-of-type {
 @media (max-width: 560px) {
   .verify { gap: 16px; }
   .verify > .v-head .v-actions { width: 100%; }
-  .verify > .v-head .btn { flex: auto; }
+  .verify > .v-head .btn { flex: auto; padding-inline: 8px; gap: 5px; font-size: 12px; }
+  .verify > .v-head .btn svg { width: 16px; }
+  @media (max-width: 380px) { .verify > .v-head .btn svg { display: none; } }
   .verify .section-tabs { gap: 4px; justify-content: space-between; }
   .verify .section-tabs button { white-space: normal; font-size: 12px; padding: 5px 2px 9px; flex-direction: column; gap: 5px; }
   .v-search { padding: 12px; gap: 8px; grid-template-columns: 1fr 38%; font-size: 13px; }

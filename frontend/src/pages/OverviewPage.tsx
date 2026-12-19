@@ -1,3 +1,4 @@
+import { Quickstart } from "../verification/Quickstart";
 import { useMemo, useState, useSyncExternalStore } from "react";
 import {
   Activity, ArrowRight, CheckCheck, CircleHelp, Database, Ellipsis,
@@ -158,6 +159,7 @@ export function OverviewPage({ monitor: m, navigate, explore, ...actions }: Over
           </>}
         </Popover>
       </MonitorToolbar>
+      {(m.sample || m.data?.stats.totalProcessed === 0) && <Quickstart invitation />}
       {dialog && (
         <Modal title="Runtime event store" onClose={() => !pending && setDialog(undefined)} className="confirm">
           <h2>{resetting ? "Clear events from all sources?" : "Load demo logs into the runtime?"}</h2>

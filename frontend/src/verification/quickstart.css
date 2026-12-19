@@ -1,0 +1,35 @@
+.qs-invite, .qs-footer, .qs-verdict, .qs-cases > div { display: flex; align-items: center; gap: 12px; }
+.qs-invite { padding: 14px 18px; border-left: 3px solid var(--color-orange); }
+.qs-invite > svg { color: var(--color-orange); }
+.qs-invite > div { flex: 1; }
+.qs-invite p, .qs-body p, .qs-verdict > span { color: var(--color-muted); font-size: 13px; line-height: 1.65; }
+.qs-body { display: grid; gap: 20px; overflow-wrap: anywhere; }
+.qs-body ol { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.qs-body li, .qs-verdict strong { display: flex; align-items: center; gap: 7px; }
+.qs-body li { color: var(--color-muted); font-size: 13px; font-weight: 550; }
+.qs-body li[aria-current] { color: var(--color-orange); }
+.qs-body li span { display: grid; place-items: center; border: 1px solid currentColor; border-radius: 50%; width: 23px; height: 23px; }
+.qs-body h3 { font-size: 18px; margin-bottom: 6px; }
+.qs-verdict, .qs-cases { border-radius: 7px; background: var(--color-inset); border: 1px solid var(--color-line); }
+.qs-verdict, .qs-cases > div { flex-wrap: wrap; justify-content: space-between; padding: 16px; row-gap: 5px; }
+.qs-verdict strong { font-size: 20px; }
+.qs-cases > div + div { border-top: 1px solid var(--color-line); }
+.qs-cases p, .qs-verdict p { width: 100%; }
+.qs-cases strong { font: 550 15px var(--font-mono); }
+.qs-cases span { text-transform: capitalize; }
+.qs-body code { color: var(--color-ink); }
+.qs-cases code { float: right; }
+.qs-body .btn { margin-top: 10px; }
+.qs-footer { flex-wrap: wrap; justify-content: flex-end; }
+.qs-body .qs-bad { color: var(--color-red); }
+.qs-good { color: var(--color-green); }
+@media (max-width: 640px) {
+  .qs-invite { display: grid; grid-template-columns: 1fr auto; padding: 12px; }
+  .qs-invite > svg { display: none; }
+  .qs-invite .icon-btn { grid-column: 2; grid-row: 1; align-self: start; }
+  .qs-invite .btn { grid-column: 1/-1; }
+  .qs-body li { font-size: 12px; gap: 4px; }
+  .qs-body li span { width: 20px; height: 20px; }
+  .qs-footer { gap: 6px; }
+  .qs-footer .btn { padding-inline: 8px; font-size: 12px; }
+}

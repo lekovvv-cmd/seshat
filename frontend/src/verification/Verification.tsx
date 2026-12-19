@@ -5,6 +5,7 @@ import { Button } from "../components/Button";
 import { Drawer } from "../components/ui/Drawer";
 import { Tabs } from "../components/ui/Tabs";
 import { endpoint, errorText, historyKey, readHistory, type Mode, type Run, type Scenario } from "./model";
+import { Quickstart } from "./Quickstart";
 import { Builder } from "./Builder";
 import { Library } from "./Library";
 import { ReportView, Runner } from "./Runner";
@@ -51,6 +52,7 @@ export default function Verification() {
     <div className="v-head">
       <h1>Verification</h1>
       <div className="v-actions">
+        <Quickstart />
         <Button onClick={() => showHistory(true)}><History />History</Button>
         <Button variant="primary" disabled={!catalog.length} onClick={() => edit("new")}><Plus />New incident</Button>
       </div>

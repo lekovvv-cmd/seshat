@@ -1,3 +1,4 @@
+import { Quickstart } from "../verification/Quickstart";
 import { ArrowUpRight, Blocks, Braces, Database, ListTree } from "lucide-react";
 import { Card } from "../components/ui/Card";
 import { SectionHeader } from "../components/ui/SectionHeader";
@@ -12,7 +13,7 @@ const guides = [
 export function AboutPage() {
   return (
     <div className="grid gap-5">
-      <SectionHeader title="Help & about" description="Seshat turns application logs into semantic events and Prometheus metrics using deterministic YAML rules." />
+      <SectionHeader actions={<Quickstart />} title="Help & about" description="Seshat turns application logs into semantic events and Prometheus metrics using deterministic YAML rules." />
       <div className="grid gap-4 md:grid-cols-2">
         {guides.map(({ page, icon: Icon, title, detail }) => (
           <a key={page} className="panel group p-5 hover:border-outline" href={`#${page}`}>
