@@ -36,7 +36,7 @@ SESHAT_TEST_CHURN=1 node tools/go-with-cache.mjs test -run TestHTTPRevisionBudge
 
 ## Docker Checks
 
-Run the [upgrade and alert rehearsal](rehearsal.md) with `python tools/verification/run.py --fresh` at the candidate commit. Repeat with `--baseline <previous-accepted-commit>` when it differs from the fixed rc.1 baseline. Save all three summaries, check zero misses and false alarms, review resource changes and confirm recovery with the scrape target up.
+Run the [upgrade and alert rehearsal](rehearsal.md) with `python tools/verification/run.py --fresh` at the candidate commit. Repeat with `--baseline <previous-accepted-commit>` when it differs from the v1.0.0 baseline. Save all three summaries, check zero misses and false alarms, review resource changes and confirm recovery with the scrape target up.
 
 ```bash
 docker compose up --build -d

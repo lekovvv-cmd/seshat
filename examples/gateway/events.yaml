@@ -1,0 +1,75 @@
+version: "0.1.0"
+events:
+  - name: REQUEST_OK
+    severity: low
+    component: gateway
+    patterns:
+      - 'HTTP/1.1" 200'
+    examples:
+      positive:
+        - '"GET /orders HTTP/1.1" 200 0'
+      negative:
+        - '"GET /orders HTTP/1.1" 404 0'
+  - name: CREATED
+    severity: low
+    component: gateway
+    patterns:
+      - 'HTTP/1.1" 201'
+    examples:
+      positive:
+        - '"GET /orders HTTP/1.1" 201 0'
+      negative:
+        - '"GET /orders HTTP/1.1" 200 0'
+  - name: INVALID_REQUEST
+    severity: medium
+    component: gateway
+    patterns:
+      - 'HTTP/1.1" 400'
+    examples:
+      positive:
+        - '"GET /orders HTTP/1.1" 400 0'
+      negative:
+        - '"GET /orders HTTP/1.1" 200 0'
+  - name: AUTH_FAILED
+    severity: medium
+    component: gateway
+    patterns:
+      - 'HTTP/1.1" 401'
+    examples:
+      positive:
+        - '"GET /orders HTTP/1.1" 401 0'
+      negative:
+        - '"GET /orders HTTP/1.1" 200 0'
+  - name: ROUTE_NOT_FOUND
+    severity: medium
+    component: gateway
+    patterns:
+      - 'HTTP/1.1" 404'
+    examples:
+      positive:
+        - '"GET /orders HTTP/1.1" 404 0'
+      negative:
+        - '"GET /orders HTTP/1.1" 200 0'
+  - name: METHOD_NOT_ALLOWED
+    severity: medium
+    component: gateway
+    patterns:
+      - 'HTTP/1.1" 405'
+    examples:
+      positive:
+        - '"GET /orders HTTP/1.1" 405 0'
+      negative:
+        - '"GET /orders HTTP/1.1" 200 0'
+  - name: HTTP_5XX
+    severity: high
+    component: gateway
+    patterns:
+      - 'HTTP/1.1" 502'
+    examples:
+      positive:
+        - '"GET /orders HTTP/1.1" 502 0'
+      negative:
+        - '"GET /orders HTTP/1.1" 200 0'
+  - name: UNKNOWN
+    severity: unknown
+    component: unknown

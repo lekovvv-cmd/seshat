@@ -22,11 +22,11 @@ groups:
         annotations:
           summary: More than half of recent logs are UNKNOWN
           description: Filter Events by UNKNOWN and inspect groups in Schema before changing any rule.
-      - alert: SeshatTaskiSustained5xx
-        expr: sum by (job, instance, service) (increase(seshat_log_events_total{service="taski",component="gateway",event_type="HTTP_5XX"}[15s])) > 0
+      - alert: SeshatGatewaySustained5xx
+        expr: sum by (job, instance, service) (increase(seshat_log_events_total{component="gateway",event_type="HTTP_5XX"}[15s])) > 0
         for: 20s
         labels:
           severity: warning
         annotations:
-          summary: Sustained Taski gateway errors
-          description: Check Taski upstream health and compare HTTP 500 and 502 events in Seshat.
+          summary: Sustained gateway errors for {{ $labels.service }}
+          description: Check upstream health for {{ $labels.service }} and compare HTTP 500 and 502 events in Seshat.

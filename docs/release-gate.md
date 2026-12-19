@@ -51,7 +51,7 @@ For another repository, pin the verifier and use a trusted checkout of your revi
 
 ```yaml
 - name: Verify release signals
-  uses: lekovvv-cmd/seshat@5790d57d4bc80bcaef19e5b6992ea1579032ac48
+  uses: lekovvv-cmd/seshat@130dfff8809fb327c3037a419dd3a692d7ddcdd1
   with:
     gate: 'true'
     library: reviewed/library

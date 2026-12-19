@@ -1,4 +1,4 @@
-"""Exercise the shipped Taski rule with Seshat metrics on an isolated loopback."""
+"""Exercise the shipped gateway rule with Seshat metrics on an isolated loopback."""
 from contextlib import contextmanager
 import json
 from pathlib import Path
@@ -8,11 +8,11 @@ import time
 from urllib.error import URLError
 from urllib.request import Request, urlopen
 
-RULE = "SeshatTaskiSustained5xx"
+RULE = "SeshatGatewaySustained5xx"
 RULES = Path("/suite/prometheus/alerts.yml")
 API = "http://127.0.0.1:8080"
 PROM = "http://127.0.0.1:9090"
-LABELS = 'instance="127.0.0.1:8080",job="seshat",service="taski",severity="warning"'
+LABELS = 'instance="127.0.0.1:8080",job="seshat",service="orders",severity="warning"'
 COUNTER = re.compile(r'^seshat_log_events_total\{([^}]+)\} (\d+)$', re.M)
 
 
@@ -49,7 +49,7 @@ def server(command, ready):
 
 
 def ingest(line):
-    get(API + "/api/ingest", {"service": "taski", "lines": [line]})
+    get(API + "/api/ingest", {"service": "orders", "lines": [line]})
 
 
 def measure(healthy, outage, recovered):
@@ -59,23 +59,23 @@ def measure(healthy, outage, recovered):
     for line in (healthy, outage, outage, recovered):
         ingest(line)
         rows = [(labels, int(n)) for labels, n in COUNTER.findall(get(API + "/metrics"))
-                if 'event_type="HTTP_5XX"' in labels and 'service="taski"' in labels]
+                if 'event_type="HTTP_5XX"' in labels and 'service="orders"' in labels]
         series.update(labels for labels, _ in rows)
         values.append(sum(n for _, n in rows))
     if values != [0, 1, 2, 2] or len(series) != 1:
-        raise RuntimeError(f"Unexpected Taski 5xx counter trajectory {values}")
+        raise RuntimeError(f"Unexpected gateway 5xx counter trajectory {values}")
     return 'seshat_log_events_total{instance="127.0.0.1:8080",job="seshat",' + series.pop() + '}'
 
 
-def timeline(name, series, samples, states):
+def timeline(name, series, samples, states, labels=LABELS):
     """One character per five-second evaluation. Check absence and state explicitly."""
     checks = []
     for index, state in enumerate(states):
         want = []
         if state != "-":
             status = {"P": "pending", "F": "firing"}[state]
-            labels = f'ALERTS{{alertname="{RULE}",alertstate="{status}",{LABELS}}}'
-            want = [{"labels": labels, "value": 1}]
+            selector = f'ALERTS{{alertname="{RULE}",alertstate="{status}",{labels}}}'
+            want = [{"labels": selector, "value": 1}]
         checks.append({"expr": f'ALERTS{{alertname="{RULE}"}}',
                        "eval_time": f"{index*5}s", "exp_samples": want})
     return {"name": name, "interval": "5s", "input_series": [
@@ -89,8 +89,12 @@ def promtool(series):
     states = "-PPPPFFFF---"
     sustained = timeline("sustained", series, "1+1x6 7+0x4", states)
     spike = timeline("spike", series, "1 2+0x10", "-PPP--------")
-    other = timeline("other-service", series.replace('service="taski"', 'service="kittygram"'),
+    other = timeline("other-component", series.replace('component="gateway"', 'component="worker"'),
                      "1+1x6 7+0x4", "------------")
+
+    # A different gateway should alert under its own service label.
+    second = timeline("second-service", series.replace('service="orders"', 'service="catalog"'),
+                      "1+1x6 7+0x4", states, LABELS.replace("orders", "catalog"))
 
     def test(cases):
         Path("test.yml").write_text(json.dumps({
@@ -99,7 +103,7 @@ def promtool(series):
         return subprocess.run(["promtool", "test", "rules", "test.yml"],
                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
 
-    result = test([sustained, spike, other])
+    result = test([sustained, spike, other, second])
     if result.returncode:
         raise RuntimeError(result.stdout)
     # Keep the outage expectations intact and remove the entire signal.
@@ -107,7 +111,7 @@ def promtool(series):
     result = test([missing])
     if result.returncode != 1 or RULE not in result.stdout or "alertstate" not in result.stdout:
         raise RuntimeError(f"Missing signal did not cause an assertion failure: {result.stdout}")
-    print("promtool: sustained outage, brief spike and unrelated service passed; missing signal rejected")
+    print("promtool: sustained outage, spike, service isolation and component filter passed; missing signal rejected")
 
 
 def live(outage, recovered):
@@ -124,7 +128,7 @@ def live(outage, recovered):
             groups = json.loads(get(PROM + "/api/v1/rules"))["data"]["groups"]
             matches = [r for g in groups for r in g["rules"] if r["name"] == RULE]
             if len(matches) != 1 or matches[0]["health"] == "err" or matches[0]["duration"] != 20:
-                raise RuntimeError("Missing or unhealthy Taski rule")
+                raise RuntimeError("Missing or unhealthy gateway rule")
             state = matches[0]["state"]
             if not observed or state != observed[-1][0]:
                 observed.append((state, round(time.monotonic() - start, 2)))
@@ -148,14 +152,14 @@ def verify(binary, recordings, realtime):
 server:
   listen: "127.0.0.1:8080"
 schema:
-  path: "/suite/examples/taski/events.yaml"
+  path: "/suite/examples/gateway/events.yaml"
 security:
   ui:
     mode: "local_dev"
 """)
-    normal = (recordings / "baseline/empty-list.txt").read_text().strip()
+    normal = (recordings / "baseline/list.txt").read_text().strip()
     outage = (recordings / "baseline/upstream-down.txt").read_text().strip()
-    recovered = (recordings / "recovered.txt").read_text().strip()
+    recovered = (recordings / "candidate/list.txt").read_text().strip()
     with server([binary, "serve", "--config", "runtime.yaml"], API + "/health"):
         series = measure(normal, outage, recovered)
         promtool(series)

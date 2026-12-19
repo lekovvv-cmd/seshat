@@ -10,8 +10,8 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-# Last reviewed CLI candidate before 1.0.
-BASE = "ba4df561420ba6c878113ce1e4edf5e031cd7eaa"
+# First stable CLI.
+BASE = "130dfff8809fb327c3037a419dd3a692d7ddcdd1"
 
 
 def build(ref, destination):
@@ -43,27 +43,10 @@ def build(ref, destination):
 
 
 def record(destination, fresh):
+    args = ["node", HERE / "gateway.mjs", destination]
     if fresh:
-        sys.path.insert(0, str(ROOT / "tools/taski"))
-        from pilot import collect
-    for service in ("taski", "kittygram"):
-        folder = destination / service
-        if fresh:
-            collect(folder, service, recovery=service == "taski")
-            continue
-        # Offline controls use the reviewed masked examples and the same two
-        # suppressed 404s as the live gateway. No production logs are accepted.
-        for side in ("baseline", "candidate"):
-            (folder / side).mkdir(parents=True)
-        for file in (ROOT / "examples" / service / "incidents").glob("*.json"):
-            scenario = json.loads(file.read_text())
-            name = file.stem + ".txt"
-            line = "\n".join(scenario["lines"])
-            (folder / "baseline" / name).write_text(line)
-            lost = scenario["expect"][0]["httpStatus"] == 404
-            (folder / "candidate" / name).write_text("" if lost else line)
-        if service == "taski":
-            shutil.copyfile(folder / "baseline/empty-list.txt", folder / "recovered.txt")
+        args.append("--fresh")
+    subprocess.run(args, check=True)
 
 
 def run(folder, image, old, new, realtime):
@@ -75,7 +58,7 @@ def run(folder, image, old, new, realtime):
     for path, target in [(folder, "/inputs"), (HERE, "/suite/tools/verification"),
                          (ROOT / "tools/release", "/suite/tools/release"),
                          (ROOT / "prometheus", "/suite/prometheus"),
-                         (ROOT / "examples", "/suite/examples")]:
+                         (ROOT / "examples/gateway", "/suite/examples/gateway")]:
         args.extend(["--mount", f"type=bind,source={path.resolve()},target={target},readonly"])
     args.extend([image, "python", "/suite/tools/verification/rehearse.py", old, new])
     if realtime:
@@ -87,7 +70,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--baseline", default=BASE, help="trusted local Git commit to install first")
     parser.add_argument("--candidate", default="HEAD", help="trusted local Git commit to upgrade to")
-    parser.add_argument("--fresh", action="store_true", help="capture Taski and Kittygram and run live Prometheus")
+    parser.add_argument("--fresh", action="store_true", help="exercise a loopback gateway and run live Prometheus")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="seshat-rehearsal-") as tmp:
         folder = Path(tmp)

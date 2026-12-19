@@ -4,7 +4,7 @@ Start with a question about a specific outcome. For example, when a payment gate
 
 The CLI runs offline. It reads recorded lines and uses the same Go classifier as the runtime. No server, credentials, database or production writes are needed. Your integration tests drive the application and provide the recordings.
 
-See the [Taski integration run](taski-pilot.md) for a complete example of creating a recording per HTTP scenario, including an empty recording when a gateway suppresses an event.
+The [HTTP rehearsal](rehearsal.md) shows how to keep a recording for every request, including an empty file when a gateway drops an access record.
 
 ## Reproduce a monitoring regression
 
@@ -64,19 +64,13 @@ Write one `.txt` or `.log` per scenario in each flat directory. Match by filenam
 
 ### Monitoring contracts
 
-Use `--contract` on `diff` or `replay` to require an intentional change while keeping all other checks strict. The [Taski rule](../examples/taski/token-fix.json) requires one masked `HTTP_5XX` with status 500 to become one masked `AUTH_FAILED` with status 401 in the `token-lookup-error` scenario. A stale 500, an empty recording, a duplicate 401 or a lost IP mask all fail.
+Use `--contract` on `diff` or `replay` to require an intentional change while keeping other checks strict. In the [gateway example](../examples/gateway), an unauthenticated request used to produce an HTTP 500. The fix returns 401. The [contract](../examples/gateway/auth-fix.json) requires exactly one masked `HTTP_5XX` to become one masked `AUTH_FAILED`. A stale 500, empty recording, duplicate 401 or missing IP mask all fail.
 
-Try a single corrected recording after building the CLI. This PowerShell example uses a documentation address and a temporary file.
-
-```powershell
-$sample = New-TemporaryFile
-try {
-  Set-Content -LiteralPath $sample.FullName -Encoding ascii -Value '192.0.2.1 - - "GET /api/tasks/ HTTP/1.1" 401 42'
-  ./bin/seshat.exe replay examples/taski/incidents/token-lookup-error.json --schema examples/taski/events.yaml --candidate $sample.FullName --contract examples/taski/token-fix.json --json
-} finally {
-  Remove-Item -LiteralPath $sample.FullName
-}
+```sh
+./bin/seshat replay examples/gateway/auth-error.json --schema examples/gateway/events.yaml --candidate examples/gateway/fixed.txt --contract examples/gateway/auth-fix.json --json
 ```
+
+Expect one approved transition. Omit `--contract` to see the same change fail with exit 1.
 
 Keep the contract separately reviewed and pinned with the baseline. A version 1 document has a nonempty `transitions` array with one rule per unique scenario ID. Each rule has an `id`, a complete `from` array and a complete `to` array using the incident's signal-count format. The arrays must differ and both must contain signals. Order is irrelevant. For a direct diff between two individual files the scenario ID is `single`. Replay uses the incident ID.
 

@@ -17,14 +17,12 @@ DATA = Path("/tmp/recordings")
 PREFIX = Path("/tmp/installation")
 ACTIVE = PREFIX / "current"
 CLI = ACTIVE / "seshat"
-SERVICES = {
-    "taski": (13, "TASK_NOT_FOUND", {"missing-task", "read-deleted"}),
-    "kittygram": (6, "ROUTE_NOT_FOUND", {"missing-route", "retired-route"}),
-}
+SERVICES = {"orders": 13, "catalog": 6}
+SCHEMA = Path("/suite/examples/gateway/events.yaml")
 
 
 def install(tag, *, baseline):
-    # The first Taski release predates the bundled quickstart.
+    # Older baselines may predate the bundled quickstart.
     release = unpack(INPUTS / tag, Path("/tmp"), require_quickstart=not baseline).parent
     subprocess.run(["sh", release / "install.sh", PREFIX], check=True, stdout=subprocess.DEVNULL)
 
@@ -50,15 +48,15 @@ def measure(args):
 def reference(service):
     directory = Path("/tmp") / service
     directory.mkdir()
-    for path in (Path("/suite/examples") / service / "incidents").glob("*.json"):
+    for path in (DATA / service / "incidents").glob("*.json"):
         incident = json.loads(path.read_text())
         (directory / (path.stem + ".txt")).write_text("\n".join(incident["lines"]))
     return directory
 
 
 def suite(service, ref):
-    size, event, losses = SERVICES[service]
-    pack = DATA / "examples" / service
+    size = SERVICES[service]
+    pack = DATA / service
     samples = []
     results = {}
     misses = alarms = 0
@@ -66,7 +64,7 @@ def suite(service, ref):
                          ("diff", ["--baseline", ref, "--service", service])]:
         for side in ("baseline", "candidate"):
             args = [mode, *source, "--candidate", DATA / service / side,
-                    "--schema", pack / "events.yaml"]
+                    "--schema", SCHEMA]
             reports = []
             for _ in range(3):
                 report, usage = measure(args)
@@ -78,7 +76,7 @@ def suite(service, ref):
                 raise RuntimeError(f"{service}/{mode}/{side}: unexpected coverage")
             findings = report["changes"]
             observed = {c["id"] for c in findings}
-            wanted = losses if side == "candidate" else set()
+            wanted = {"missing", "retired"} if side == "candidate" else set()
             misses += len(wanted - observed)
             alarms += len(observed - wanted)
             if len(observed) != len(findings):
@@ -87,7 +85,7 @@ def suite(service, ref):
                 if change["id"] in wanted:
                     lost = change.get("lost", [])
                     if (change["status"] != "changed" or change.get("added") or len(lost) != 1
-                            or lost[0]["eventType"] != event or lost[0]["httpStatus"] != 404
+                            or lost[0]["eventType"] != "ROUTE_NOT_FOUND" or lost[0]["httpStatus"] != 404
                             or lost[0]["service"] != service or lost[0]["count"] != 1):
                         raise RuntimeError(f"{service}/{mode}: unexpected signal delta")
             results[mode + "/" + side] = report
@@ -104,7 +102,6 @@ def run(old, new, realtime):
     Path("/tmp/measure").chmod(0o700)
     for service in SERVICES:
         shutil.copytree(INPUTS / service, DATA / service)
-        shutil.copytree(Path("/suite/examples") / service, DATA / "examples" / service)
     references = {service: reference(service) for service in SERVICES}
     outcomes = {}
     phases = {}
@@ -127,7 +124,7 @@ def run(old, new, realtime):
         if phase == "upgrade":
             if info["commit"] == phases["before"]["commit"]:
                 raise RuntimeError("Upgrade requires distinct revisions")
-            alerts.verify(CLI, INPUTS / "taski", realtime)
+            alerts.verify(CLI, DATA / "orders", realtime)
 
     if phases["before"]["sha256"] != phases["rollback"]["sha256"]:
         problems.append("Rollback restored a different binary")

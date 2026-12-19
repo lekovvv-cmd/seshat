@@ -8,7 +8,7 @@ Run npm ci once in a clean checkout, then npm run verify from the repository roo
 | [Authentication](packs/auth/README.md) | 38 | 5 | AUTH_FAILED | 8 |
 | [API gateway](packs/api-gateway/README.md) | 40 | 8 | UPSTREAM_TIMEOUT | 6 |
 
-The runner also checks the [payment release comparison](../docs/verification.md) and replays [13 Taski and six Kittygram incident contracts](../docs/taski-pilot.md) offline.
+The runner also checks the [payment regression](../docs/verification.md), a [reviewed HTTP 500 to 401 transition](../docs/verification.md#monitoring-contracts) and [19 synthetic HTTP requests](../docs/rehearsal.md).
 
 ## Investigate a mismatch
 

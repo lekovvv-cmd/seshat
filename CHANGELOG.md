@@ -4,6 +4,9 @@ See the [versioning policy](docs/versioning.md) for compatibility and migration 
 
 ## Unreleased
 
+- Replaced external application stacks with 19 synthetic HTTP cases and a standalone [gateway contract](docs/verification.md#monitoring-contracts).
+- The bundled 5xx warning is now `SeshatGatewaySustained5xx`. It evaluates each gateway service separately. Update alert routes and silences that match the previous alert name and check the service labels before deploying the rules.
+
 ## 1.0.0
 
 - Pinned the Go release toolchain and normalized embedded inputs. Both hosts rebuild and compare the tagged archives byte for byte.
@@ -21,11 +24,11 @@ See the [versioning policy](docs/versioning.md) for compatibility and migration 
 - Added [Release Gate](docs/release-gate.md) to the CLI and composite Action. Tagged packaging now depends on a complete synthetic check. The rehearsal covers missing and extra signals, exact reviews and rollback.
 - Added `seshat library` and [Monitoring Score](docs/monitoring-score.md). The offline CLI includes six stacks, reviewed fault signals, healthy controls, per-case results and JSON output.
 - Added [synthetic fault injection](docs/fault-injection.md) and [load checks](docs/benchmarks.md#synthetic-load) through one million events. The classifier now keeps the five highest diagnostic scores while preserving schema order for decisions. Redaction skips regular expressions when a required literal is absent.
-- Added the Taski gateway 5xx warning and a [release rehearsal](docs/rehearsal.md) that checks alert timing, compares two CLI builds on Taski and Kittygram and verifies rollback.
+- Added a gateway 5xx warning and a [release rehearsal](docs/rehearsal.md) for alert timing, upgrades and rollback.
 
 - Added a [composite GitHub Action](docs/action.md), scenario-level prohibitions and bounded counts, local Release Diff under Schema and a CLI quickstart in both archives. See the [alpha notes](docs/alpha.md).
-- Added [required signal transitions](docs/verification.md#monitoring-contracts) for diff and replay. The JSON report separates approved transitions from failures. Added a two-build Taski check and six Kittygram scenarios.
-- Seshat now reads response statuses after quoted HTTP requests in access logs. Review existing incident expectations for newly populated `httpStatus` fields and supported 5xx matches. The [Taski pilot](docs/taski-pilot.md) adds 13 offline regression cases and an optional Docker integration check.
+- Added [required signal transitions](docs/verification.md#monitoring-contracts) for diff and replay. The JSON report separates approved transitions from failures.
+- Seshat now reads response statuses after quoted HTTP requests in access logs. Review existing incident expectations for newly populated `httpStatus` fields and supported 5xx matches.
 - Added [Semantic Diff and Incident Replay](docs/verification.md) with offline CLI checks, JSON output, event drawer export and a payment regression example. Existing fixture and runtime commands remain available.
 
 ### Pilot changes and compatibility

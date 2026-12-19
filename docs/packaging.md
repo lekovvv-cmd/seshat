@@ -52,7 +52,7 @@ Use `py` on Windows or `python3` on Linux if needed. The script starts in a fres
 | Detect a regression | Replace the timeout with startup, remove all events, duplicate the timeout, change its service. |
 | Pass | Leave the line unchanged, reword the same timeout, restore the original line. |
 
-On 2026-12-18, local v0.9.0-alpha.2 passed 14 comparisons on Windows and 14 in a Linux container with networking disabled. The first detected regression took 2.55 s and 0.974 s respectively in one run. This timer includes checksum verification, unpacking, capture and replay. It excludes download, container startup and human setup. The small synthetic suite measures repeatability only. Repeat the [Taski and Kittygram pilot](taski-pilot.md) for application evidence.
+Use the [upgrade rehearsal](rehearsal.md) to verify installation, alert behavior and rollback across versions.
 
 ## Linux
 

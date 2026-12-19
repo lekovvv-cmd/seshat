@@ -4,15 +4,13 @@ Seshat CI checks the Go runtime, React build, FastAPI Lab tests and Docker Compo
 
 The workflow lives in `.github/workflows/ci.yml` and runs on pushes and pull requests to `main`.
 
-The [Action](action.md) job checks a passing replay and a deliberately failing diff. It requires the exact two failures before accepting the negative control. The [Taski consumer workflow](https://github.com/lekovvv-cmd/taski/blob/6b0f7a2b0abedbf2fd13c2ed2055d664c03f5100/.github/workflows/monitoring.yml) uses `--record-fixed` to save synthetic masked files in a new directory on the runner. Its `baseline` subdirectory is the fixed application's normal gateway and `candidate` is the filtered gateway. The Action compares normal gateway records with the original incidents and requires one approved fix.
+The [Action](action.md) job checks a passing replay and a deliberately failing diff. It requires the exact two failures before accepting the negative control.
 
 `npm run scenarios` checks the [release example](verification.md) against the compiled CLI. The three stored incidents must pass. Both diff and replay against the deliberately broken candidate must exit 1 and identify startup and timeout while reporting equal event totals. The Go tests repeat the swap with 98 successful payments. Browser tests download a masked incident and replay it on desktop and mobile layouts.
 
 The [Verification console](verification-console.md) tests run on desktop and mobile. They compare the complete gate report with CLI JSON, exercise the missed fault and false alarm, block incomplete recordings, check review and history behavior, and replay an exported builder incident. Run `npm run build:cli` followed by `npm run test:browser` with Playwright Chromium installed.
 
-The same job checks schema examples and replays 13 masked Taski scenarios and six Kittygram scenarios offline. The [full pilot](taski-pilot.md) runs separately with Docker.
-
-The [Taski branch workflow](https://github.com/lekovvv-cmd/taski/blob/4a3375d1787ecfe00025f33ab59e5333bcddce88/.github/workflows/monitoring.yml) checks out a specific Seshat commit for the verifier, probe, original expectations and approved transition. It builds the proposed backend on the runner, tests authentication and runs both positive and negative checks with pinned gateways. An unexpected pass on a deliberately broken gateway fails the job. The workflow has read-only repository permissions and no deployment step. Review changes to its pin and workflow separately from backend changes.
+The CLI checks an approved HTTP 500 to 401 transition and 19 synthetic gateway scenarios, including missing 404 records.
 
 ## Candidate verification
 
@@ -28,11 +26,11 @@ Go tests export the [incident library](monitoring-score.md), replay all 18 cases
 
 ## Synthetic failures and load
 
-Build and Test runs the [SQLite fault checks](fault-injection.md) after building the CLI. The separate [file ingestion job](benchmarks.md#synthetic-load) runs 100,000 generated records against both schema sizes on pull requests. On pushes to `main` it builds stage 29 and the current revision on the same runner, then runs the 100,000-record tests and one million records with eight rules on each. Inspect the JSON lines in the job log. Incorrect totals, missing redactions and timeouts fail the check. CPU, memory and throughput remain measurements until repeat runs establish a stable budget.
+Build and Test runs the [SQLite fault checks](fault-injection.md) after building the CLI. The separate [file ingestion job](benchmarks.md#synthetic-load) runs 100,000 generated records against both schema sizes on pull requests. On pushes to `main` it builds the pinned baseline and the current revision on the same runner, then runs the 100,000-record tests and one million records with eight rules on each. Inspect the JSON lines in the job log. Incorrect totals, missing redactions and timeouts fail the check. CPU, memory and throughput remain measurements until repeat runs establish a stable budget.
 
 ## Verify alerts, upgrade and rollback
 
-The [release rehearsal](rehearsal.md) uses full Git history to package a fixed baseline and the checked-out commit. Pull requests exercise saved scenarios and promtool. Pushes to `main` capture fresh Taski and Kittygram requests and run live Prometheus. Inspect the `before`, `upgrade` and `rollback` JSON lines in the job log for identities, errors and resource measurements. The job has read-only repository access.
+The [release rehearsal](rehearsal.md) uses full Git history to package a fixed baseline and the checked-out commit. Pull requests exercise generated scenarios and promtool. Pushes to `main` record synthetic requests over loopback and run live Prometheus. Inspect the `before`, `upgrade` and `rollback` JSON lines in the job log for identities, errors and resource measurements. The job has read-only repository access.
 
 ## Build and Test Job
 
@@ -96,8 +94,7 @@ CI expects:
 - Go backend on `8080`;
 - React frontend on `5173`;
 - Prometheus on `9090`;
-- Grafana on `3000`;
-- no legacy Node backend requirement.
+- Grafana on `3000`.
 
 FastAPI Lab remains optional and deterministic. CI runs its tests in the build job. The default stack runs without it.
 

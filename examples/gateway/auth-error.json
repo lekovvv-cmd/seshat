@@ -1,15 +1,15 @@
 {
   "version": 1,
-  "id": "token-lookup-error",
-  "service": "taski",
+  "id": "auth-error",
+  "service": "orders",
   "lines": [
-    "[REDACTED_IP] - - [01/Jan/2026:00:00:00 +0000] \"GET /api/tasks/ HTTP/1.1\" 500 145 \"-\" \"seshat-pilot/token-lookup-error\" \"-\""
+    "[REDACTED_IP] \"GET /orders/session HTTP/1.1\" 500 145"
   ],
   "expect": [
     {
       "eventType": "HTTP_5XX",
       "severity": "high",
-      "service": "taski",
+      "service": "orders",
       "component": "gateway",
       "httpStatus": 500,
       "masks": "IP=1",

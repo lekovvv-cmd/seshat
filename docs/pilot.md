@@ -1,6 +1,6 @@
 # First pilot with one service
 
-The [Taski pilot](taski-pilot.md) is a reproducible rehearsal with a real application, synthetic traffic and a deliberately broken access log. Use the steps below when planning a trial on your own service.
+Start with the [synthetic HTTP rehearsal](rehearsal.md) before connecting your own service.
 
 Pick a service with a known incident and an independent count of requests or errors. Agree on a question the operator can answer, such as “Did payment timeouts rise after the deployment, and which rule matched them?” Keep the existing alerts in charge during the trial.
 

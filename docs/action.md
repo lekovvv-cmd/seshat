@@ -14,9 +14,9 @@ jobs:
       - uses: actions/checkout@v6
         with:
           repository: lekovvv-cmd/seshat
-          ref: ae79ec2ce3585ebdd7d9eae1104e3d613a5cfccb
+          ref: 130dfff8809fb327c3037a419dd3a692d7ddcdd1
           persist-credentials: false
-      - uses: lekovvv-cmd/seshat@ae79ec2ce3585ebdd7d9eae1104e3d613a5cfccb
+      - uses: lekovvv-cmd/seshat@130dfff8809fb327c3037a419dd3a692d7ddcdd1
         id: verify
         with:
           schema: examples/packs/payment/events.yaml
@@ -48,7 +48,7 @@ The smoke test checks the example checkout. Replace its steps with the following
           ref: ${{ github.event.pull_request.base.sha }}
           path: reviewed
           persist-credentials: false
-      - uses: lekovvv-cmd/seshat@ae79ec2ce3585ebdd7d9eae1104e3d613a5cfccb
+      - uses: lekovvv-cmd/seshat@130dfff8809fb327c3037a419dd3a692d7ddcdd1
         id: verify
         with:
           schema: reviewed/monitoring/events.yaml
@@ -56,7 +56,7 @@ The smoke test checks the example checkout. Replace its steps with the following
           candidate: artifacts/candidate
 ```
 
-Treat this as a test of cooperative application changes. For untrusted code, separate recording and verification into different jobs on fresh runners. Transfer only bounded text recordings. Keep credentials and write access out of both jobs. Review the workflow, pinned verifier, schema and expectations independently. The [Taski branch workflow](https://github.com/lekovvv-cmd/taski/blob/6b0f7a2b0abedbf2fd13c2ed2055d664c03f5100/.github/workflows/monitoring.yml) exercises the Action after generating synthetic traffic.
+Treat this as a test of cooperative application changes. For untrusted code, separate recording and verification into different jobs on fresh runners. Transfer only bounded text recordings. Keep credentials and write access out of both jobs. Review the workflow, pinned verifier, schema and expectations independently.
 
 ## Inputs and outputs
 

@@ -12,10 +12,10 @@ import (
 )
 
 func TestRequiredTransition(t *testing.T) {
-	root := schema.ResolveInputPath("examples/taski")
-	const id = "token-lookup-error"
-	contract := filepath.Join(root, "token-fix.json")
-	incident := filepath.Join(root, "incidents", id+".json")
+	root := schema.ResolveInputPath("examples/gateway")
+	const id = "auth-error"
+	contract := filepath.Join(root, "auth-fix.json")
+	incident := filepath.Join(root, id+".json")
 	before, after := t.TempDir(), t.TempDir()
 	write := func(dir, name, value string) {
 		t.Helper()
@@ -23,10 +23,10 @@ func TestRequiredTransition(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	old := "192.0.2.1 \"GET /api/tasks/ HTTP/1.1\" 500 145\n"
+	old := "192.0.2.1 \"GET /orders/session HTTP/1.1\" 500 145\n"
 	fixed := strings.Replace(old, "500", "401", 1)
 	write(before, id+".txt", old)
-	for _, cmd := range [][]string{{"replay", incident}, {"diff", "--service", "taski", "--baseline", before}} {
+	for _, cmd := range [][]string{{"replay", incident}, {"diff", "--service", "orders", "--baseline", before}} {
 		base := append(cmd, "--schema", filepath.Join(root, "events.yaml"), "--candidate", after, "--json")
 		args := append(base, "--contract", contract)
 		write(after, id+".txt", fixed)
@@ -51,7 +51,7 @@ func TestRequiredTransition(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	args := []string{"diff", "--service", "taski", "--schema", filepath.Join(root, "events.yaml"), "--baseline", before, "--candidate", after, "--contract", contract}
+	args := []string{"diff", "--service", "orders", "--schema", filepath.Join(root, "events.yaml"), "--baseline", before, "--candidate", after, "--contract", contract}
 	write(before, id+".txt", fixed)
 	if got := checkCommand(t, 1, args...); !strings.Contains(got, "baseline_mismatch") {
 		t.Fatal(got)

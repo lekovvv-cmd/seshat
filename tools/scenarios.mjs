@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { generate } from "./verification/gateway.mjs";
 
 const cli = process.platform === "win32" ? "bin/seshat.exe" : "./bin/seshat";
 const run = (args, input) => execFileSync(cli, args, { input, encoding:"utf8", windowsHide:true });
@@ -63,22 +66,31 @@ assert.throws(() => run(["replay", release + "/incidents", "--candidate", releas
   return true;
 });
 
-const taskiSchema = "examples/taski/events.yaml";
-run(["schema", "coverage", taskiSchema]);
-const taski = JSON.parse(run(["replay", "examples/taski/incidents", "--schema", taskiSchema, "--json"]));
-assert.equal(taski.scenarios, 13);
-assert.equal(taski.passed, true);
-assert.equal(taski.actual.HTTP_5XX, 2);
-assert.equal(taski.actual.TASK_NOT_FOUND, 2);
-console.log("Taski replay passed for all 13 scenarios.");
-
-const kittySchema = "examples/kittygram/events.yaml";
-run(["schema", "coverage", kittySchema]);
-const kitty = JSON.parse(run(["replay", "examples/kittygram/incidents", "--schema", kittySchema, "--json"]));
-assert.equal(kitty.scenarios, 6);
-assert.equal(kitty.passed, true);
-assert.equal(kitty.actual.ROUTE_NOT_FOUND, 2);
-console.log("Kittygram replay passed for all 6 scenarios.");
+const gateway = "examples/gateway/events.yaml";
+run(["schema", "coverage", gateway]);
+const auth = JSON.parse(run(["replay", "examples/gateway/auth-error.json", "--schema", gateway,
+  "--candidate", "examples/gateway/fixed.txt", "--contract", "examples/gateway/auth-fix.json", "--json"]));
+assert.equal(auth.approved[0].id, "auth-error");
+const recordings = mkdtempSync(join(tmpdir(), "seshat-gateway-"));
+try {
+  await generate(recordings);
+  for (const [service, count] of [["orders", 13], ["catalog", 6]]) {
+    const dir = join(recordings, service);
+    const args = ["replay", join(dir, "incidents"), "--schema", gateway, "--json", "--candidate"];
+    const report = JSON.parse(run([...args, join(dir, "baseline")]));
+    assert.equal(report.scenarios, count);
+    assert.equal(report.actual.ROUTE_NOT_FOUND, 2);
+    assert.equal(report.actual.HTTP_5XX, service === "orders" ? 2 : 1);
+    assert.throws(() => run([...args, join(dir, "candidate")]), error => {
+      assert.equal(error.status, 1);
+      assert.deepEqual(JSON.parse(error.stdout).changes.map(c => c.id), ["missing", "retired"]);
+      return true;
+    });
+  }
+  console.log("HTTP replay verified 19 cases and detected suppressed 404s.");
+} finally {
+  rmSync(recordings, { recursive: true, force: true });
+}
 
 // Exercise the embedded library in the compiled CLI. A missing timeout can go unnoticed when a healthy startup logs the same error.
 const suite = JSON.parse(run(["score", "--json"]));

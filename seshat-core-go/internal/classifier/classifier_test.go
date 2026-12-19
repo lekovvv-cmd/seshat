@@ -83,12 +83,12 @@ func TestAccessLogStatus(t *testing.T) {
 		line string
 		want int
 	}{
-		{`192.0.2.1 - - [17/Dec/2026:00:00:00 +0000] "GET /api/tasks/ HTTP/1.1" 502 157 "-" "probe" "-"`, 502},
-		{`"POST /api/tasks/ HTTP/2.0" 201 123`, 201},
+		{`192.0.2.1 - - [17/Dec/2026:00:00:00 +0000] "GET /orders/session HTTP/1.1" 502 157 "-" "probe" "-"`, 502},
+		{`"POST /orders/session HTTP/2.0" 201 123`, 201},
 		{`"GET /?status=200 HTTP/1.1" 500 99`, 500},
 		{`"GET /?status_code=503 HTTP/1.1" 404 99`, 404},
 	} {
-		got := Classify(tc.line, "taski", events).Result
+		got := Classify(tc.line, "orders", events).Result
 		if got.HTTPStatus == nil || *got.HTTPStatus != tc.want || len(got.ParseErrors) != 0 {
 			t.Errorf("%s: wrong fields %+v", tc.line, got.Fields)
 		}
