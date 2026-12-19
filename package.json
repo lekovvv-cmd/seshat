@@ -1,6 +1,6 @@
 {
   "name": "seshat",
-  "version": "1.0.0-rc.1",
+  "version": "1.0.0",
   "private": true,
   "license": "Apache-2.0",
   "description": "Deterministic semantic log processor for Prometheus-compatible metrics.",
@@ -17,6 +17,7 @@
     "bench": "node tools/go-with-cache.mjs test -run ^$ -bench . -benchmem ./internal/store ./internal/classifier",
     "check:version": "node tools/release/version.mjs",
     "check:candidate": "node tools/release/package.mjs --rehearse",
+    "prepare:release": "node tools/release/prepare.mjs",
     "package:cli": "node tools/release/package.mjs",
     "verify": "npm run check:version && npm run test:all && npm run build:cli && npm run scenarios",
     "scenarios": "node tools/scenarios.mjs",

@@ -16,7 +16,7 @@ The [Taski branch workflow](https://github.com/lekovvv-cmd/taski/blob/4a3375d178
 
 ## Candidate verification
 
-On pushes and pull requests the candidate matrix waits for the release gate, builds both target archives and runs the native quickstart and recovery on Windows and Linux amd64. It compares ten pre-candidate JSON reports and exit codes. The [candidate guide](v1-candidate.md) describes the local commands. Trial builds stay on the runners. Tagged packaging verifies the downloaded archives against the checked-out commit.
+On pushes and pull requests the candidate matrix waits for the release gate, builds both target archives and runs the native quickstart and recovery on Windows and Linux amd64. It compares parsed JSON and exit codes for ten checks against 0.9 and eleven against 1.0.0-rc.1, including Quickstart. The [packaging guide](packaging.md) describes local preparation. The matrix also rehearses exact-version packaging in disposable clones. Both trial and exact builds stay on the runners. Tagged packaging verifies the downloaded archives against the checked-out commit.
 
 ## Release Gate
 

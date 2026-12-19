@@ -32,6 +32,12 @@ One maintainer can develop and verify Seshat with generated data, local archives
 | 39 · First release check | Implemented | [Run a guided example](docs/verification-console.md#your-first-release-check) on desktop, mobile or offline. Require BLOCK for a missed timeout and false alarm, then ALLOW after recovery. Compare both reports with the CLI and leave the runtime unchanged. |
 | 40 · Prepare 1.0 | 1.0.0-rc.1 source candidate | [Verify the candidate](docs/v1-candidate.md) on Windows and Linux amd64. Check versions, archive contents, Go inventory, ten pre-candidate CLI reports and recovery. Keep stable promotion separate. |
 
+### Stable 1.0 milestone
+
+[1.0.0](docs/release-1.0.0.md) stabilizes offline verification. The [product audit](docs/product-audit.md) covers the transition from a guided example to a build decision. [Local preparation](docs/packaging.md#prepare-a-local-release) checks Windows and Linux amd64 packages and compares 21 CLI outcomes against two earlier revisions. Public distribution is a separate decision.
+
+Next, bind saved reports to the build that generated the recordings and their digests. Verify that a stale set can be identified even when all filenames match. Recheck mobile incident navigation and keyboard access with the same synthetic library.
+
 ### Solo release decision
 
 Run the [release gate](docs/release-gate.md) on the candidate and keep its passing report for rollback. Run the [archive check](docs/packaging.md#solo-release-check) on each candidate. Keep the five-minute target for a manual setup rehearsal separate from automated execution time. Before distributing a build, repeat the [fresh rehearsal](docs/rehearsal.md) against the previous accepted build, run the [release checklist](docs/release-checklist.md) and resolve any missed fault or unexpected failure. No outside recruitment or feedback is required.

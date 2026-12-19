@@ -10,8 +10,8 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-# First Taski pilot, before monitoring contracts.
-BASE = "040178a74b5d620ccf3db989f72d0ed2dfad9040"
+# Last reviewed CLI candidate before 1.0.
+BASE = "ba4df561420ba6c878113ce1e4edf5e031cd7eaa"
 
 
 def build(ref, destination):

@@ -1,6 +1,6 @@
 [project]
 name = "seshat-lab-fastapi"
-version = "1.0.0rc1"
+version = "1.0.0"
 description = "Optional offline FastAPI lab for Seshat UNKNOWN analysis and draft schema review."
 requires-python = ">=3.11"
 dependencies = [

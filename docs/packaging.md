@@ -1,6 +1,6 @@
 # CLI packaging and rollback
 
-For a [local trial](v1-candidate.md#rehearse-a-candidate), run `npm run check:candidate` in a clean checkout. It writes under `.cache/candidates` without creating a Git tag. Each platform checks both archives before executing the native CLI.
+For a local trial, run `npm run check:candidate` in a clean checkout. It writes under `.cache/candidates` without creating a Git tag. Each platform checks both archives before executing the native CLI.
 
 For tagged packaging, use a clean checkout of a reviewed tag that exactly matches `v` followed by [VERSION](../VERSION), including any prerelease suffix. The tag must resolve to HEAD. Run the release checklist before tagging. The tag workflow verifies Go tests and builds without publishing a GitHub release or pushing images.
 
@@ -10,12 +10,26 @@ The output is under artifacts/<tag>. Verify the top-level SHA256SUMS against an 
 
 The Go archive writer normalizes file modes across build hosts. Both archives include QUICKSTART.md. Check executable permissions on the extracted Linux binary before running the example.
 
+## Prepare a local release
+
+Start from a trusted, clean, full checkout on Windows or Linux amd64 with Go 1.25+, Node.js 20+, Python 3.12+ and Git. Set `PYTHON` to override the interpreter. Add the release notes in `docs/release-<version>.md` before committing.
+
+```sh
+npm run verify
+npm run test:browser
+npm run prepare:release
+```
+
+Install frontend dependencies with `npm ci` and Chromium with `npx playwright install chromium` before the first run. Preparation checks out the same commit in a temporary local clone, removes its remote and creates the matching tag there. The clone is discarded after the build. Your refs and remotes stay unchanged. Publication and tagging the source repository require a separate decision.
+
+The command audits both archives and their Go inventories, runs the native CLI, checks gate exit codes and compares parsed reports and exit codes with frozen examples at `293ab03` and `ba4df56`. The latter includes a Quickstart comparison. It saves the two archives, SHA256SUMS, COMMIT, release notes and a passing synthetic gate report together under `artifacts/prepared/<commit>/v1.0.0/`. Existing outputs are preserved. The report checks bundled fixtures only. Retain the CI run for the same commit and test installation and rollback before any distribution.
+
 ## Solo release check
 
 From the Seshat checkout, use Python 3.12 or newer on Windows or Linux amd64. Point the script at the trusted release directory named after its tag. It needs the matching archive and top-level SHA256SUMS. The check runs the extracted binary, so confirm the source of the archive and checksum file first.
 
 ```sh
-python tools/release/check.py artifacts/v0.9.0-alpha.2
+python tools/release/check.py "artifacts/prepared/$(git rev-parse HEAD)/v1.0.0" --commit "$(git rev-parse HEAD)"
 ```
 
 Use `py` on Windows or `python3` on Linux if needed. The script starts in a fresh temporary directory, verifies checksums, captures a synthetic payment timeout and checks the expected signal against a fixed reference. Replay and diff each run the following cases. Any unexpected result fails the command.

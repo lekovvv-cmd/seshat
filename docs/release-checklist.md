@@ -36,7 +36,7 @@ SESHAT_TEST_CHURN=1 node tools/go-with-cache.mjs test -run TestHTTPRevisionBudge
 
 ## Docker Checks
 
-Run the [upgrade and alert rehearsal](rehearsal.md) with `python tools/verification/run.py --fresh` at the candidate commit. Repeat with `--baseline <previous-accepted-commit>` when it differs from the fixed pilot baseline. Save all three summaries, check zero misses and false alarms, review resource changes and confirm recovery with the scrape target up.
+Run the [upgrade and alert rehearsal](rehearsal.md) with `python tools/verification/run.py --fresh` at the candidate commit. Repeat with `--baseline <previous-accepted-commit>` when it differs from the fixed rc.1 baseline. Save all three summaries, check zero misses and false alarms, review resource changes and confirm recovery with the scrape target up.
 
 ```bash
 docker compose up --build -d
@@ -92,7 +92,7 @@ npm run build:cli
 
 Keep the passing [gate report](release-gate.md) with the candidate revision and any reviewed transition. Confirm that restoring the prior recordings and removing the transition restores the prior decision. Verify the tagged package job depends on the gate and stop on any nonzero exit.
 
-Run `npm run check:candidate` on a clean commit for the [untagged trial](v1-candidate.md). Review the pre-candidate report comparison and version metadata before deciding on a tag.
+Run `npm run check:candidate` on a clean commit for an untagged trial. Run [local preparation](packaging.md#prepare-a-local-release) to compare the packaged CLI against 0.9 and rc.1. Confirm the source commit, version, gate report and archive digests before deciding on a tag.
 
 Run the [solo release check](packaging.md#solo-release-check) on Windows and Linux amd64. Confirm four detected faults and three passing controls on each platform. Keep the archive checksum, version and results together.
 

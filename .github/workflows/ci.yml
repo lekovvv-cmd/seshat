@@ -44,10 +44,10 @@ jobs:
         env:
           PYTHON: python
         run: npm run check:candidate
-      - name: Compare release reports with the pre-RC CLI
-        run: |
-          npm run build:cli
-          python tools/release/compatibility.py
+      - name: Prepare exact archives and compare packaged CLI with 0.9 and 1.0 RC
+        env:
+          PYTHON: python
+        run: npm run prepare:release
 
   synthetic-load:
     name: Verify synthetic file ingestion

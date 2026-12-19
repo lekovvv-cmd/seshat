@@ -13,7 +13,7 @@ python tools/verification/run.py --fresh
 python tools/verification/run.py --fresh --baseline 040178a --candidate ac9df1d
 ```
 
-The [runner](../tools/verification/run.py) defaults to the first Taski pilot commit `040178a74b5d620ccf3db989f72d0ed2dfad9040` and `HEAD`. Use two distinct trusted revisions. Their packaging scripts execute on the host. The candidate must include the CLI quickstart. Current builds use an untagged trial archive. Only older packaging scripts require a temporary tag in a disposable clone. Local edits to the CLI are excluded. The current working directory supplies the test harness, rules, scenarios and schemas. For an exact repeat use the harness at `ac9df1d` too.
+The [runner](../tools/verification/run.py) defaults to 1.0.0-rc.1 at `ba4df561420ba6c878113ce1e4edf5e031cd7eaa` and `HEAD`. Use two distinct trusted revisions. Their packaging scripts execute on the host. The candidate must include the CLI quickstart. Current builds use an untagged trial archive. Only older packaging scripts require a temporary tag in a disposable clone. Local edits to the CLI are excluded. The current working directory supplies the test harness, rules, scenarios and schemas. For an exact repeat use the harness at `ac9df1d` too.
 
 ## Alert behavior
 

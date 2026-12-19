@@ -1,5 +1,7 @@
 # Seshat 1.0.0-rc.1 candidate
 
+Historical notes for `ba4df56`. For the stable release see [1.0.0](release-1.0.0.md) and [current packaging instructions](packaging.md).
+
 This candidate targets one maintainer checking synthetic application recordings before a release. The supported archive targets are Linux and Windows amd64. This is a source candidate. No public binary, stable tag or deployment is implied.
 
 ## First check
