@@ -127,7 +127,7 @@ func validateSources(cfg RuntimeConfig) []ValidationIssue {
 		}
 		seen[source.Name] = true
 		if source.Type != "file_tail" {
-			issues = append(issues, ValidationIssue{Path: base + ".type", Message: "only file_tail sources are supported in Stage 3"})
+			issues = append(issues, ValidationIssue{Path: base + ".type", Message: "only file_tail sources are supported"})
 			continue
 		}
 		if strings.TrimSpace(source.Config.Path) == "" {
@@ -190,7 +190,7 @@ func validateMetrics(metrics MetricsConfig) []ValidationIssue {
 		issues = append(issues, ValidationIssue{Path: "metrics.path", Message: "use a literal absolute path outside /api and /health, e.g. /metrics"})
 	}
 	if metrics.Prefix != "seshat" {
-		issues = append(issues, ValidationIssue{Path: "metrics.prefix", Message: "only seshat metric prefix is supported in Stage 3"})
+		issues = append(issues, ValidationIssue{Path: "metrics.prefix", Message: "the metrics prefix must be seshat"})
 	}
 	safeLabels := map[string]bool{
 		"event_type":  true,

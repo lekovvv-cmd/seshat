@@ -73,7 +73,7 @@ func (r *Registry) Create(request CreateRequest) (Source, error) {
 		request.Type = SourceTypeFileTail
 	}
 	if request.Type != SourceTypeFileTail {
-		return Source{}, fmt.Errorf("source type %q is planned but not implemented in Stage 2", request.Type)
+		return Source{}, fmt.Errorf("unsupported source type %q: use file_tail", request.Type)
 	}
 	config, err := r.parseFileTailConfig(request.Config)
 	if err != nil {
@@ -162,7 +162,7 @@ func (r *Registry) Start(id string) (Source, error) {
 	}
 	if record.source.Type != SourceTypeFileTail {
 		r.mu.Unlock()
-		return Source{}, fmt.Errorf("source type %q cannot be started in Stage 2", record.source.Type)
+		return Source{}, fmt.Errorf("cannot start source type %q: only file_tail is supported", record.source.Type)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
