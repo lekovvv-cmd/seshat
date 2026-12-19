@@ -1,6 +1,6 @@
 # Runtime Contracts
 
-Seshat v0.9 treats the Go backend as the runtime source of truth.
+The Go runtime defines the API and event semantics used by the console.
 
 ## Classification Contract
 
@@ -132,10 +132,6 @@ defaults -> seshat.yaml -> environment variables -> CLI flags
 Secrets must be referenced through env vars, not stored directly in YAML.
 
 Security modes are `local_dev`, `read_only`, and `admin`.
-
-## Historical Contract
-
-The removed Node backend was used only as a temporary reference during the migration. Historical parity documentation remains for audit context, but the active contract is Go-only.
 
 ## Live updates
 

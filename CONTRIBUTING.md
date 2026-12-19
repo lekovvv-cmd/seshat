@@ -1,10 +1,6 @@
 # Contributing to Seshat
 
-Seshat is an early-stage deterministic semantic log processor. The runtime goal is narrow and strict:
-
-```txt
-raw logs -> redaction -> deterministic semantic events -> safe Prometheus metrics
-```
+Seshat verifies log-based monitoring before deployment. The Go CLI and optional runtime share a classifier. Use synthetic recordings for tests and keep reviewed expectations independent of candidate output.
 
 ## Development Setup
 
@@ -138,8 +134,7 @@ Protected write endpoints are controlled by `security.ingest_token` and `securit
 
 Do not commit:
 
-- `REPORT*.md`
-- `SESHAT_*_PROMPT.md`
+- private working notes, prompts and generated reports
 - `node_modules/`
 - `frontend/dist/`
 - `bin/`

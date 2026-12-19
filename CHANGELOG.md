@@ -12,12 +12,12 @@ See the [versioning policy](docs/versioning.md) for compatibility and migration 
 - Pinned the Go release toolchain and normalized embedded inputs. Both hosts rebuild and compare the tagged archives byte for byte.
 - Stabilized the offline verification CLI and version 1 incident workflow. See [release notes and upgrade instructions](docs/release-1.0.0.md).
 - Release Gate opens with user recordings selected. Missing filenames, coverage gaps and signal differences are visible before making a decision. Built-in console examples are marked in the verdict and the exported JSON.
-- Added a short first-run guide, a [product audit](docs/product-audit.md), and compatibility checks against 0.9 and 1.0.0-rc.1. Release archives carry a versioned offline walkthrough.
+- Added a short first-run guide, and compatibility checks against 0.9 and 1.0.0-rc.1. Release archives carry a versioned offline walkthrough.
 
 ## 1.0.0-rc.1 (candidate)
 
 - Added a first release check in the console and offline with `seshat quickstart`. The rehearsal catches a missed timeout and a false alarm, then verifies recovery.
-- Added [candidate checks](docs/v1-candidate.md) for version consistency, packaged CLI behavior, archive contents, checksums and the Go inventory.
+- Added [candidate checks](docs/packaging.md) for version consistency, packaged CLI behavior, archive contents, checksums and the Go inventory.
 
 - Added [Verification](docs/verification-console.md) with a searchable incident library, visual Monitoring Score, Release Gate preview, per-tab history and a synthetic incident builder. The read-only API uses the CLI scoring and review logic.
 
@@ -26,7 +26,7 @@ See the [versioning policy](docs/versioning.md) for compatibility and migration 
 - Added [synthetic fault injection](docs/fault-injection.md) and [load checks](docs/benchmarks.md#synthetic-load) through one million events. The classifier now keeps the five highest diagnostic scores while preserving schema order for decisions. Redaction skips regular expressions when a required literal is absent.
 - Added a gateway 5xx warning and a [release rehearsal](docs/rehearsal.md) for alert timing, upgrades and rollback.
 
-- Added a [composite GitHub Action](docs/action.md), scenario-level prohibitions and bounded counts, local Release Diff under Schema and a CLI quickstart in both archives. See the [alpha notes](docs/alpha.md).
+- Added a [composite GitHub Action](docs/action.md), scenario-level prohibitions and bounded counts, local Release Diff under Schema and a CLI quickstart in both archives.
 - Added [required signal transitions](docs/verification.md#monitoring-contracts) for diff and replay. The JSON report separates approved transitions from failures.
 - Seshat now reads response statuses after quoted HTTP requests in access logs. Review existing incident expectations for newly populated `httpStatus` fields and supported 5xx matches.
 - Added [Semantic Diff and Incident Replay](docs/verification.md) with offline CLI checks, JSON output, event drawer export and a payment regression example. Existing fixture and runtime commands remain available.
@@ -37,7 +37,7 @@ See the [versioning policy](docs/versioning.md) for compatibility and migration 
 - Use [schema revisions](docs/schema.md) for writes. Stale revisions fail. Rollback retains one previous version in memory. Use POST /api/evaluate for diagnostics without ingestion.
 - Event queries now return paged summaries and support snapshots, live updates and typed fields. The console includes retained-history search, UNKNOWN grouping and fixture export. Excess metric labels share overflow series. See [runtime contracts](docs/contracts.md).
 - Optional [checkpoints](docs/recovery.md) restore retained events and configured file positions. A crash can lose recent HTTP writes or duplicate file events.
-- Added domain scenarios, Prometheus alerts, a Grafana investigation guide, offline Lab provider selection and [CLI packaging](docs/packaging.md). See the [verification log](docs/roadmap-checks.md) for evidence and deployment limits.
+- Added domain scenarios, Prometheus alerts, a Grafana investigation guide, offline Lab provider selection and [CLI packaging](docs/packaging.md). See the [runtime limits](docs/architecture.md#current-limits).
 
 ### Added
 

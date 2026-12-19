@@ -1,8 +1,8 @@
 # Seshat FastAPI Lab
 
-Optional offline lab service for Seshat v0.5.
+Optional service for grouping unknown events and reviewing schema drafts offline.
 
-This service is not in the runtime hot path. It uses local deterministic providers, requires no API keys, and makes no LLM or external AI calls.
+Classification runs independently of the Lab. Its deterministic providers work locally without API keys.
 
 ## Run
 

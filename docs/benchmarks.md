@@ -1,4 +1,4 @@
-# Pilot benchmark
+# Performance measurements
 
 Windows amd64, Ryzen 5 3500U, Go 1.26.4, Python 3.14.5, 2026-12-17. Measurements are local observations with variable background load. Do not use them as a capacity guarantee.
 
@@ -6,7 +6,7 @@ Windows amd64, Ryzen 5 3500U, Go 1.26.4, Python 3.14.5, 2026-12-17. Measurements
 
 Run `npm run bench -- -count=5` on both revisions. The local comparison extracted f42d605 with git archive and ran the two suites sequentially with the same Go cache. Median time per operation increased in both tests. Recheck on a dedicated host before setting a performance gate.
 
-| Benchmark | f42d605, ns/op | Stage 14, ns/op | Median change | Allocations/op |
+| Benchmark | f42d605, ns/op | Measured revision, ns/op | Median change | Allocations/op |
 | --- | --- | --- | --- | --- |
 | RecordEvent | 346.4, 330.6, 327.8, 348.3, 267.9 | 405.9, 369.5, 380.8, 485.2, 407.5 | 330.6 → 405.9 (+22.8%) | 0 → 0 |
 | Classify | 66839, 94094, 104033, 64023, 60705 | 91464, 108844, 80243, 79791, 79662 | 66839 → 80243 (+20.1%) | 113 → 114 |
@@ -44,7 +44,7 @@ CPU is the difference in server user plus kernel time over that interval. Peak m
 
 The classifier now visits the schema once, keeps at most five diagnostic candidates and preserves the first matching pattern in schema order. Already normalized ASCII terms avoid repeated splitting and joining. Redaction skips scans that cannot match because a required character is missing. The Go tests compare the bounded ranking to a full sort, including ties and UNKNOWN handling.
 
-### Stage 31 measurements
+### File ingestion results
 
 [GitHub Actions on 2026-12-18](https://github.com/lekovvv-cmd/seshat/actions/runs/50279680118/job/155082498409) ran `fc8bd02` and `4b9fc26` sequentially on one Linux amd64 runner. Every trial passed the count and masking checks.
 

@@ -76,7 +76,7 @@ Classification uses:
 5. keyword scoring;
 6. `UNKNOWN` fallback.
 
-The core runtime does not call LLMs, OpenAI, external AI APIs, embedding models, databases, or remote services.
+Classification runs locally using the active schema.
 
 ## Metrics
 
@@ -100,12 +100,12 @@ Practical baseline controls:
 - safe config/security status;
 - bounded security metrics.
 
-This is not enterprise identity management. There are no users, sessions, RBAC, OAuth, OIDC, or SAML yet.
+Use a trusted network boundary. The runtime has no user accounts or role-based access control.
 
 ## Current Limits
 
 - In-memory store with optional [local checkpoints](recovery.md).
 - `file_tail` is the only managed source adapter.
 - No Kubernetes or Helm support yet.
-- Loki and OTLP export are limited to a [disposable integration test](roadmap-checks.md#stage-17).
+- Loki and OTLP export are limited to a [disposable integration test](../tools/smoke/exporters.mjs).
 - No replicated storage or multi-user security model.

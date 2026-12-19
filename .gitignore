@@ -33,10 +33,6 @@ yarn-error.log*
 pnpm-debug.log*
 Dockerfile.local
 REPORT*.md
-SESHAT_*_PROMPT.md
-SESHAT_V0_*_PROMPT.md
-*_PROMPT.md
-SESHAT_*_PROMPT*.md
 *_PROMPT*.md
 AGENTS.md
 CODEX_TASK.md

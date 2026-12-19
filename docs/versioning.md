@@ -8,10 +8,10 @@ The stable verification version is **[1.0.0](release-1.0.0.md)**. The project ve
 
 ## Stable 1.0 compatibility scope
 
-Preserve version 1 incidents, existing release review and contract semantics, verification CLI flags, JSON field meanings and exit codes. Keep the distinction between an empty and a missing recording. A gate cannot pass when a required scenario is untested. Keep the redaction and bounded metric label guarantees. Check the [frozen CLI examples](v1-candidate.md#upgrade-from-09) when changing these interfaces.
+Preserve version 1 incidents, existing release review and contract semantics, verification CLI flags, JSON field meanings and exit codes. Keep the distinction between an empty and a missing recording. A gate cannot pass when a required scenario is untested. Keep the redaction and bounded metric label guarantees. Check the [frozen CLI examples](../tools/release/compatibility.py) when changing these interfaces.
 
 Patch releases should preserve response shapes, metric and label names, fixture semantics and schema quality output. Minor releases may add optional fields, commands and metrics. Readers should ignore unknown report fields. Inputs remain strictly validated. Incompatible changes require a major version and migration instructions after 1.0.
 
 The runtime config still uses `seshat.io/v1alpha1`. UI layout and browser storage, the optional Lab, experimental integrations and internal checkpoint encoding are outside the stable verification format. Browser example downloads identify their inputs separately. Use CLI JSON for automated decisions. Back up data before any upgrade.
 
-The legacy Node backend was removed in v0.9. Historical parity evidence remains available. Node.js is used for the frontend and development tools.
+Node.js is required for the frontend and development tools. The packaged CLI runs independently.

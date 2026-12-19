@@ -29,10 +29,6 @@ npm-debug.log*
 Dockerfile
 docker-compose.override.yml
 REPORT*.md
-SESHAT_*_PROMPT.md
-SESHAT_V0_*_PROMPT.md
-*_PROMPT.md
-SESHAT_*_PROMPT*.md
 *_PROMPT*.md
 AGENTS.md
 CODEX_TASK.md

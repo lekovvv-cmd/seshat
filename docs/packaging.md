@@ -6,7 +6,7 @@ For tagged packaging, use a clean checkout of a reviewed tag that exactly matche
 
     npm run package:cli -- "$(git describe --tags --exact-match)"
 
-The output is under artifacts/<tag>. Verify the top-level SHA256SUMS against an authenticated release channel before extracting either archive. Each archive contains an amd64 binary, Apache license, minimal loopback read-only config, schema, tag, CycloneDX JSON inventory and per-file SHA256SUMS. The binary reports its tag and commit, with commit time as a stable build timestamp. Archive member times and modes are normalized by the Go writer. Hashes detect corruption. They do not authenticate a publisher.
+The output is under `artifacts/<tag>`. Verify the top-level SHA256SUMS against an authenticated release channel before extracting either archive. Each archive contains an amd64 binary, Apache license, minimal loopback read-only config, schema, tag, CycloneDX JSON inventory and per-file SHA256SUMS. The binary reports its tag and commit, with commit time as a stable build timestamp. Archive member times and modes are normalized by the Go writer. Hashes detect corruption. They do not authenticate a publisher.
 
 The Go archive writer normalizes file modes across build hosts. Both archives include QUICKSTART.md. Check executable permissions on the extracted Linux binary before running the example.
 

@@ -1,6 +1,6 @@
-# Seshat Demo
+# Runtime walkthrough
 
-This demo shows the current Seshat story:
+Run commands from the repository root. This walkthrough follows a log line from ingestion to the dashboard.
 
 ```txt
 messy logs -> redaction -> deterministic semantic events -> safe metrics -> schema quality feedback
@@ -265,8 +265,8 @@ From the repository root run `npm run build:cli`, then `npm run scenarios`. The 
 
 | Scenario | Lines | UNKNOWN | Investigation |
 | --- | ---: | ---: | --- |
-| [Checkout](examples/packs/payment/README.md) | 43 | 9 | Find five PAYMENT_PROVIDER_TIMEOUT events and distinguish six provider errors. |
-| [Login](examples/packs/auth/README.md) | 38 | 5 | Find eight AUTH_FAILED events and four account lockouts. |
-| [Edge traffic](examples/packs/api-gateway/README.md) | 40 | 8 | Compare six UPSTREAM_TIMEOUT events with five HTTP_5XX decisions. |
+| [Checkout](../examples/packs/payment/README.md) | 43 | 9 | Find five PAYMENT_PROVIDER_TIMEOUT events and distinguish six provider errors. |
+| [Login](../examples/packs/auth/README.md) | 38 | 5 | Find eight AUTH_FAILED events and four account lockouts. |
+| [Edge traffic](../examples/packs/api-gateway/README.md) | 40 | 8 | Compare six UPSTREAM_TIMEOUT events with five HTTP_5XX decisions. |
 
 For a console exercise, start an isolated runtime on port 8080 with the pack schema, open Sources, and import that pack's logs.txt without a service override. Inspect the event types above, open one UNKNOWN group, evaluate its example and verify the processed count stays unchanged. Stop the runtime between packs.

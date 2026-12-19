@@ -1,62 +1,63 @@
 # Seshat
 
 [![CI](https://github.com/lekovvv-cmd/seshat/actions/workflows/ci.yml/badge.svg)](https://github.com/lekovvv-cmd/seshat/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/lekovvv-cmd/seshat)](https://github.com/lekovvv-cmd/seshat/releases/latest)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
-**Catch regressions in log-based monitoring before you deploy.** Seshat replays reviewed incidents against your build's test output. It shows which signals disappeared, changed or fired during a healthy request, even when total event counts stayed the same.
+**Catch regressions in log-based monitoring before you deploy.** Seshat compares the signals emitted by two builds and replays reviewed incidents against new test output. Run it offline or in CI.
 
-[1.0 release notes](docs/release-1.0.0.md) · [GitHub Action](docs/action.md) · [Console walkthrough](docs/verification-console.md) · [Runtime reference](docs/runtime-reference.md)
+A payment service can still emit exactly one timeout after a change, even if it fires on startup and disappears during the outage. Seshat checks each scenario separately.
 
-## Try it offline
+| Scenario | Expected | Candidate | Result |
+| --- | --- | --- | --- |
+| Startup | `UNKNOWN` | `PAYMENT_PROVIDER_TIMEOUT` | False alarm |
+| Provider timeout | `PAYMENT_PROVIDER_TIMEOUT` | `UNKNOWN` | Missed incident |
+| Successful payment | `PAYMENT_SUCCESS` | `PAYMENT_SUCCESS` | Pass |
 
-Download the [Windows or Linux amd64 archive and SHA256SUMS](https://github.com/lekovvv-cmd/seshat/releases/tag/v1.0.0). [Verify the checksums](docs/packaging.md), extract the archive and run `./seshat quickstart` from the extracted directory. On Windows use `.\seshat.exe quickstart`. The archive includes a guide and sample schema.
+[Documentation](docs/README.md) · [GitHub Action](docs/action.md) · [Examples](examples/README.md) · [Changelog](CHANGELOG.md)
 
-To build from source, install Go 1.25+ and Node.js 20+ with npm. From a new directory run
+## Quickstart
+
+Download the [Linux or Windows amd64 CLI](https://github.com/lekovvv-cmd/seshat/releases/latest) and `SHA256SUMS`. [Verify the archive](docs/packaging.md) and extract it. Run `./seshat quickstart` on Linux or `.\seshat.exe quickstart` on Windows.
+
+The built-in exercise runs without a server or external data. Expect **BLOCK** for a missed deadline and a false alarm, then **ALLOW** after recovery. Exit 0 confirms the exercise ran successfully.
+
+## Reproduce the payment regression
+
+Build from source with Go 1.25+ and Node.js 20+.
 
 ```sh
 git clone https://github.com/lekovvv-cmd/seshat.git
 cd seshat
 npm run build:cli
-./bin/seshat quickstart
-```
-
-On Windows use `.\bin\seshat.exe`. The exercise runs in memory. Two synthetic Go recordings trade places. Expect **BLOCK** for a missed deadline and a false alarm, then **ALLOW** after recovery. Exit 0 means the exercise behaved as expected.
-
-## Check your build
-
-1. **Pick one failure and a healthy control.** Run each against a known good build. Keep synthetic output separate by scenario. [Capture and review the expected signals](docs/verification.md) using your event schema. Store the reviewed incidents in version control.
-2. **Repeat those scenarios on the candidate.** Save each new output as `<scenario-id>.txt` or `.log`. An empty file records silence. A missing file leaves the case untested.
-3. **Replay the reviewed incidents.** Replace the three paths below with your incidents, schema and candidate recordings. Run from the repository root to reproduce the payment example first.
-
-```sh
 ./bin/seshat replay examples/release/incidents --schema examples/packs/payment/events.yaml --candidate examples/release/candidate
 ```
 
-The example intentionally exits **1**. The timeout signal disappeared from `timeout` and fired in `startup`. Change the final path to `examples/release/baseline` and all three cases pass. Use `--json` in CI. Exit **2** indicates an input or execution error.
+On Windows use `.\bin\seshat.exe`. The [example](docs/verification.md) intentionally exits **1** with the two failures above. Change the final path to `examples/release/baseline` and all three cases pass.
 
-| Decision | Tool |
+## Check your build
+
+1. **Record a failure and a healthy control.** Run each against a known good build. [Capture and review](docs/verification.md#record-an-incident) the expected signals using your event schema. Commit the reviewed incidents.
+2. **Repeat the same tests on the candidate.** Save one `<scenario-id>.txt` or `.log` per case. An empty file records silence. A missing file leaves the scenario untested.
+3. **Run the check in CI.** Use `--json` for machine-readable reports. Require exit **0** to proceed. Exit **1** indicates a failed check and **2** an input or execution error.
+
+| Command | Use it to |
 | --- | --- |
-| What changed between builds? | [Semantic Diff](docs/verification.md) compares signals per scenario. |
-| Can we still detect a known incident? | [Incident Replay](docs/verification.md) checks independent, reviewed expectations. |
-| How many faults and healthy controls did we test? | [Monitoring Score](docs/monitoring-score.md) breaks down coverage, misses and false alarms. |
-| Should CI continue? | [Release Gate](docs/release-gate.md) requires full coverage and exact matches, including any explicitly reviewed transitions. |
+| [`seshat diff`](docs/verification.md) | Compare signals per scenario across two builds. |
+| [`seshat replay`](docs/verification.md) | Check a build against reviewed incidents. |
+| [`seshat score`](docs/monitoring-score.md) | Measure detection, misses, false alarms and coverage. |
+| [`seshat gate`](docs/release-gate.md) | Require complete coverage and exact matches, including reviewed transitions. |
 
-Run `./bin/seshat gate --candidate examples/gate/candidate` to check the 18 bundled synthetic recordings. Use your own reviewed library and fresh build outputs for a release decision. [Wire it into CI](docs/action.md).
+## Development
 
-## Inspect a blocked change
-
-Run `npm ci` and `npm run dev` in the checkout. Open [Verification](http://127.0.0.1:5173/#verification) → **Release Gate**. Select **Gateway 503**, run the gate and expand **nginx-gateway** under **Issues only**. The expected 502 was replaced by a 503. **Upload recordings** sends selected files to your configured Seshat API. Use synthetic data.
-
-```text
-Example | BLOCK | 1 scenario with signal changes
-nginx-gateway   Lost   HTTP 502
-                Added  HTTP 503
+```sh
+npm ci
+npm run verify
+npm run dev
 ```
 
-## Evaluate and operate
+Open [Verification](http://127.0.0.1:5173/#verification) to inspect incidents, compare signals and rehearse a release. The [console](docs/verification-console.md) sends selected recordings to the configured API. Use synthetic data for examples.
 
-- [Taski and Kittygram pilot](docs/taski-pilot.md) · [Example packs](examples/README.md) · [Product audit](docs/product-audit.md)
-- [Local runtime, Docker, HTTP API and Prometheus](docs/runtime-reference.md) · [Operations](docs/runbook.md) · [Security](SECURITY.md)
-- [Compatibility](docs/versioning.md) · [Release checks](docs/release-checklist.md) · [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md)
+The [Go CLI and runtime](seshat-core-go) share a classifier. The [React console](frontend) and [monitoring stack](docs/runtime-reference.md) are optional for offline checks. The [1.x compatibility policy](docs/versioning.md) covers offline verification.
 
-The 1.0 stability commitment covers offline verification. Review the [deployment limits](docs/roadmap-checks.md#release-limits) before expanding a pilot. Licensed under [Apache-2.0](LICENSE).
+[Contributing](CONTRIBUTING.md) · [Roadmap](ROADMAP.md) · [Security](SECURITY.md) · [Apache 2.0](LICENSE)

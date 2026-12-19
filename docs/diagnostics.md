@@ -1,6 +1,6 @@
 # Diagnostics
 
-Seshat v0.4 adds deterministic diagnostics to classification results.
+Classification results include diagnostics that explain how the runtime selected an event.
 
 Diagnostics explain why a sanitized log line matched an event or why it fell back to `UNKNOWN`.
 

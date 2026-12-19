@@ -43,7 +43,7 @@ docker compose up --build -d
 npm run smoke
 ```
 
-Verify:
+Verify the endpoints in the running stack.
 
 - frontend: `http://localhost:5173`;
 - Go health: `http://localhost:8080/health`;
@@ -71,7 +71,7 @@ Verify:
 - Redaction runs before classification.
 - Prometheus labels stay limited to bounded labels.
 - Default runtime classification remains independent of LLMs, external AI APIs, API keys, databases, Loki, OpenTelemetry, Kubernetes and Helm. Review optional Lab dependencies separately.
-- `REPORT*.md`, `SESHAT_*_PROMPT.md`, `bin/`, `frontend/dist/`, `.cache/`, screenshots, and artifacts are not staged.
+- Check the staged files for private notes, generated reports, binaries, screenshots and caches.
 
 Production-like doctor check:
 
@@ -96,14 +96,17 @@ Run `npm run check:candidate` on a clean commit for an untagged trial. Run [loca
 
 Run the [solo release check](packaging.md#solo-release-check) on Windows and Linux amd64. Confirm four detected faults and three passing controls on each platform. Keep the archive checksum, version and results together.
 
-Run the [alert rehearsal](runbook.md) in a disposable project. Confirm a fresh checkout passes the [tag packaging procedure](packaging.md). Verify checksums, compare the SBOM to Go build information and test installation and rollback on a clean host before distributing an artifact. Document the tested platforms and remaining gaps.
+Run the [alert rehearsal](rehearsal.md) in a disposable project. Confirm a fresh checkout passes the [tag packaging procedure](packaging.md). Verify checksums, compare the SBOM to Go build information and test installation and rollback on a clean host before distributing an artifact. Document the tested platforms and remaining gaps.
 
 ## Git Checks
 
+Confirm a clean tree and verify that the tag resolves to the same commit that passed CI.
+
 ```bash
 git status --short
-git ls-files backend
-git ls-files | grep -E '(^|/)REPORT.*\.md$|SESHAT_.*PROMPT.*\.md$|(^|/)bin/|frontend/dist|(^|/)\.cache/'
+git diff --check
+git rev-parse HEAD
+git rev-parse "v$(cat VERSION)^{commit}"
 ```
 
-After v0.9, `git ls-files backend` must return no files.
+Compare the [tagged archives](packaging.md#reproduce-the-release) with independent builds and download the published assets to verify their checksums.

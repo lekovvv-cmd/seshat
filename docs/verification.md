@@ -115,4 +115,4 @@ Run after building the CLI and collecting candidate logs. Keep reviewed incident
 | 1 | At least one unapproved difference or unmet transition. Inspect `changes` in the report. |
 | 2 | Invalid input or execution error. Check stderr. |
 
-Reports contain labels and scenario IDs, with no log bodies. A changed signal can affect an alert. Testing PromQL, scrape timing and notification delivery requires additional checks. See the [alert rehearsal](runbook.md) and [next stages](../ROADMAP.md#release-verification-roadmap).
+Reports contain labels and scenario IDs, with no log bodies. A changed signal can affect an alert. Testing PromQL, scrape timing and notification delivery requires additional checks. See the [alert rehearsal](runbook.md) and [roadmap](../ROADMAP.md).

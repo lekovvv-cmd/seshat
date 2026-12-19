@@ -13,7 +13,7 @@ raw logs
   -> Prometheus / Grafana
 ```
 
-Use the runtime for local development and controlled pilots. Review the [deployment limits](roadmap-checks.md#release-limits) before expanding access.
+Use the runtime for local development and controlled pilots. Review the [deployment limits](architecture.md#current-limits) before expanding access.
 
 ## What It Does
 
@@ -27,48 +27,7 @@ Current implemented ingestion paths:
 - CLI file ingest;
 - CLI stdin ingest.
 
-## What It Is Not
-
-Seshat is not:
-
-- a chatbot for logs;
-- an LLM wrapper;
-- a generic AI log analyzer;
-- a replacement for Prometheus;
-- a replacement for Loki;
-- a raw log search engine;
-- production enterprise auth/RBAC.
-
-The core runtime does not call LLMs, OpenAI, external AI APIs, embedding models, databases, or remote services for classification.
-
-## Why Not Loki?
-
-Use Loki to store and search raw logs.
-
-Use Seshat to turn logs into deterministic semantic event metrics.
-
-They solve different problems:
-
-```txt
-Loki   -> raw log storage and search
-Seshat -> semantic event classification and Prometheus metrics
-```
-
-Seshat applies built-in redaction rules, classifies the resulting lines and exports metrics. Verify masking on representative synthetic data before connecting sensitive logs.
-
-## Architecture
-
-```txt
-sources
-  -> ingestion pipeline
-  -> redaction
-  -> deterministic classifier
-  -> in-memory semantic event store
-       |-> HTTP API -> React Console
-       |-> /metrics -> Prometheus -> Grafana
-```
-
-See [docs/architecture.md](architecture.md).
+See [architecture](architecture.md) for the processing pipeline and deployment limits. Verify masking on representative synthetic data before connecting sensitive logs.
 
 ## Quickstart
 
@@ -281,7 +240,7 @@ Token values are env-only and are never returned by API, UI, `seshat config prin
 
 This is baseline security, not enterprise identity management. Do not expose admin mode publicly without token protection and network controls.
 
-See [SECURITY.md](../SECURITY.md), [docs/security-baseline.md](security-baseline.md), and [docs/security-policies.md](security-policies.md).
+See the [security policy](../SECURITY.md) and [runtime access controls](security-baseline.md).
 
 ## Prometheus and Grafana
 
@@ -350,67 +309,4 @@ Planned but not implemented as managed adapters:
 
 See [docs/ingestion.md](ingestion.md) and [docs/sources.md](sources.md).
 
-## Development
-
-Common commands:
-
-```bash
-npm install
-npm run build
-npm run build:cli
-npm run test
-npm run test:go
-npm run test:all
-npm run bench
-docker compose config
-docker compose up --build -d
-npm run smoke
-```
-
-Make targets are available for Unix-like environments:
-
-```bash
-make build
-make test
-make smoke
-make docker-up
-make docker-down
-make config-doctor
-```
-
-Windows users can use the npm scripts instead of Make.
-
-## Documentation
-
-- [DEMO.md](../DEMO.md)
-- [docs/architecture.md](architecture.md)
-- [docs/configuration.md](configuration.md)
-- [docs/contracts.md](contracts.md)
-- [docs/ingestion.md](ingestion.md)
-- [docs/sources.md](sources.md)
-- [docs/schema.md](schema.md)
-- [docs/schema-quality.md](schema-quality.md)
-- [docs/diagnostics.md](diagnostics.md)
-- [docs/unknown-analysis.md](unknown-analysis.md)
-- [docs/security-baseline.md](security-baseline.md)
-- [docs/self-observability.md](self-observability.md)
-- [docs/ci.md](ci.md)
-- [Inject database and logging faults](fault-injection.md) and [measure synthetic file ingestion](benchmarks.md#synthetic-load)
-- [Test alert behavior, CLI upgrades and rollback](rehearsal.md)
-- [docs/release-checklist.md](release-checklist.md)
-
-The original product concept note is stored in [CSH_Seshat_Concept_Note.md](../CSH_Seshat_Concept_Note.md).
-
-## Roadmap
-
-The [release verification roadmap](../ROADMAP.md#release-verification-roadmap) covers incident replay, cross-release comparisons and alert testing. Start a [single-service pilot](pilot.md) and review the [deployment limits](roadmap-checks.md#release-limits) before expanding it.
-
-## Contributing
-
-See [CONTRIBUTING.md](../CONTRIBUTING.md) and [CODE_OF_CONDUCT.md](../CODE_OF_CONDUCT.md).
-
-## License
-
-Licensed under the Apache License 2.0.
-
-SPDX identifier: `Apache-2.0`. See [LICENSE](../LICENSE).
+See [contributing](../CONTRIBUTING.md) for development commands and the [documentation index](README.md) for operations.

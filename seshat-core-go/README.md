@@ -1,8 +1,6 @@
 # Seshat Core Go
 
-Default deterministic Go runtime for Seshat v0.7.
-
-Node remains available as a legacy/reference runtime. This module runs on port `8080` by default.
+This module provides the offline verification CLI and the optional HTTP server. The server listens on port 8080 by default. Run these commands from `seshat-core-go/`.
 
 ## Run
 
@@ -28,4 +26,4 @@ go run ./cmd/seshat test ../fixtures/payment.basic.yaml
 go run ./cmd/seshat unknowns ../examples/logs.txt --schema ../examples/events.yaml
 ```
 
-The runtime is deterministic and uses no LLMs, API keys, database, Redis, Kafka, Loki, OpenTelemetry, Kubernetes, or Helm.
+See [verification](../docs/verification.md), [runtime contracts](../docs/contracts.md) and [configuration](../docs/configuration.md).

@@ -26,7 +26,7 @@ $env:VITE_API_BASE_URL = 'http://127.0.0.1:18081'
 npm.cmd run dev --workspace frontend -- --port 15174 --strictPort
 ```
 
-Open [Overview](http://127.0.0.1:15174) and check **Runtime** for two events, one High and one UNKNOWN. Inspect the timeout in Events and verify the token is masked. Stop both processes with Ctrl+C. The profile keeps 500 events in memory and starts at the end of the file on each launch. Use the [Compose demo](../DEMO.md) separately for write and reset exercises.
+Open [Overview](http://127.0.0.1:15174) and check **Runtime** for two events, one High and one UNKNOWN. Inspect the timeout in Events and verify the token is masked. Stop both processes with Ctrl+C. The profile keeps 500 events in memory and starts at the end of the file on each launch. Use the [Compose demo](runtime-walkthrough.md) separately for write and reset exercises.
 
 ## Test one real format
 
