@@ -27,9 +27,11 @@ In **Monitoring Score**, choose **Broken example**, **Library** and **Go**, then
 
 ## Rehearse a gate
 
-In **Release Gate**, run **Complete example** with the library schema and no workspace cases. Expect ALLOW. Switch to **Gateway 503**. The Nginx response now differs from the expected 502, so the decision is BLOCK. Select **Apply example review** and run it again. The [review](../examples/gate/review-503.json) approves that exact transition. Inspect the old and new signals and download the report.
+**Release Gate** opens on **Upload recordings**. Expand the name count for missing files. Choose the full set together, since selecting again replaces the list. Duplicate IDs and unknown names stop submission. A partial set can run for diagnosis. One detected fault out of one tested can show 100% while 17 missing files block the gate. Read the verdict and the tested count together.
 
-For your own rehearsal select candidate files and optionally an explicit [release review](release-gate.md). Every scenario must match. A 100% detection rate can still block a release. This preview performs no deployment, tag, packaging or CI write. Use the CLI gate with the reviewed files in CI for a release decision.
+For practice select **Complete example** with the library schema and no workspace cases. Expect ALLOW. Switch to **Gateway 503**. The Nginx response now differs from the expected 502, so the decision is BLOCK. Select **Apply example review** and run it again. The [review](../examples/gate/review-503.json) approves that exact transition. Inspect the old and new signals and download the report.
+
+Practice results are labelled **Example** and use `inputs: example-*` in downloaded gate and score reports. Re-exporting an older example from history marks it `example-legacy`. For your own rehearsal select candidate files and optionally an explicit [release review](release-gate.md). Every scenario must match. A 100% detection rate can still block a release. This preview performs no deployment, tag, packaging or CI write. Use the CLI gate with the reviewed files in CI for a release decision.
 
 **History** shows the last 12 completed checks in the current tab. The browser keeps report JSON, time and input selection in session storage. This includes scenario IDs, candidate basenames, signal labels and reviewer ID. It excludes input lines, file contents and review rationale. Use **Clear history** to remove these records. Treat saved browser results as a local convenience. They can be edited or cleared by the user.
 

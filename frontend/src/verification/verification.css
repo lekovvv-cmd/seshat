@@ -55,7 +55,17 @@ button.v-row > span:last-of-type {
 .v-library article .v-actions > *, .v-fields label { flex: 1; }
 .v-config, .v-builder { display: grid; gap: 16px; }
 .v-fields { align-items: end; gap: 14px; }
-.v-fields .btn { min-height: 39px; }
+.v-config .v-head > p { flex: 1 1 260px; }
+.v-config .v-head .btn { min-height: 39px; }
+.v-uploads { display: grid; gap: 14px; align-items: start; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+.v-uploads details { border: 1px solid var(--color-line); background: var(--color-inset); border-radius: 6px; padding: 12px; }
+.v-uploads summary { color: var(--color-ink); font-size: 13px; }
+.v-uploads ul { font: 12px/1.8 var(--font-mono); color: var(--color-muted); margin-top: 10px; overflow-wrap: anywhere; }
+.v-report h2 { flex-wrap: wrap; scroll-margin-block: 100px; }
+.v-report h2:focus { outline-offset: 3px; }
+.v-reason { font-size: 15px; color: var(--color-ink); letter-spacing: 0; }
+.v-report .v-advice { border-left: 2px solid var(--color-amber); padding: 4px 12px; color: var(--color-ink); line-height: 1.6; margin-top: 10px; }
+.v-ring { margin-bottom: 5px; }
 .v-config label, .v-builder label { min-width: 0; color: var(--color-muted); font-weight: 500; font-size: 13px; }
 .v-config select, .v-builder :is(input:not([type=checkbox]), select, textarea), .v-config input[type=file] {
   display: block; width: 100%; font-size: 14px; margin-top: 6px;
@@ -105,5 +115,6 @@ button.v-row > span:last-of-type {
   .v-library article .btn { font-size: 12px; padding-inline: 6px; }
   .v-library h2 { font-size: 19px; }
   .v-fields { grid-template-columns: minmax(0, 1fr); }
+  .v-config .v-head .btn { width: 100%; }
   .v-builder .btn { font-size: 12px; }
 }

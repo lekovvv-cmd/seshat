@@ -38,7 +38,7 @@ function validRun(row: Run) {
       s && typeof s.eventType === "string" && Object.values(s).every(v => typeof v !== "object"))));
   return r && (row.mode === "score" || row.mode === "gate") && typeof row.date === "string" &&
     typeof row.label === "string" && typeof r.passed === "boolean" &&
-    typeof r.library === "string" && typeof r.schema === "string" &&
+    typeof r.inputs === "string" && typeof r.library === "string" && typeof r.schema === "string" &&
     (r.reviewedBy === undefined || typeof r.reviewedBy === "string") &&
     [r.tested, r.untested, r.scenarios, r.detected, r.missed, r.testedFaults, r.falseAlarms, r.testedControls].every(Number.isInteger) &&
     (r.detectionRate === null || Number.isFinite(r.detectionRate)) &&

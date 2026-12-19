@@ -63,7 +63,7 @@ export default function Verification() {
       : !catalog.length ? <p role="status">Loading library…</p>
       : tab === "library" ? <Library key={extra.length} cases={cases} selected={selected} select={setSelected} edit={edit}
           remove={id => setExtra(extra.filter(c => c.incident.id !== id))} extra={extra} />
-      : <Runner size={cases.length} key={tab} mode={tab} extra={extra} record={run => save([run, ...latest.current].slice(0, 12))} />}
+      : <Runner cases={cases} key={tab} mode={tab} extra={extra} record={run => save([run, ...latest.current].slice(0, 12))} />}
     {editing && <Builder full={extra.length >= 20} source={editing === "new" ? undefined : editing} cases={cases}
       close={() => edit(null)} add={item => {
         setExtra([item, ...extra]); setSelected(item.incident.id); edit(null); select("library");

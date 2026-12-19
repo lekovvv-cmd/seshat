@@ -30,9 +30,9 @@ async function recordings(source: Source, uploads: File[]) {
   });
 }
 
-export function Runner({ mode, extra, record, size }: { size: number; mode: Mode; extra: Scenario[]; record: (run: Run) => void }) {
+export function Runner({ mode, extra, record, cases }: { cases: Scenario[]; mode: Mode; extra: Scenario[]; record: (run: Run) => void }) {
   const gate = mode === "gate";
-  const [source, choose] = useState<Source>(gate ? "complete" : "reviewed");
+  const [source, choose] = useState<Source>(gate ? "upload" : "reviewed");
   const [schema, setSchema] = useState("library");
   const [stack, filter] = useState("");
   const [uploads, setUploads] = useState<File[]>([]);
@@ -41,6 +41,15 @@ export function Runner({ mode, extra, record, size }: { size: number; mode: Mode
   const [run, setRun] = useState<Run>();
   const [error, fail] = useState("");
   const [busy, setBusy] = useState(false);
+  const required = cases.filter(c => !stack || c.stack === stack).map(c => c.incident.id);
+  const selected = new Set<string>();
+  const invalid = uploads.filter(file => {
+    const id = file.name.match(/^(.+)\.(txt|log)$/)?.[1];
+    if (!id || !cases.some(c => c.incident.id === id) || selected.has(id)) return true;
+    selected.add(id);
+    return false;
+  });
+  const missing = required.filter(id => !selected.has(id));
   const pending = useRef<AbortController | null>(null);
   useEffect(() => () => pending.current?.abort(), []);
   function clear() { setRun(undefined); fail(""); }
@@ -51,12 +60,15 @@ export function Runner({ mode, extra, record, size }: { size: number; mode: Mode
     const ctrl = new AbortController();
     pending.current = ctrl;
     try {
-      if (uploads.length > size) throw Error("Choose at most one file per scenario.");
+      if (uploads.length > cases.length) throw Error("Choose at most one file per scenario.");
       if (uploads.reduce((sum, f) => sum + f.size, review?.size ?? 0) > 1024 * 1024) throw Error("Choose up to 1 MiB of synthetic files.");
       const body = JSON.stringify({ schema, stack, extra, files: await recordings(source, uploads),
         review: sample ? JSON.stringify(exampleReview) : review && await readFile(review) });
-      const report = await request<Report>(endpoint + mode, { method: "POST", body, signal: ctrl.signal });
+      const checked = await request<Report>(endpoint + mode, { method: "POST", body, signal: ctrl.signal });
       if (ctrl.signal.aborted) return;
+      // Keep example verdicts distinguishable even after the exported file is renamed.
+      const report = source === "upload" || source === "reviewed"
+        ? checked : { ...checked, inputs: "example-" + source };
       const result = { date: new Date().toISOString(), mode, label: options[source] + (stack ? " · " + stackName(stack) : ""), report };
       record(result);
       setRun(result);
@@ -79,23 +91,36 @@ export function Runner({ mode, extra, record, size }: { size: number; mode: Mode
           <option value="">All stacks</option>
           {[...new Set([...Object.keys(stacks), ...extra.map(c => c.stack)])].map(s => <option value={s} key={s}>{stackName(s)}</option>)}
         </select></label>}
-        <Button variant="primary" onClick={check}><Play />{busy ? "Running…" : gate ? "Run gate" : "Run score"}</Button>
       </div>
-      {source === "upload" && <label>Candidate files · one synthetic .txt or .log per ID, e.g. go-panic.txt
-        <input type="file" multiple accept=".txt,.log" onChange={e => setUploads(Array.from(e.target.files ?? []))} />
-      </label>}
+      {source === "upload" && <div className="v-uploads">
+        <label>Candidate files
+          <span className="block mt-1">One synthetic .txt or .log file per scenario. Selecting files replaces the current list.</span>
+          <input type="file" multiple accept=".txt,.log" onChange={e => setUploads(Array.from(e.target.files ?? []))} />
+        </label>
+        <details>
+          <summary>{required.length - missing.length} of {required.length} names matched
+            {missing.length > 0 && " · Show missing files"}</summary>
+          {missing.length ? <ul>{missing.map(id => <li key={id}>{id}.txt</li>)}</ul> : <p>All selected scenario names are present.</p>}
+        </details>
+      </div>}
+      {invalid.length > 0 && <p role="alert">Unknown or duplicate recording: {invalid[0].name}. Choose one .txt or .log file per incident ID.</p>}
       {gate && <div className="v-reviews">
         {source === "gateway" && <label><input type="checkbox" checked={sample}
           onChange={e => { setSample(e.target.checked); setReview(undefined); }} /> Apply example review (502 → 503)</label>}
         {!sample && <label>Optional review JSON<input key={source} type="file" accept=".json" onChange={e => setReview(e.target.files?.[0])} /></label>}
       </div>}
-      <p>{gate ? "Every scenario must match. This preview cannot publish or deploy." :
-        source === "reviewed" ? "Self-check using reviewed lines. Choose recordings to test a candidate." :
-        "Detection counts tested faults. Missing recordings stay untested."}
-        {extra.length > 0 && " Includes " + extra.length + " workspace incident(s)."}</p>
+      <div className="v-head">
+        <p>{gate ? source === "upload" ? "Every scenario must match. Missing recordings block the gate." : "Practice only. This example does not test your build." :
+          source === "reviewed" ? "Self-check using reviewed lines. Choose recordings to test a candidate." :
+          "Detection counts tested faults. Missing recordings stay untested."}
+          {extra.length > 0 && " Includes " + extra.length + " workspace incident(s)."}</p>
+        <Button variant="primary" disabled={source === "upload" && (!uploads.length || invalid.length > 0)} onClick={check}>
+          <Play size={16} />{busy ? "Running…" : gate ? "Run gate" : "Run score"}
+        </Button>
+      </div>
       {error && <p role="alert">{error}</p>}
     </fieldset>
-    {run && <ReportView run={run} />}
+    {run && <ReportView run={run} focus />}
   </>;
 }
 
@@ -112,29 +137,45 @@ function Finding({ row, approved = false }: { row: Result; approved?: boolean })
   </details>;
 }
 
-export function ReportView({ run }: { run: Run }) {
+function focusVerdict(el: HTMLElement | null) {
+  el?.focus();
+}
+
+export function ReportView({ run, focus = false }: { run: Run; focus?: boolean }) {
   const { report: r, mode } = run;
   const [issuesOnly, setIssuesOnly] = useState(false);
   const gate = mode === "gate";
+  const example = r.inputs?.startsWith("example-") || /^(Complete example|Broken example|Gateway 503)/.test(run.label);
+  const exported = example && r.inputs === "candidate" ? { ...r, inputs: "example-legacy" } : r;
+  const changed = r.results.filter(f => issue(f) && f.status !== "untested");
+  const missing = r.results.filter(f => f.status === "untested");
+  const reasons = [
+    missing.length > 0 && missing.length + " missing recording" + (missing.length === 1 ? "" : "s"),
+    changed.length > 0 && changed.length + " scenario" + (changed.length === 1 ? "" : "s") + " with signal changes"
+  ].filter(Boolean).join(" and ");
   const ShieldIcon = r.passed ? ShieldCheck : ShieldX;
-  const problems = r.results.filter(issue);
+  const problems = [...changed, ...missing];
   const rate = r.detectionRate === null ? null : Math.round(r.detectionRate * 1000) / 10;
   return <section className="v-panel v-report" aria-label="Verification report">
     <div className="v-head">
       <div>
-        <h2 role="status" className={r.passed ? "v-ok" : "v-bad"}><ShieldIcon />
-          {gate ? r.passed ? "ALLOW" : "BLOCK" : r.passed ? "Passed" : "Failed"}</h2>
+        <h2 role="status" tabIndex={-1} ref={focus ? focusVerdict : undefined} className={r.passed ? "v-ok" : "v-bad"}><ShieldIcon />
+          {example && "Example · "}{gate ? r.passed ? "ALLOW" : "BLOCK" : r.passed ? "Passed" : "Failed"}
+          {reasons && <span className="v-reason">{reasons}</span>}
+        </h2>
         <p>{run.label} · {r.schema} schema · {r.library} library</p>
       </div>
-      <Button onClick={() => download(r, "seshat-" + mode)}><Download />Download report</Button>
+      <Button onClick={() => download(exported, (example ? "seshat-example-" : "seshat-") + mode)}><Download />Download report</Button>
     </div>
+    {example && <p className="v-advice">Practice result. Choose Upload recordings to check your own build.</p>}
+    {missing.length > 0 && <p className="v-advice">Detection covers tested faults only. Select the full set of {r.scenarios} files, including <code>{missing[0].id}.txt</code>, and run again.</p>}
     <div className="v-metrics">
-      <div className="v-ring" title="Fault detection rate" style={{ background: "conic-gradient(var(--color-orange) " + (rate ?? 0) + "%, var(--color-line) 0)" }}>
+      <div><div className="v-ring" style={{ background: "conic-gradient(var(--color-orange) " + (rate ?? 0) + "%, var(--color-line) 0)" }}>
         <strong>{rate === null ? "N/A" : rate + "%"}</strong>
-      </div>
+      </div>Fault detection</div>
       <div><strong>{r.detected}/{r.testedFaults}</strong>Faults detected</div>
       <div><strong>{r.missed}</strong>Missed</div>
-      <div><strong>{r.falseAlarms}/{r.testedControls}</strong>False alarms</div>
+      <div><strong>{r.testedControls ? r.falseAlarms + "/" + r.testedControls : "N/A"}</strong>False alarms</div>
       <div><strong>{r.tested}/{r.scenarios}</strong>Scenarios tested</div>
       <div><strong>{r.untested}</strong>Untested</div>
     </div>
