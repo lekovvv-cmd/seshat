@@ -1,5 +1,6 @@
 from fastapi import APIRouter
 
+from app import __version__
 from app.providers.offline import configured_provider
 from app.schemas.requests import DraftRequest, ReviewRequest, UnknownAnalyzeRequest
 from app.services.unknowns import group_unknowns
@@ -13,7 +14,7 @@ def health() -> dict[str, str]:
     return {
         "status": "ok",
         "service": "seshat-lab-fastapi",
-        "version": "0.9.0",
+        "version": __version__,
         "mode": "offline-lab",
         "provider": provider.name,
     }

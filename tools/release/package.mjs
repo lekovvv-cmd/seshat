@@ -3,21 +3,25 @@ import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync, readdirSync } from "node:fs";
 import { resolve, join } from "node:path";
 import assert from "node:assert/strict";
+import version from "./version.mjs";
 
 const read = file => readFileSync(file, "utf8").replaceAll("\r\n","\n");
 const run = (cmd, ...args) => execFileSync(cmd, args, {encoding:"utf8", windowsHide:true}).trim();
 const git = (...args) => run("git", ...args);
 const sha = path => createHash("sha256").update(readFileSync(path)).digest("hex");
-const tag = process.argv[2];
-assert.match(tag || "", /^v\d+\.\d+\.\d+(-[a-zA-Z0-9.]+)?$/, "Provide the checked-out release tag");
-assert.equal(tag.split("-")[0], "v" + read("VERSION").trim());
-assert.equal(git("rev-parse","refs/tags/" + tag + "^{commit}"), git("rev-parse","HEAD"));
-assert.equal(git("status","--porcelain"), "", "Release requires a clean checkout");
 const commit = git("rev-parse","HEAD");
+const rehearsal = process.argv[2] === "--rehearse";
+assert.equal(process.argv.length, 3, "Provide one exact tag or --rehearse");
+const tag = rehearsal ? "v" + version + (version.includes("-") ? "." : "-") + "trial." + commit.slice(0,12) : process.argv[2];
+if (!rehearsal) {
+  assert.equal(tag, "v" + version, "Release tag must match VERSION exactly");
+  assert.equal(git("rev-parse", "refs/tags/" + tag + "^{commit}"), commit);
+}
+assert.equal(git("status","--porcelain"), "", "Release requires a clean checkout");
 const built = new Date(Number(git("log","-1","--format=%ct"))*1000).toISOString();
 const pkg = "github.com/lekovvv-cmd/seshat/seshat-core-go/internal/buildinfo.";
 const flags = ["Version="+tag,"Commit="+commit,"Built="+built].map(s=>"-X "+pkg+s).join(" ");
-const out = resolve("artifacts", tag);
+const out = resolve(rehearsal ? ".cache/candidates" : "artifacts", tag);
 mkdirSync(out,{recursive:true});
 const archives = [];
 for (const os of ["linux","windows"]) {
@@ -51,3 +55,8 @@ for (const os of ["linux","windows"]) {
 }
 writeFileSync(join(out,"SHA256SUMS"),archives.join("\n")+"\n");
 console.log(archives.join("\n"));
+if (rehearsal) {
+  const python = process.env.PYTHON || (process.platform === "win32" ? "py" : "python3");
+  execFileSync(python, ["tools/release/check.py", out, "--commit", commit], {stdio:"inherit", windowsHide:true});
+  console.log("Verified local candidate in " + out);
+}

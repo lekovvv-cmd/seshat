@@ -14,6 +14,41 @@ jobs:
     permissions:
       contents: read
 
+  candidate:
+    name: Check CLI candidate on ${{ matrix.os }}
+    needs: release-gate
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: seshat-core-go/go.mod
+          cache: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Verify candidate archives and exercise the native CLI
+        env:
+          PYTHON: python
+        run: npm run check:candidate
+      - name: Compare release reports with the pre-RC CLI
+        run: |
+          npm run build:cli
+          python tools/release/compatibility.py
+
   synthetic-load:
     name: Verify synthetic file ingestion
     runs-on: ubuntu-latest
@@ -185,6 +220,11 @@ jobs:
 
       - name: Check archive permissions
         run: go test ./tools/release/archive.go ./tools/release/archive_test.go
+
+      - name: Check version metadata and archive validation
+        run: |
+          npm run check:version
+          python -m unittest discover -s tools/release -p 'test_*.py'
 
       - name: Verify demo scenarios
         run: npm run scenarios

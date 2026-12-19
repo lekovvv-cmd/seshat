@@ -48,10 +48,14 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: seshat-core-go/go.mod
+          cache: false
       - uses: actions/download-artifact@v4
         with:
           name: seshat-cli
           path: artifacts/${{ github.ref_name }}
       - name: Check packaged CLI in a clean temporary directory
         shell: bash
-        run: python tools/release/check.py "artifacts/$GITHUB_REF_NAME"
+        run: python tools/release/check.py "artifacts/$GITHUB_REF_NAME" --commit "$(git rev-parse HEAD)"

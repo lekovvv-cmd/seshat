@@ -24,10 +24,17 @@ def build(ref, destination):
                         ROOT, work], check=True)
         subprocess.run(["git", "checkout", "--quiet", "--detach", revision], cwd=work, check=True)
         version = (Path(work) / "VERSION").read_text().strip()
-        tag = f"v{version}-trial.{revision[:12]}"
-        subprocess.run(["git", "tag", tag], cwd=work, check=True)
-        subprocess.run(["node", "tools/release/package.mjs", tag], cwd=work, check=True)
-        source = Path(work) / "artifacts" / tag
+        separator = "." if "-" in version else "-"
+        tag = f"v{version}{separator}trial.{revision[:12]}"
+        if (Path(work) / "tools/release/version.mjs").exists():
+            subprocess.run(["node", "tools/release/package.mjs", "--rehearse"], cwd=work,
+                           check=True, env={**os.environ, "PYTHON": sys.executable})
+            source = Path(work) / ".cache/candidates" / tag
+        else:
+            # Older revisions only support packaging a tag in this disposable clone.
+            subprocess.run(["git", "tag", tag], cwd=work, check=True)
+            subprocess.run(["node", "tools/release/package.mjs", tag], cwd=work, check=True)
+            source = Path(work) / "artifacts" / tag
         folder = destination / tag
         folder.mkdir()
         for filename in ("SHA256SUMS", f"seshat-{tag}-linux-amd64.tar.gz"):

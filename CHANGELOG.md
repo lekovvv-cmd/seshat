@@ -4,6 +4,11 @@ Seshat is pre-1.0. Breaking changes may happen before a stable release, but they
 
 ## Unreleased
 
+## 1.0.0-rc.1 (candidate)
+
+- Added a first release check in the console and offline with `seshat quickstart`. The rehearsal catches a missed timeout and a false alarm, then verifies recovery.
+- Added [candidate checks](docs/v1-candidate.md) for version consistency, packaged CLI behavior, archive contents, checksums and the Go inventory.
+
 - Added [Verification](docs/verification-console.md) with a searchable incident library, visual Monitoring Score, Release Gate preview, per-tab history and a synthetic incident builder. The read-only API uses the CLI scoring and review logic.
 
 - Added [Release Gate](docs/release-gate.md) to the CLI and composite Action. Tagged packaging now depends on a complete synthetic check. The rehearsal covers missing and extra signals, exact reviews and rollback.
