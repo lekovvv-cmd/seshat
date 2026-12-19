@@ -9,7 +9,7 @@
 
 ## Try it offline
 
-With a verified Windows or Linux amd64 [CLI archive](docs/packaging.md), extract it and run `./seshat quickstart` from the extracted directory. On Windows use `.\seshat.exe quickstart`. The archive includes a guide and sample schema.
+Download the [Windows or Linux amd64 archive and SHA256SUMS](https://github.com/lekovvv-cmd/seshat/releases/tag/v1.0.0). [Verify the checksums](docs/packaging.md), extract the archive and run `./seshat quickstart` from the extracted directory. On Windows use `.\seshat.exe quickstart`. The archive includes a guide and sample schema.
 
 To build from source, install Go 1.25+ and Node.js 20+ with npm. From a new directory run
 

@@ -6,6 +6,7 @@ See the [versioning policy](docs/versioning.md) for compatibility and migration 
 
 ## 1.0.0
 
+- Pinned the Go release toolchain and normalized embedded inputs. Both hosts rebuild and compare the tagged archives byte for byte.
 - Stabilized the offline verification CLI and version 1 incident workflow. See [release notes and upgrade instructions](docs/release-1.0.0.md).
 - Release Gate opens with user recordings selected. Missing filenames, coverage gaps and signal differences are visible before making a decision. Built-in console examples are marked in the verdict and the exported JSON.
 - Added a short first-run guide, a [product audit](docs/product-audit.md), and compatibility checks against 0.9 and 1.0.0-rc.1. Release archives carry a versioned offline walkthrough.

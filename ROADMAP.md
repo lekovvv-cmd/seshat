@@ -34,7 +34,7 @@ One maintainer can develop and verify Seshat with generated data, local archives
 
 ### Stable 1.0 milestone
 
-[1.0.0](docs/release-1.0.0.md) stabilizes offline verification. The [product audit](docs/product-audit.md) covers the transition from a guided example to a build decision. [Local preparation](docs/packaging.md#prepare-a-local-release) checks Windows and Linux amd64 packages and compares 21 CLI outcomes against two earlier revisions. Public distribution is a separate decision.
+[1.0.0](docs/release-1.0.0.md) stabilizes offline verification. The [product audit](docs/product-audit.md) covers the transition from a guided example to a build decision. [Local preparation](docs/packaging.md#prepare-a-local-release) checks Windows and Linux amd64 packages and compares 21 CLI outcomes against two earlier revisions. The [v1.0.0 release](https://github.com/lekovvv-cmd/seshat/releases/tag/v1.0.0) requires matching independent builds on Windows and Linux.
 
 Next, bind saved reports to the build that generated the recordings and their digests. Verify that a stale set can be identified even when all filenames match. Recheck mobile incident navigation and keyboard access with the same synthetic library.
 

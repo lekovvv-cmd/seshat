@@ -10,6 +10,19 @@ The output is under artifacts/<tag>. Verify the top-level SHA256SUMS against an 
 
 The Go archive writer normalizes file modes across build hosts. Both archives include QUICKSTART.md. Check executable permissions on the extracted Linux binary before running the example.
 
+## Reproduce the release
+
+Build the **same commit and tag** on Windows and Linux amd64. Use a fresh checkout so the LF rules in [.gitattributes](../.gitattributes) apply to Go sources and embedded JSON and YAML. The [packager](../tools/release/package.mjs) selects the exact [Go patch version](../tools/release/.go-version) for compilation and archive compression. Go may need network access to cache that toolchain on the first run. The build targets amd64 v1, disables cgo, ignores local Go flags and workspaces, trims paths and stamps the binary with the commit time. Compare archives for the same target across hosts.
+
+The main workflow compares verified SHA256SUMS files. The tag workflow downloads the original Linux-built archives, rebuilds both targets on each host and compares both archives and the manifest byte for byte before running native checks. To repeat from a trusted checkout of the tag, place the downloaded assets under `.cache/download/v1.0.0` in the checkout.
+
+```sh
+npm run package:cli -- v1.0.0
+python tools/release/check.py .cache/download/v1.0.0 --compare artifacts/v1.0.0 --commit "$(git rev-parse HEAD)"
+```
+
+Keep SHA256SUMS next to both archives. If any file differs, stop publication and inspect the toolchain, source revision, embedded data and build settings. Publish the exact verified files and download the public assets once more to compare them.
+
 ## Prepare a local release
 
 Start from a trusted, clean, full checkout on Windows or Linux amd64 with Go 1.25+, Node.js 20+, Python 3.12+ and Git. Set `PYTHON` to override the interpreter. Add the release notes in `docs/release-<version>.md` before committing.
